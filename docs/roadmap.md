@@ -82,7 +82,7 @@ Known limits of the setup:
 
 - Kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
 - Load instruments as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)).
-- What could be installed as an instrument, sorted for a Pi 4 or 5 (2026-12-06, an analysis and not a decision: [instruments.md §3](instruments.md)). To do, in order: a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5; small SoundFont and WAV packs and MIDI profiles for the player's eight places; then the Mutable Instruments engines that are MIT (all of its repository was read on 2026-12-06: Elements is the next sound source worth trying after a measurement; Warps, Beads and Streams could be track effects; Tides, Marbles, Stages and Frames are ideas for the LFO and the Brain; Grids, Branches and Edges are GPL and stay out); a runtime only after measuring it on the Pi.
+- What could be installed as an instrument, sorted for a Pi 4 or 5 (2026-12-06, an analysis and not a decision: [instruments.md §3](instruments.md)). The order, after reading Machinista, is in section 10 below. In short: a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5; sampler zones, an autosampler and SoundFont import; then the Mutable Instruments engines that are MIT (all of its repository was read on 2026-12-06: Elements is the next sound source worth trying after a measurement; Warps, Beads and Streams could be track effects; Tides, Marbles, Stages and Frames are ideas for the LFO and the Brain; Grids, Branches and Edges are GPL and stay out); a runtime only after measuring it on the Pi.
 - More instruments: resonator (from Rings), drums (8 sounds on the pads), sampler. Each one meets [instruments.md](instruments.md): at most 8 knobs, a drawing without text, and any combination sounds good.
 
 ## 4. Track sound
@@ -178,3 +178,32 @@ Saved on 2026-11-16, after the batch of section 8, and kept current since. Devel
 - The CI of GitHub does not start (billing of the account, seen 2026-11-16): the last pull requests were merged after running `cargo test --workspace` locally.
 - Publishing the site: done on 2026-11-18 (the repository is public and Pages serves the site). Left: the social preview image in the repository settings.
 - Releases and upkeep: `CHANGELOG.md`, `release.yml`, `audit.yml`, `dependabot.yml` and `rust-toolchain.toml` are written but **not run yet** (CI is down, see above): the first tag `v0.1.0` is the test of `release.yml`. The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.
+
+## 10. Toward a Machinista-level catalogue on a Raspberry Pi 4 or 5 (2026-12-06)
+
+Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a development like this one (a groovebox on a Pi 4 and 5 driven by a Maschine, MK3 included) and most of what we want is already done there, so the way is to **follow what it does and not reinvent it**. What it does is in [architecture.md §13](architecture.md); the instrument formats in [instruments.md §3](instruments.md). It is GPL-3.0-or-later, so what is followed is its design, its formats and its numbers, with the same open building blocks; its code is not copied unless Javi decides otherwise (D1 below). The central idea to follow: **a sound is the unit of everything.** A synth, a SoundFont, a recorded hardware synth and a kit all end as a sampler Sound that costs little to play, instead of hosting every instrument live.
+
+**The order, each step a pull request, each tried first in the simulator**
+
+1. **Measure first.** A tool that renders each instrument and reports its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5. Machinista publishes no CPU figures either, so nothing here is guaranteed until this exists. Their starting budgets, to be replaced by ours: 64 sampler voices and 512 MiB of decoded samples.
+2. **Capability profiles and budgets.** One source tree; a profile read at boot (Pi 4, Pi 5) sets the voice and sample budgets; a sound that does not fit is refused **before it is loaded**, never half loaded. A profile never changes the project format.
+3. **The Sound, with zones.** The sampler gets multisample zones: key and velocity ranges, a root note, tuning, gain, pan, start and end, a loop with crossfade, one envelope and polyphony, and **its own copies of its samples**. The saved project gains a format version. Everything below needs this.
+4. **Autosampler.** Octachrome already has MIDI out, the audio input and SAMPLING, so this is the cheapest way to get new instruments: record an outside synth into a Sound (lowest and highest note, interval of 1 to 24 semitones, up to 8 velocity layers, note length, tail and gap, trim at −60 dB, no automatic looping or pitch detection, 128 zones at most; a cancelled run publishes nothing).
+5. **SoundFont import.** A converter, on the Mac first, then on the unit: an `.sf2` instrument becomes a Sound with one shared envelope and filter, a compatibility note for what is not reproduced (modulators, LFOs, delay and hold stages, resonance, scale tuning, exclusive classes), ROM and SF3 refused. Their limits as the starting point: 128 zones, 64 MiB per region, 256 MiB decoded. TinySoundFont (MIT) is one candidate to read the file; whether it is enough was not checked.
+6. **The data on the SD card, without commands.** A partition that the Mac sees as a drive (Machinista uses exFAT with `Samples/Library`, `Sample Kits`, `Projects`, `Exports`), where Javi drops files; the unit's FILE, BROWSER and PLUG-IN read from it.
+7. **Kits and imports.** Banks of 16 pads (a 4 x 4 grid, which is the MK3's), imported from an audio folder or an MPC XPN/XPM, with a low-priority worker that converts WAV, AIFF, FLAC, MP3 and OGG to PCM WAV. Nothing here may run in the audio callback.
+8. **More effects.** From five per track to a set of inserts: Machinista has twelve (EQ, compressor, limiter, transient, reverb, delay, chorus, flanger, phaser, tremolo, vibrato, auto pan). Each one measured by step 1 before it goes in.
+9. **LV2, only if Javi decides it (D2 and D3).** The host, a JSON profile per plug-in that lays its controls on pages of eight, and the ARM64 ports: RaffoSynth is MIT, Dexed and OB-Xd are GPL and would be installed by the player, never bundled. The licence of the host library (`lilv`) has to be checked first.
+10. **The product around it, later.** A prepared SD image, first-boot setup, signed updates with a rollback of the code and a small web page for files. `release.yml` is written and not yet run. Machinista's gotchas apply: an update with playback stopped, and no atomic rollback of system packages.
+
+**Not taken:** stem separation (1.5 GiB of free RAM and several minutes on a Pi), MP3 export, and their clip arranger (Octachrome has PATTERN, SCENE and ARRANGER).
+
+**What to apply already, at no cost:** keep sending whole screens and never a partial rectangle (their tests showed stale contents, and ours sends full-width bands); keep any native helper off by default until it has run for hours (theirs rebooted a Pi once); long jobs on a low-priority worker; a cancelled job leaves nothing behind.
+
+**Decisions for Javi**
+
+- **D1, licence.** Follow the design and use open building blocks (the default of this plan), or reuse Machinista's code, which would make Octachrome GPL-3.0-or-later and needs your decision under `CLAUDE.md`.
+- **D2, the 8-knob rule.** [instruments.md §2](instruments.md) says at most 8 parameters; an LV2 plug-in has dozens. Machinista shows them as pages of eight encoders (Dexed: 168 controls on 25 pages). Allow pages for hosted plug-ins, or keep 8 and host none.
+- **D3, LV2 at all.** The best plug-ins are GPL; hosting them as separate files the player installs is how Machinista does it, and whether that suits Octachrome's licence was not checked.
+- **D4, the floor.** Whether the Pi 4 (2 GB) is a requirement or the Pi 5 is the target; the budgets of step 2 depend on it.
+
