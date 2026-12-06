@@ -1400,6 +1400,15 @@ impl Controller {
     }
 
     /// The note a tap on a step places on this track's instrument, if it chooses a sound by a knob.
+    /// The chosen sound of the selected track's kit, or `None` when the audio thread holds the instrument right now
+    /// (not the same as `Some(None)`: no sound chosen).
+    fn try_paint_note(&self, h: &EngineHandle) -> Option<Option<u8>> {
+        match h.slots[self.ui.track].as_ref() {
+            None => Some(None),
+            Some(c) => c.try_lock().ok().map(|c| c.paint_note()),
+        }
+    }
+
     fn paint_note(&self, h: &EngineHandle) -> Option<u8> {
         let c = h.slots[self.ui.track].as_ref()?;
         let c = c.try_lock().ok()?;
@@ -1781,7 +1790,8 @@ impl Controller {
                     self.inspector_pad = None;
                     self.ui.inspect_step = None;
                 } else if was_down && !self.held.erase && self.inspector_pad.is_none() {
-                    match self.paint_note(h) {
+                    // (if the audio thread holds the instrument at this instant, the sound known from the last frame)
+                    match self.try_paint_note(h).unwrap_or(self.last_paint) {
                         // A kit (drums): the pads are the steps of the lane chosen on the right.
                         // A tap puts that sound on the step, or takes it off, leaving the other lanes.
                         Some(n) => {
@@ -2546,17 +2556,21 @@ impl Controller {
         } else {
             self.ui.has_second = false;
         }
-        self.ui.lane = self.paint_note(h).map(|n| (n - octachrome_seq::step::KIT_BASE_NOTE) as usize % 8);
-        // The `sound` knob chose another sound: hear it once, at once. Anything else a knob
-        // did is heard once, when it has been still for a moment.
-        let paint = self.paint_note(h);
-        let recent = self.last_knob_ms.is_some_and(|t| now_ms.saturating_sub(t) < 500);
-        if paint != self.last_paint {
-            if let (Some(n), true) = (paint, recent) {
-                h.send(EngineCommand::Audition { track: self.ui.track as u8, note: n, velocity: 0.9 });
-                self.audition_due = None;
+        // If the audio thread holds the instrument this frame, keep what the last frame knew: a lane that is lost for
+        // one frame makes the pads and the mirror on the left screen light every step of every sound (a flash on
+        // steps that are empty for the chosen sound), and a `paint` that blinks to nothing and back would audition again.
+        if let Some(paint) = self.try_paint_note(h) {
+            self.ui.lane = paint.map(|n| (n - octachrome_seq::step::KIT_BASE_NOTE) as usize % 8);
+            // The `sound` knob chose another sound: hear it once, at once. Anything else a knob
+            // did is heard once, when it has been still for a moment.
+            let recent = self.last_knob_ms.is_some_and(|t| now_ms.saturating_sub(t) < 500);
+            if paint != self.last_paint {
+                if let (Some(n), true) = (paint, recent) {
+                    h.send(EngineCommand::Audition { track: self.ui.track as u8, note: n, velocity: 0.9 });
+                    self.audition_due = None;
+                }
+                self.last_paint = paint;
             }
-            self.last_paint = paint;
         }
         if self.audition_due.is_some_and(|d| now_ms >= d) {
             self.audition_due = None;
@@ -2737,14 +2751,16 @@ impl Controller {
             }
         }
         for t in 0..TRACKS {
+            // Every group key shows its instrument from the start (level 2, a clear colour on the unit even on a
+            // limited supply); the selected one and the one that just sounded go to 3; a muted one goes dark.
             let level = if !composing {
-                1
+                2
             } else if self.ui.activity[t] > 0 || t == tr {
                 3
             } else if h.status.muted(t, h.project.tracks[t].muted) {
                 0
             } else {
-                1
+                2
             };
             out.set_button_color(Button::Group(t as u8), colors[t], level);
         }
