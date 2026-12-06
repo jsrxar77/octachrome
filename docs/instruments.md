@@ -56,6 +56,24 @@ In three stages, from the simplest to the most open:
 
 macro is monophonic and uses gate semantics (the 6-operator FM engines need the held gate). It goes to sleep and gives exact zeros when it is not sounding.
 
+### What could be installed as an instrument (analysis, 2026-12-06)
+
+An analysis asked by Javi, **not a decision**: it does not change the three stages above. It sorts the formats that exist by one test. Whatever is installed has to meet five things: a licence without GPL; running on a Mac **and on a Raspberry Pi 4 or 5** (Linux ARM, no desktop); reducing to the 8 knobs of §1; being drawable on the right screen; and not taking the audio down when it fails. Nothing here has been measured on a Pi: the CPU of the Pi 5 and of the Pi 4 is still unmeasured ([§5](#5-budget-on-the-raspberry-pi-5), [roadmap.md](roadmap.md)). From the target of §5 (under 60 % of one core for eight tracks) each instrument gets roughly 7 % of a core.
+
+| | Category | Examples | Licence | On the Pi 4 / Pi 5 | Verdict |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| A | **Sample data** (no executable code) | SoundFont (SF2) with TinySoundFont; SFZ with sfizz; the player's own WAV packs | TinySoundFont MIT; sfizz BSD-2 as listed, its dependencies Apache and BSD; each sound library has its own | TinySoundFont is a single C file. sfizz on ARM: not checked. A big SF2 does not fit a 2 GB Pi 4 nor the 100 ms load of §2 | **Yes, small:** a cap on size and on polyphony. SFZ is doubtful |
+| B | **Engines in source, inside the project** | Mutable Instruments (Plaits, Beads, and what is already here: macro, resonator, granular) | In the MI repository the STM32 modules are MIT and the AVR ones GPL; Plaits and Beads are confirmed MIT; the rest not checked module by module | The only category known to start on a Pi; its load is unmeasured | **Yes.** The safe base |
+| C | **Plugins in a standard format** | CLAP, VST3 | CLAP MIT; the VST3 SDK MIT since 3.8 (2025-10) | Almost no Linux ARM binaries, the Pi boots without a desktop, and plugins bring their own window | **Out for the Pi.** At most a Mac-only extra, which breaks "everything runs on a Pi", and §6 says Octachrome is not a plug-in host |
+| D | **The MPC plugin SDK** ("VST2-ish") | Akai's official SDK, 2026-11-12 (MPC OS 3.10.1) | Reported MIT on inMusic's GitHub; **not checked in the repository**: the original press notes give no licence, language or architecture | Plugins are for the MPC, not for Octachrome | **Out.** A design reference only |
+| E | **Embedded runtimes** | WebAssembly, Faust, Pure Data (libpd) | Not checked for Faust and libpd | An interpreter is slow for audio; with a JIT the cost is unmeasured | **Conditional** on a measurement on the Pi. Faust can generate Rust or C++ that is compiled beforehand and enters as B |
+| F | **External hardware** | MIDI profiles: a file that maps a synth's CCs to the 8 knobs and names them | The player's own data | `MidiOutBridge` already exists; almost no CPU | **Yes** |
+| G | **Out of scope** | Surge XT and Vital (GPL); AIR plugins of the MPC (proprietary) | GPL or proprietary | – | No |
+
+What the analysis leaves in the air, to look at before committing to anything: sfizz on the Pi; the licence of Faust and of libpd; the licence of each Mutable Instruments module to be ported (look at the processor of the module); the real repository and licence of the MPC SDK; and the cost of a WebAssembly runtime on the Pi. Native libraries (stage 2) add no CPU on the Pi but a faulty one takes the audio down; loading them in another process softens that and adds latency against a 2.7 ms buffer.
+
+**Order proposed, pending Javi's decision:** first, data that cannot break the audio (A in small sizes, F) and the MIT engines of B; then a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5, so that an instrument declares its cost and one that does not fit is refused (§5); only then a runtime (E), and C last, if ever. Sources: [Akai SDK press](https://www.musicradar.com/music-tech/you-can-now-vibe-code-plugins-for-your-mpc-with-the-help-of-akais-official-sdk), [VST3 under MIT](https://sonicstate.com/amped/2025/10/30/vst-3-now-available-under-mit-license/), [CLAP licence](https://cleveraudio.org/1-feature-overview/_open_licnese/), [TinySoundFont](https://github.com/schellingb/TinySoundFont), [sfizz](https://github.com/sfztools/sfizz), [Mutable Instruments code](https://github.com/jorge-dl/pichenettes-eurorack).
+
 ### Candidates (known engines that run on a Pi)
 
 | Source | What it brings | Licence | May it be included? |
