@@ -82,7 +82,7 @@ Known limits of the setup:
 
 - Kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
 - Load instruments as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)).
-- What could be installed as an instrument, sorted for a Pi 4 or 5 (2026-12-06, an analysis and not a decision: [instruments.md §3](instruments.md)). To do, in order: a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5; small SoundFont and WAV packs and MIDI profiles for the player's eight places; then the Mutable Instruments engines that are MIT; a runtime only after measuring it on the Pi.
+- What could be installed as an instrument, sorted for a Pi 4 or 5 (2026-12-06, an analysis and not a decision: [instruments.md §3](instruments.md)). To do, in order: a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5; small SoundFont and WAV packs and MIDI profiles for the player's eight places; then the Mutable Instruments engines that are MIT (all of its repository was read on 2026-12-06: Elements is the next sound source worth trying after a measurement; Warps, Beads and Streams could be track effects; Tides, Marbles, Stages and Frames are ideas for the LFO and the Brain; Grids, Branches and Edges are GPL and stay out); a runtime only after measuring it on the Pi.
 - More instruments: resonator (from Rings), drums (8 sounds on the pads), sampler. Each one meets [instruments.md](instruments.md): at most 8 knobs, a drawing without text, and any combination sounds good.
 
 ## 4. Track sound
