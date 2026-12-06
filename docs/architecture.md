@@ -241,6 +241,10 @@ Other projects that drive a Maschine MK3 or a similar controller. The first list
 | [asutherland/ni-controllers-lib](https://github.com/asutherland/ni-controllers-lib) | Node library for several NI controllers | no licence declared · TypeScript | The original source of the screen packet notes that other projects cite |
 | [morluto/rea](https://github.com/morluto/rea) | A reverse-engineering toolkit for AI agents | — | How NI's own agent could be inspected to confirm descriptors |
 | [owainlewis/machinist](https://github.com/owainlewis/machinist) | **Not a MK3 project.** Infrastructure for AI coding workflows | MIT · Go | Nothing about the MK3 or audio. Monolith cites it only for its heartbeat and lease design (`docs/synchronization.md`) |
+| [photogeen/machinista](https://github.com/photogeen/machinista) | **The closest in hardware**: a groovebox on a **Raspberry Pi 4 and 5** driven by a Maschine (Mikro MK1/MK2, MK1/MK2, **MK3** with its two colour screens, Maschine+ in controller mode); a web page (`machinista.local:8080`) for what the controller cannot do | GPL-3.0-or-later · C++20 audio engine, Python for controllers and web · beta (99 commits on `beta`; the Pi 3B is paused) | Read on 2026-12-06 (README, `docs/ARCHITECTURE.md`, `PLUGIN_PROFILES.md`, `SOUNDS_AND_AUTOSAMPLER.md`). **GPL: facts only, no code.** How it handles instruments is in the list below |
+| [fzero/maschine-mk1](https://github.com/fzero/maschine-mk1) | An early attempt at a "stand-alone(ish)" groovebox from a Maschine MK1 and a Raspberry Pi or a NUC | not checked | Found by a web search on 2026-12-06, not opened. Its state is unknown |
+| [terminar/rebellion](https://github.com/terminar/rebellion) | A library for Native Instruments hardware (C++ core, Go daemon); the MK3 is listed as planned | LGPL-3.0 with some closed scripts · Windows and macOS | Found by a web search on 2026-12-06, not opened. No Linux mention |
+| Akai's MPC plugin SDK | Not a project to copy: the way a groovebox opened itself to plugins (MPC OS 3.10.1, 2026-11-12) | reported MIT, **not checked in its repository** | What it is and why it does not apply: [instruments.md §3](instruments.md) |
 
 ### What they say about the problems we hit
 
@@ -250,3 +254,20 @@ Other projects that drive a Maschine MK3 or a similar controller. The first list
 - **How to send the screens.** Deckard, autotel and santiagojorda's driver all converge on what §7 does: send only the changed rows, at no more than 60 fps, from a thread apart from the controls. autotel measures a single knob move at about 30 KB instead of 261 KB; ours is the same order.
 - **LED shades.** Deckard issues #154–#156 report that on the MK3 the "bright" shade the app asks for comes out as the white-mixed flash level, so a selected and a flashing pad look alike. Octachrome uses level 3 for "bright" and 1 for "dim" (`leds.rs`), so expect the same on the unit; it is part of the unverified LED palette ([roadmap.md](roadmap.md)).
 - **macOS transfer timeouts.** cabl issue #2 (2017, OS X 10.11) is a libusb `transfer error: timed out` that the author called harmless. We saw none.
+
+### How the closest projects handle instruments (read 2026-12-06)
+
+Kept here so the comparison is not lost; what Octachrome could do with it is in [instruments.md §3](instruments.md). Both projects are GPL: read for ideas, never copied (§10).
+
+| | **Machinista** (Raspberry Pi 4 and 5) | **Deckard** (desktop) |
+| :-- | :-- | :-- |
+| **Built in** | A four-oscillator "Machinista Synth" with factory patches; a native sampler; twelve stereo insert effects (EQ, compressor, limiter, transient, reverb, delay, chorus, flanger, phaser, tremolo, vibrato, auto pan) | A sampler, an audio-loop player, six drum synths, Bass Synth, Poly Synth, Replicant (its own subtractive synth) and **Plaits** (all 24 engines, MIT) |
+| **Plug-ins** | **LV2 only**, and the public image carries none: OB-Xd, Dexed and RaffoSynth are optional, installed from the web page (Upload and check). Each plug-in gets a JSON "profile" (`app/plugin_profiles_data/*.json`) that lays its controls on the controller; a patch format that is not LV2's needs a provider in code | VST3 (and VST2 that has a VST3), Audio Units on macOS; on Linux Windows plug-ins through Wine and yabridge, and NI's have no Linux version |
+| **Sounds** | WAV and MP3 (MP3 becomes WAV); **SoundFont import converts an SF2 instrument into a native sampler sound**; root notes set by hand or read from file names like `Rhodes A2.WAV`, pitch is not detected | WAV, AIFF and MP3; Maschine libraries read from the player's own install. SF2 and SFZ are not mentioned |
+| **Autosampler** | **Records an LV2 instrument or an external MIDI instrument into a new sampler sound**, so a plug-in becomes a sound that costs no CPU to play | Not mentioned |
+| **Extension** | The plug-in profile JSON and the web page; no SDK for writing a native instrument is described | A folder of controller scripts (`docs/controller-api.md`), for controllers, not instruments |
+| **Raspberry Pi** | The target. ALSA playback queue of 128 to 4096 frames, DSP blocks of 256; no CPU or voice figures in what was read | Not mentioned |
+
+Not read in Machinista: `SOUNDFONT_IMPORT.md` (the limits of the SF2 import), `PLUGIN_PORTS.md`, `HARDWARE_TARGETS.md`, `MK3_SUPPORT.md`, `CONTROLLER_SURVEY.md`, `BUILD.md` and `INSTALL.md`. Not read in Deckard: `DEVELOPMENT.md`, `docs/` and its manual. Whether `master` and `beta` of Machinista differ was not checked.
+
+What this changes in the analysis of [instruments.md §3](instruments.md): Machinista shows that a Pi 4 and 5 groovebox can offer a large catalogue by **turning instruments into sampler sounds** (the SF2 import and the autosampler) instead of running them live, and that LV2, not VST3, is the plug-in format that exists for Linux ARM.
