@@ -153,3 +153,52 @@ fn f_k12_fixed_velocity() {
     let fixed: Vec<u8> = b.project().tracks[2].steps.iter().filter(|s| s.active && s.note == 49).map(|s| s.velocity).collect();
     assert_eq!(fixed, [100], "with FIXED VEL the same soft strike is written as 100");
 }
+
+// F-K10 (a frame the audio thread holds the instrument): the chosen lane is kept, so the pads and the mirror on the
+// left screen do not flash every step of every sound for that frame.
+#[test]
+fn f_k10_the_lane_stays_when_the_audio_thread_holds_the_instrument() {
+    let mut b = Bench::demo();
+    b.press(Button::Group(0));
+    b.press(Button::Screen(6));
+    b.knob(7, 120); // kick -> snare (lane 1)
+    b.run_ms(200);
+    assert_eq!(b.ui().lane, Some(1), "precondition: the snare lane is chosen");
+    let pads: Vec<u8> = (0..16u8).map(|p| b.leds().pad(p)).collect();
+    let slot = b.app.handle.slots[0].clone().expect("the kit");
+    {
+        let _held = slot.lock().unwrap(); // the audio thread is rendering this instrument
+        let now = b.now_ms();
+        b.app.frame(now).unwrap();
+    }
+    assert_eq!(b.ui().lane, Some(1), "the lane is not lost for a frame");
+    let after: Vec<u8> = (0..16u8).map(|p| b.leds().pad(p)).collect();
+    assert_eq!(after, pads, "the pads do not change for a frame");
+}
+
+// F-K10 (a tap that lands while the audio thread holds the instrument): it still toggles the chosen lane, not the
+// whole step.
+#[test]
+fn f_k10_a_tap_toggles_the_lane_even_when_the_audio_thread_holds_the_instrument() {
+    use octachrome_hw::{ControlEvent, PadEvent};
+    let mut b = Bench::demo();
+    b.press(Button::Group(0));
+    b.press(Button::Screen(6));
+    b.knob(7, 120); // snare (lane 1)
+    b.run_ms(200);
+    let pad = (0..16u8)
+        .find(|&p| b.project().tracks[0].steps[octachrome::Controller::pad_to_step(p) as usize].lanes == 0)
+        .expect("an empty step");
+    let step = octachrome::Controller::pad_to_step(pad) as usize;
+    b.strike(pad);
+    b.run_ms(100);
+    let slot = b.app.handle.slots[0].clone().expect("the kit");
+    {
+        let _held = slot.lock().unwrap();
+        b.app.inject(ControlEvent::Pad { pad, event: PadEvent::Release });
+        let now = b.now_ms();
+        b.app.frame(now).unwrap();
+    }
+    b.run_ms(50);
+    assert_eq!(b.project().tracks[0].steps[step].lanes, 0b10, "the snare lane is on");
+}
