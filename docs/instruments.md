@@ -64,7 +64,7 @@ An analysis asked by Javi, **not a decision**: it does not change the three stag
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | A | **Sample data** (no executable code) | SoundFont (SF2) with TinySoundFont; SFZ with sfizz; the player's own WAV packs | TinySoundFont MIT; sfizz BSD-2 as listed, its dependencies Apache and BSD; each sound library has its own | TinySoundFont is a single C file. sfizz on ARM: not checked. A big SF2 does not fit a 2 GB Pi 4 nor the 100 ms load of §2 | **Yes, small:** a cap on size and on polyphony. SFZ is doubtful |
 | B | **Engines in source, inside the project** | Mutable Instruments (Plaits, Beads, and what is already here: macro, resonator, granular) | In the MI repository the STM32 code is MIT and the AVR code GPL (its README does not say which module is which). The source headers were read module by module on 2026-12-06: see the list under the candidates | The only category known to start on a Pi; its load is unmeasured | **Yes.** The safe base |
-| C | **Plugins in a standard format** | CLAP, VST3 | CLAP MIT; the VST3 SDK MIT since 3.8 (2025-10) | Almost no Linux ARM binaries, the Pi boots without a desktop, and plugins bring their own window | **Out for the Pi.** At most a Mac-only extra, which breaks "everything runs on a Pi", and §6 says Octachrome is not a plug-in host |
+| C | **Plugins in a standard format** | CLAP, VST3 | CLAP MIT; the VST3 SDK MIT since 3.8 (2025-10) | For VST3 and CLAP specifically, Linux ARM binaries were not checked (this row was written before Machinista was read). The Pi boots without a desktop, and plugins bring their own window; Machinista avoids that by hosting LV2 with its own screens, **so plug-ins on a Pi do work: see row I** | **Not for VST3 and CLAP as such; LV2 is row I.** Before Machinista this row said "out for the Pi", which was too strong. At most a Mac-only extra, which breaks "everything runs on a Pi", and §6 says Octachrome is not a plug-in host |
 | D | **The MPC plugin SDK** ("VST2-ish") | Akai's official SDK, 2026-11-12 (MPC OS 3.10.1) | Reported MIT on inMusic's GitHub; **not checked in the repository**: the original press notes give no licence, language or architecture | Plugins are for the MPC, not for Octachrome | **Out.** A design reference only |
 | E | **Embedded runtimes** | WebAssembly, Faust, Pure Data (libpd) | Not checked for Faust and libpd | An interpreter is slow for audio; with a JIT the cost is unmeasured | **Conditional** on a measurement on the Pi. Faust can generate Rust or C++ that is compiled beforehand and enters as B |
 | F | **External hardware** | MIDI profiles: a file that maps a synth's CCs to the 8 knobs and names them | The player's own data | `MidiOutBridge` already exists; almost no CPU | **Yes** |
@@ -115,7 +115,7 @@ It has to be measured on the real Pi, but the target is: 8 tracks sounding at on
 
 ## 6. What Octachrome is not going to be
 
-- A DAW or a VST plug-in host: instruments are few parameters and a drawing, not enormous panels.
+- A DAW or a VST plug-in host by default: instruments are few parameters and a drawing, not enormous panels. Hosting LV2 plug-ins on pages of eight, as Machinista does, is possible and is Javi's decision ([roadmap.md](roadmap.md) §10, D2 and D3).
 - A box of thousands of parameters: if something needs more than 8 knobs, it is two instruments.
 
 ## 7. Eight and eight
