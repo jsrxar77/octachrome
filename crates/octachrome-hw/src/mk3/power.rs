@@ -131,13 +131,22 @@ impl Plan {
                 colour[s] = true;
             }
         }
+        // The eight group keys may go one level above the cap of the pads (never past 3): idle is 2 and the selected
+        // one 3, so each instrument's key is lit and the selected one still stands apart on a limited supply.
+        let mut group = [false; LED_SLOTS];
+        for g in 0..8 {
+            if let Some(s) = button_slot(Button::Group(g)) {
+                group[s] = true;
+            }
+        }
+        let group_max = (self.colour_level_max + 1).min(3);
         let mut out = *frame;
         for (i, v) in out.slots.iter_mut().enumerate() {
             if *v == 0 {
                 continue;
             }
             *v = if colour[i] {
-                let level = (*v & 3).min(self.colour_level_max);
+                let level = (*v & 3).min(if group[i] { group_max } else { self.colour_level_max });
                 (*v & !3) | level
             } else {
                 ((*v as f32 * self.mono_scale) as u8).max(1)
@@ -247,6 +256,21 @@ mod tests {
         assert_eq!(g.slots[mute], 1, "a lit LED never rounds down to off");
         let off = button_slot(Button::Solo).unwrap();
         assert_eq!(g.slots[off], 0, "an unlit LED stays unlit");
+    }
+
+    // F-H05: the group keys keep one level more than the pads, so on a limited supply the idle ones (2) are lit
+    // and the selected one (3) still stands apart.
+    #[test]
+    fn a_limited_supply_lets_the_group_keys_go_one_level_above_the_pads() {
+        let mut f = LedFrame::default();
+        f.set_button_color(Button::Group(0), NiColor::Red, 3);
+        f.set_button_color(Button::Group(1), NiColor::Red, 2);
+        f.set_pad(0, NiColor::Red, 3);
+        let g = LIMITED.limit(&f);
+        let lvl = |b| g.slots[button_slot(b).unwrap()] & 3;
+        assert_eq!(lvl(Button::Group(0)), 3, "the selected key keeps level 3");
+        assert_eq!(lvl(Button::Group(1)), 2, "an idle key stays lit at 2");
+        assert_eq!(g.pad(0) & 3, 2, "the pads are still capped at 2");
     }
 
     // F-H05

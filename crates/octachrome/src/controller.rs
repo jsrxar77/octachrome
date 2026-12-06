@@ -2737,14 +2737,16 @@ impl Controller {
             }
         }
         for t in 0..TRACKS {
+            // Every group key shows its instrument from the start (level 2, a clear colour on the unit even on a
+            // limited supply); the selected one and the one that just sounded go to 3; a muted one goes dark.
             let level = if !composing {
-                1
+                2
             } else if self.ui.activity[t] > 0 || t == tr {
                 3
             } else if h.status.muted(t, h.project.tracks[t].muted) {
                 0
             } else {
-                1
+                2
             };
             out.set_button_color(Button::Group(t as u8), colors[t], level);
         }
