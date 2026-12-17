@@ -879,7 +879,7 @@ function playMidiPreview(t, time, note, vel, dur) {
 }
 
 // ======================= sequencer clock (mirrors octachrome-seq Sequencer) =======================
-const S = { songPos: null, songStart: 0, songMute: null, songBrain: null, songJump: null, songFresh: false, solo: null, play: Array(8).fill(0), queued: Array(8).fill(null), origin: Array(8).fill(0), playing: false, tick: 0, nextTime: 0, repeat: null, repeatReq: null, rng: [], playhead: Array(8).fill(0), chordSlot: 0, chord: brainChord(P.brain, 0), vis: [], noteCount: Array(8).fill(0), gateOn: false, gateLen: 1 };
+const S = { songPos: null, songStart: 0, songMute: null, songBrain: null, songJump: null, songFresh: false, songHold: false, solo: null, play: Array(8).fill(0), queued: Array(8).fill(null), origin: Array(8).fill(0), playing: false, tick: 0, nextTime: 0, repeat: null, repeatReq: null, rng: [], playhead: Array(8).fill(0), chordSlot: 0, chord: brainChord(P.brain, 0), vis: [], noteCount: Array(8).fill(0), gateOn: false, gateLen: 1 };
 function play() {
   initAudio(); if (actx.state === "suspended") actx.resume();
   for (let t = 0; t < 8; t++) fxApply(t);
@@ -900,7 +900,7 @@ function songEnter(pos, start, atStart, eff) {
 }
 function songUpdate(tick, eff) {
   const st = P.song.steps, len = st.length;
-  if (!P.song.on || len === 0) { S.songPos = null; S.songMute = null; S.songBrain = null; S.songJump = null; return; }
+  if (!P.song.on || len === 0) { S.songPos = null; S.songMute = null; S.songBrain = null; S.songJump = null; S.songHold = false; return; }
   const span = i => st[i].bars * 384;
   // a jump: at the start of the next bar (or now), the step begins from its first step (Sequencer::song_update)
   if (S.songJump) { const { pos, now } = S.songJump; if (now || tick % 384 === 0) { S.songJump = null; if (pos < len) { songEnter(pos, tick, true, eff); return; } } }
@@ -909,7 +909,7 @@ function songUpdate(tick, eff) {
     let at = tick % total, pos = 0; while (at >= span(pos)) { at -= span(pos); pos++; }
     const fresh = S.songFresh; S.songFresh = false;
     songEnter(pos, tick - at, fresh, eff);
-  } else if (tick >= S.songStart + span(S.songPos)) songEnter((S.songPos + 1) % len, S.songStart + span(S.songPos), false, eff);
+  } else if (tick >= S.songStart + span(S.songPos)) songEnter(S.songHold ? S.songPos : (S.songPos + 1) % len, S.songStart + span(S.songPos), false, eff);
 }
 // PLAY while playing pauses (EngineCommand::Pause): the sound stops where it is; PLAY again carries on (Sequencer::resume)
 function pause() { S.playing = false; setPunch(null, 0); S.repeat = null; S.repeatReq = null; }
@@ -922,7 +922,7 @@ function resume() {
 }
 // STOP (EngineCommand::Stop): what PLAY's pause does, and back to the top (Sequencer::rewind)
 // STOP: playing or paused, what PLAY's pause does and back to the top (Sequencer::rewind); again, stopped there, silence everything
-function stop() { if (!S.playing && S.tick === 0) { silenceAll(); return; } pause(); S.songJump = null; S.tick = 0; S.vis = []; S.eff = 0; S.playhead = Array(8).fill(0); }
+function stop() { if (!S.playing && S.tick === 0) { silenceAll(); return; } pause(); S.songJump = null; S.songHold = false; S.tick = 0; S.vis = []; S.eff = 0; S.playhead = Array(8).fill(0); }
 // EngineCommand::SilenceAll: no voice and no tail left. WebAudio cannot empty a delay or a convolver, so the nodes that hold sound are
 // made again, empty: each track's input (the voices playing into it are left unconnected), its effect, the two sends and PERFORM's echo.
 function silenceAll() {
@@ -1662,7 +1662,7 @@ function mixFooter(g, first) {
     txt(g, String.fromCharCode(65 + i), cx - 34, 248, "l", TRACK_COLORS[i], "center", "middle"); txt(g, v, cx - 18, 248, "l", FG, "left", "middle");
   }
 }
-function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; S.solo = null; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
+function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; S.songHold = false; S.solo = null; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
 function filePad(pad) {
   const slot = padToStep(pad); UI.fileLast = slot;
   if (UI.select) { const k = userKey(slot - 7); nameBegin(slot, slot >= 8 && !!localStorage.getItem(k), k, "project", "file"); return; }
@@ -2296,7 +2296,7 @@ function topBar(g, accent) {
   else fill(g, 10, 9 + HDR, 10, 10, DIM);
   txt(g, P.bpm.toFixed(0), 28, 3 + HDR, "mid", FG);
   if (UI.rec) dot(g, 100, 15 + HDR, 5, REC);
-  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}`; txt(g, tag, 116, 8 + HDR, "s", DIM); }
+  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}${S.songHold ? " rep" : ""}`; txt(g, tag, 116, 8 + HDR, "s", DIM); }
   // tempo pulse: a dot that blinks on each beat
   const beat = S.playing ? (S.playhead[0] % 4 === 0 ? A.hit[0] : 0) : 0;
   dot(g, 72, 15 + HDR, 3, mix("#ffffff", 0.25 + 0.75 * beat));
@@ -2844,7 +2844,8 @@ layoutUnit();
 // buttons
 $("bPlay").addEventListener("click", () => { recCountStop(); togglePlay(); });
 $("bStop").addEventListener("click", () => { recCountStop(); stop(); });
-$("bRestart").addEventListener("click", () => { recCountStop(); play(); });
+// SHIFT + RESTART repeats the step of the song that plays (Sequencer::set_section_hold); with no song there is nothing to repeat
+$("bRestart").addEventListener("click", () => { recCountStop(); if (UI.shift) { UI.shift = false; if (S.playing && S.songPos != null) S.songHold = !S.songHold; } else { S.songHold = false; play(); } });
 $("bStep").addEventListener("click", () => setMode("step"));
 $("bChords").addEventListener("click", () => setMode("brain"));
 $("bPerform").addEventListener("click", () => setMode("punch"));
@@ -2961,7 +2962,7 @@ function updateLeds() {
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
     bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
-    bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
+    bStop: S.playing ? 1 : 2, bRestart: S.songHold ? 2 : 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,
     sb5: composing ? (rp === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.page === 0 ? 2 : 1) : 0, sb6: composing && second ? (rp === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.page === 1 ? 2 : 1) : 0,

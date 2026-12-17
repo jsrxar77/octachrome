@@ -18,6 +18,8 @@ pub struct EngineStatus {
     pub song_mute: AtomicU16,
     /// SOLO: the track that alone sounds, plus one (0: no solo).
     pub solo: AtomicU8,
+    /// SHIFT + RESTART: the step of the song that plays is repeating.
+    pub song_hold: AtomicBool,
     /// The step of the song that plays, 255 when the song is not being followed.
     pub song_step: AtomicU8,
     /// Ticks since the step of the song that plays began (a bar is 384).
