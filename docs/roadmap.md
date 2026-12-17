@@ -2,11 +2,11 @@
 
 It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
-Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. What is left is in phases 10 to 12. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. What is left is in phases 11 and 12; phase 10 was finished on 2026-12-17. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 43 done, 4 partial and 9 to do. Phase 10 finishes the partial ones that are in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 43 done, 4 partial and 9 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
