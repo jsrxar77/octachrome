@@ -5,6 +5,7 @@
 - `docs/` holds exactly six documents: `architecture.md`, `design.md`, `buttons.md`, `instruments.md`, `features.md` and `roadmap.md`. Do not add a seventh. Keep them current with the `octachrome-docs` skill (`.claude/skills/octachrome-docs/`).
 - Everything seen on screen or handled with the MK3 follows `docs/design.md` (UX/UI treatise). Read it before touching `crates/octachrome-ui`, `crates/octachrome/src/controller.rs` or `twin/octachrome-twin.html`.
 - A UI change is tried first in `twin/octachrome-twin.html`, and `docs/design.md` is updated in the same PR.
+- **Up to date means published (Javi, 2026-12-17).** A change is finished only when the code, the six documents, the manual (`guide/manual.tpl.html`), the panel (`guide/mk3.js`), the twin and `CHANGELOG.md` agree, it is merged to `main` in the same turn (one PR per change, never stacked), and the live site (https://jsrxar77.github.io/octachrome/) shows it. The Stop hook (`.claude/hooks/docs-check.sh`) stops Claude while work is outside `main` or the live `mk3.js` differs from `main`'s.
 - What each button does: `docs/buttons.md`. What the system must do and how each behaviour is tested: `docs/features.md`.
 - No GPL dependencies and no GPL code (Encdr, autotel/maschine-mk3-linux and Deckard are GPL): the MK3 protocol is implemented separately, from facts only.
 - Instruments are the centre of the product: follow `docs/instruments.md` (at most 8 parameters, a drawing that explains the sound).
