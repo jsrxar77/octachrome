@@ -167,7 +167,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
       <button class="btn" id="bStep">STEP</button>
       <button class="btn" id="bScene" title="SCENE: the sixteen pads are the sixteen scenes. Tap: every track goes to the pattern it had (from its next loop) and the mutes come back at once; SHIFT + tap: store what is now; ERASE + tap: empty">SCENE</button>
       <button class="btn" id="bPattern" title="PATTERN: the sixteen pads are the sixteen patterns of the track. Tap: shown, plays from the next loop; SHIFT + tap: at once; hold + tap another: copy; ERASE + tap: empty">PATTERN</button>
-      <button class="btn" id="bSelect" title="SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
+      <button class="btn" id="bSelect" title="SELECT + a pad or a group while composing chooses it without sounding it. SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
       <button class="btn" id="bEvents" title="EVENTS: the components of the last step touched (again: closes them)">EVENTS</button>
       <button class="btn" id="bSolo" title="SOLO + a group: only that track sounds; again lets them all sound">SOLO</button>
       <button class="btn" id="bMute">MUTE</button>
@@ -1140,7 +1140,9 @@ function padDown(pad, vel0) {
   if (UI.main === "settings" || UI.main === "mixer") return;
   if (UI.mode === "step") {
     if (padDownAt[pad] == null) {
-      padDownAt[pad] = performance.now(); lastStep[UI.track] = padToStep(pad);
+      lastStep[UI.track] = padToStep(pad);
+      if (UI.select) return; // SELECT + a step only chooses it (EVENTS opens it)
+      padDownAt[pad] = performance.now();
       if (UI.erase) P.tracks[UI.track].steps[padToStep(pad)] = newStep();
     }
   } else if (UI.mode === "brain") {
@@ -1151,6 +1153,7 @@ function padDown(pad, vel0) {
     // the chord itself sounds on the selected track's instrument (a drum kit has no chords)
     if (SLOTS[UI.track] !== "drums") { initAudio(); for (let i = 0; i < 12; i++) if (chord.mask >> ((chord.root + i) % 12) & 1) audition(UI.track, 48 + chord.root + i, Math.max(0.1, vel), false); }
   } else if (UI.mode === "pads" || UI.mode === "keys") {
+    if (UI.select) { if (SLOTS[UI.track] === "drums" && pad < 8) PARAMS[UI.track][7] = (pad + 0.5) / 8; drumsSync(UI.track, 7); return; } // chosen, not sounded
     initAudio(); const n = padNote(pad);
     if (n != null) { UI.down[pad] = true; audition(UI.track, n, Math.max(0.1, vel), false); recordNote(n, Math.max(0.1, vel)); }
   } else {
@@ -2949,7 +2952,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: UI.main === "file" || UI.main === "browser" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
+    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,

@@ -252,7 +252,8 @@ struct Held {
     erase: bool,
     /// SOLO is down: a group solos that track (again lets it go).
     solo: bool,
-    /// SELECT is down: a pad of FILE or BROWSER chooses a place to name instead of opening it.
+    /// SELECT is down: a pad of FILE, BROWSER or SAMPLING names its place; while composing a pad or a group is chosen without
+    /// sounding.
     select: bool,
 }
 
@@ -1482,6 +1483,12 @@ impl Controller {
         let p = pad as usize;
         let track = self.ui.track as u8;
         match ev {
+            // SELECT + a pad chooses it without sounding it: on a kit, the sound of that pad (nothing is written either)
+            PadEvent::Press | PadEvent::Strike(_) if self.held.select => {
+                if self.ui.lane.is_some() && pad < 8 {
+                    h.send(EngineCommand::SetParam { track, index: 7, value: (pad as f32 + 0.5) / 8.0 });
+                }
+            }
             PadEvent::Press | PadEvent::Strike(_) if self.held_notes[p].is_none() => {
                 let Some(note) = octachrome_ui::pad_note(&self.ui, &h.project, pad) else { return };
                 let velocity = self.pad_velocity(if let PadEvent::Strike(v) = ev { v } else { 0.8 });
@@ -1807,6 +1814,11 @@ impl Controller {
                 if self.pad_down_at[p].is_none() {
                     self.pad_down_at[p] = Some(now);
                     self.last_step[track as usize] = step;
+                    // SELECT + a step only chooses it (EVENTS opens it): the press is forgotten, so letting go changes nothing
+                    if self.held.select {
+                        self.pad_down_at[p] = None;
+                        return;
+                    }
                     if self.held.erase {
                         h.seq(Command::SetStep {
                             track,

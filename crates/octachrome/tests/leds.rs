@@ -131,7 +131,7 @@ fn f_l09_buttons_are_dark_faint_or_strong() {
     b.press(Button::ChannelMidi);
     b.press(Button::Step);
     b.tick();
-    assert!(off(&b, Button::Select), "nothing to name while composing");
+    assert!(faint(&b, Button::Select), "while composing SELECT chooses without sounding");
     for view in [Button::File, Button::Browser, Button::Sampling] {
         b.press(view);
         b.tick();

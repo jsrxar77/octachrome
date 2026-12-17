@@ -219,3 +219,33 @@ fn f_s08_muted_track_is_silent() {
     let after = b.midi_between(t, b.now_ms()).iter().filter(|m| m[0] & 0xf0 == 0x90).count();
     assert_eq!(after, 0, "{after} note-ons after mute");
 }
+
+// F-S22: SELECT + a pad or a group chooses it without sounding it: a step is not toggled and is the one EVENTS opens, a kit sound
+// of PAD MODE is chosen and nothing plays, a group selects its track.
+#[test]
+fn f_s22_select_chooses_without_sounding() {
+    let pad_of = |slot: u8| (0..16u8).find(|&p| octachrome::Controller::pad_to_step(p) == slot).unwrap();
+    let mut b = Bench::demo();
+    b.press(Button::Group(2));
+    let steps = b.project().tracks[2].steps;
+    let notes = b.status().note_count[2].load(std::sync::atomic::Ordering::Relaxed);
+    b.button_down(Button::Select);
+    b.tap(pad_of(5));
+    b.button_up(Button::Select);
+    assert_eq!(b.project().tracks[2].steps, steps, "the step is not toggled");
+    b.press(Button::Events);
+    assert_eq!(b.ui().inspect_step, Some(5), "it is the one EVENTS opens");
+    assert_eq!(b.status().note_count[2].load(std::sync::atomic::Ordering::Relaxed), notes, "nothing sounded");
+    b.press(Button::Events);
+    b.button_down(Button::Select);
+    b.press(Button::Group(0)); // the drums
+    b.tick();
+    assert_eq!(b.ui().track, 0, "a group selects its track");
+    b.press(Button::PadMode);
+    b.tick();
+    let kick = b.status().note_count[0].load(std::sync::atomic::Ordering::Relaxed);
+    b.tap(3);
+    b.tick();
+    assert_eq!(b.ui().lane, Some(3), "the kit's sound of that pad is chosen");
+    assert_eq!(b.status().note_count[0].load(std::sync::atomic::Ordering::Relaxed), kick, "and it does not sound");
+}
