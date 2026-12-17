@@ -9,7 +9,7 @@
   const add = (l, r, s, d) => B.push([l, ...r, s, d]);
 
   // 8 screen buttons, above the screens
-  [["step","y","Step grid and polymeter"],["components","p","Step components (always of step 1; hold a pad for another)"],["players","y","Arpeggio and chords"],["bar","y","Length, division, shift and rec rounds"],["sound","y","Instrument page 1: what matters most"],["shape","y","Instrument page 2"],["fx","y","The track's effect"],["mod","y","The track's LFO"]]
+  [["step","y","Step grid and polymeter"],["components","y","Step components of the last step touched"],["players","y","Arpeggio and chords"],["bar","y","Length, division, shift and rec rounds"],["sound","y","Instrument page 1: what matters most"],["shape","y","Instrument page 2"],["fx","y","The track's effect"],["mod","y","The track's LFO"]]
     .forEach((b, i) => add(String(i + 1), R([286, 361, 434, 507, 581, 655, 727, 801][i], 319, 65, 24), b[1], b[0] + ": " + b[2]));
   // left block: two columns, six rows
   [[["CHANNEL","y","Back to composing"],["PLUG-IN","y","Choose the track's instrument: the 16 pads are the 16 places"]],
@@ -26,7 +26,7 @@
   [["FIXED VEL",434,66,"y","Fixed velocity"],["PAD MODE",519,89,"y","The pads play the instrument: a kit's eight sounds, or the scale"],["KEYBOARD",616,89,"y","Chromatic keyboard; the 4D encoder ◀ ▶ moves the octave"],["CHORDS",714,89,"y","Brain: pads are chord degrees"],["STEP",812,89,"y","Pads are the 16 steps"]]
     .forEach(b => add(b[0], R(b[1], 624, b[2], 24), b[3], b[4]));
   // column left of the pads
-  [["SCENE",224,"y","16 scenes on the pads: tap one to bring it back, SHIFT + tap to store"],["PATTERN",245,"y","16 patterns of the track on the pads: tap to play one, hold and tap to copy"],["EVENTS",275,"n","Components of the selected step"],["VARIATION",299,"n","Random variation"],["DUPLICATE",324,"n","Copy a step, pattern or track"],["SELECT",346,"p","Held in FILE or BROWSER, a tap on one of your own places names it"],["SOLO",369,"y","Hold + a group: only that track sounds; again: all of them"],["MUTE",392,"y","Hold + a group to mute the track"]]
+  [["SCENE",224,"y","16 scenes on the pads: tap one to bring it back, SHIFT + tap to store"],["PATTERN",245,"y","16 patterns of the track on the pads: tap to play one, hold and tap to copy"],["EVENTS",275,"y","Components of the last step touched; again closes them"],["VARIATION",299,"n","Random variation"],["DUPLICATE",324,"n","Copy a step, pattern or track"],["SELECT",346,"p","Held in FILE or BROWSER, a tap on one of your own places names it"],["SOLO",369,"y","Hold + a group: only that track sounds; again: all of them"],["MUTE",392,"y","Hold + a group to mute the track"]]
     .forEach((b, i) => add(b[0], R(436, [667, 717, 768, 818, 868, 919, 969, 1020][i], 66, 41), b[2], b[3]));
   // PITCH / MOD / PERFORM / NOTES
   [["PITCH","n","Smart Strip bends pitch"],["MOD","n","Smart Strip sends modulation"],["PERFORM","p","Punch-in FX: pressure is the amount (SHIFT: choose, planned)"],["NOTES","n","Smart Strip plays notes"]]

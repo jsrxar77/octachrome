@@ -186,6 +186,8 @@ pub struct Controller {
     pad_down_at: [Option<u64>; 16],
     /// The pad whose hold opened the inspector (its release must not toggle).
     inspector_pad: Option<u8>,
+    /// The last step touched on each track (a tap, a hold, the 4D): what EVENTS and screen button 2 open.
+    last_step: [u8; 8],
     knob_accum: [i32; 8],
     /// What is left over of a turn of a knob that moves a 0..=255 value in whole steps.
     knob_frac: [f32; 8],
@@ -517,16 +519,30 @@ impl Controller {
             Button::Screen(4) if self.ui.main == Main::Instrument => self.open_left(LeftPage::Bar, h),
             Button::Screen(7) if self.ui.main == Main::Instrument => self.ui.right_page = 2,
             Button::Screen(8) if self.ui.main == Main::Instrument => self.ui.right_page = 3,
-            Button::Screen(2) if self.ui.main == Main::Instrument => {
-                self.set_mode(Mode::Step, h);
-                self.ui.inspect_step = Some(0);
-                self.ui.comp_cursor = 0;
-                self.ui.focus = NavKind::Comp(0);
+            Button::Screen(2) if self.ui.main == Main::Instrument => self.open_components(h),
+            // EVENTS: the components of the last step touched, like button 2; pressed again, it closes them
+            Button::Events if self.ui.main == Main::Instrument => {
+                if self.ui.inspect_step.is_some() {
+                    self.ui.inspect_step = None;
+                    self.inspector_pad = None;
+                } else {
+                    self.open_components(h);
+                }
             }
             Button::Screen(5) if self.ui.main == Main::Instrument => self.ui.right_page = 0,
             Button::Screen(6) if self.ui.main == Main::Instrument => self.ui.right_page = 1,
             _ => {}
         }
+    }
+
+    /// The components of the last step touched on the selected track (step 1 if none was), in STEP (button 2 and EVENTS).
+    fn open_components(&mut self, h: &mut EngineHandle) {
+        self.set_mode(Mode::Step, h);
+        let t = self.ui.track;
+        let len = h.project.tracks[t].length.max(1);
+        self.ui.inspect_step = Some(self.last_step[t].min(len - 1));
+        self.ui.comp_cursor = 0;
+        self.ui.focus = NavKind::Comp(0);
     }
 
     /// Whether this step shows as on: on a kit, whether the chosen lane is on in it.
@@ -654,6 +670,7 @@ impl Controller {
                 if self.ui.main == Main::Instrument {
                     // SHIFT + push on a step opens its inspector (what holding the pad does)
                     if self.held.shift && self.ui.mode == Mode::Step {
+                        self.last_step[self.ui.track] = c;
                         self.ui.inspect_step = Some(c);
                         self.ui.comp_cursor = 0;
                         self.ui.focus = NavKind::Comp(0);
@@ -1789,6 +1806,7 @@ impl Controller {
             PadEvent::Press | PadEvent::Strike(_) => {
                 if self.pad_down_at[p].is_none() {
                     self.pad_down_at[p] = Some(now);
+                    self.last_step[track as usize] = step;
                     if self.held.erase {
                         h.seq(Command::SetStep {
                             track,
@@ -2601,6 +2619,7 @@ impl Controller {
             {
                 self.inspector_pad = Some(pad);
                 self.ui.left_page = LeftPage::Steps;
+                self.last_step[self.ui.track] = Self::pad_to_step(pad);
                 self.ui.inspect_step = Some(Self::pad_to_step(pad));
                 self.ui.comp_cursor = 0;
                 self.ui.focus = NavKind::Comp(0);

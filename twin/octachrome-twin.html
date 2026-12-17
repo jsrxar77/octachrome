@@ -168,6 +168,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
       <button class="btn" id="bScene" title="SCENE: the sixteen pads are the sixteen scenes. Tap: every track goes to the pattern it had (from its next loop) and the mutes come back at once; SHIFT + tap: store what is now; ERASE + tap: empty">SCENE</button>
       <button class="btn" id="bPattern" title="PATTERN: the sixteen pads are the sixteen patterns of the track. Tap: shown, plays from the next loop; SHIFT + tap: at once; hold + tap another: copy; ERASE + tap: empty">PATTERN</button>
       <button class="btn" id="bSelect" title="SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
+      <button class="btn" id="bEvents" title="EVENTS: the components of the last step touched (again: closes them)">EVENTS</button>
       <button class="btn" id="bSolo" title="SOLO + a group: only that track sounds; again lets them all sound">SOLO</button>
       <button class="btn" id="bMute">MUTE</button>
       <button class="btn" id="bPerform">PERFORM</button>
@@ -1139,7 +1140,7 @@ function padDown(pad, vel0) {
   if (UI.main === "settings" || UI.main === "mixer") return;
   if (UI.mode === "step") {
     if (padDownAt[pad] == null) {
-      padDownAt[pad] = performance.now();
+      padDownAt[pad] = performance.now(); lastStep[UI.track] = padToStep(pad);
       if (UI.erase) P.tracks[UI.track].steps[padToStep(pad)] = newStep();
     }
   } else if (UI.mode === "brain") {
@@ -1324,7 +1325,7 @@ function navPush() {
   else if (it.k === "sound") { PARAMS[UI.track][7] = (it.i + .5) / 8; drumsSync(UI.track, 7); DRUMS.hit[it.i] = 1; if (actx) playDrums(UI.track, actx.currentTime, 60 + it.i, .9); } // the kit's sound is parameter 7, what the knob `sound` sets
   else if (it.k === "strip") $("sb" + (it.i + 1)).click();
   else if (it.k === "track") groupPress(it.i);
-  else if (it.k === "grid" && UI.shift && UI.mode === "step") { UI.inspect = it.i; UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; UI.leftPage = "steps"; UI.shift = false; }
+  else if (it.k === "grid" && UI.shift && UI.mode === "step") { lastStep[UI.track] = it.i; UI.inspect = it.i; UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; UI.leftPage = "steps"; UI.shift = false; }
   else if (it.k === "grid" && UI.mode === "punch") { const slot = padOf(it.i); if (punchState.slot === slot) setPunch(null, 0); else { punchState.base = .5; setPunch(slot, .5); } }
   else if (it.k === "grid") { padDown(padOf(it.i), .8); padUp(padOf(it.i)); }
   else if (it.k === "cell" && UI.main === "arranger") { padDown(padOf(it.i), .8); padUp(padOf(it.i)); } // a push is a tap
@@ -1359,7 +1360,7 @@ function controllerTick() {
   if (UI.mode === "step" && inspectorPad == null) {
     const now = performance.now();
     for (let p = 0; p < 16; p++) if (padDownAt[p] != null && now - padDownAt[p] >= 300) {
-      inspectorPad = p; UI.leftPage = "steps"; UI.inspect = padToStep(p); UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; break;
+      inspectorPad = p; UI.leftPage = "steps"; lastStep[UI.track] = padToStep(p); UI.inspect = padToStep(p); UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; break;
     }
   }
   for (let t = 0; t < 8; t++) {
@@ -2811,7 +2812,7 @@ const BTN_IDS = {
   "1": "sb1", "2": "sb2", "3": "sb3", "4": "sb4", "5": "sb5", "6": "sb6", "7": "sb7", "8": "sb8",
   CHANNEL: "bChannel", "PLUG-IN": "bPlug", ARRANGER: "bArranger", MIXER: "bMixer", BROWSER: "bBrowser", SAMPLING: "bSampling", FILE: "bFile", SETTINGS: "bSettings",
   VOLUME: "bVolume", SWING: "bSwing", TEMPO: "bTempo", "FIXED VEL": "bFixed", "PAD MODE": "bPads", KEYBOARD: "bKeys", CHORDS: "bChords", STEP: "bStep",
-  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
+  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", EVENTS: "bEvents", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
   RESTART: "bRestart", ERASE: "bErase", TAP: "bTap", PLAY: "bPlay", REC: "bRec", STOP: "bStop", SHIFT: "bShift",
 };
 function layoutUnit() {
@@ -2869,7 +2870,11 @@ $("bPattern").addEventListener("click", () => setMain(UI.main === "pattern" ? "i
 $("bArranger").addEventListener("click", () => setMain(UI.main === "arranger" ? "instrument" : "arranger"));
 $("bScene").addEventListener("click", () => setMain(UI.main === "scene" ? "instrument" : "scene"));
 $("sb1").addEventListener("click", () => { if (UI.main === "mixer") MIX.group = 0; else if (UI.main === "settings") settingsPage(0); else if (UI.main === "instrument") setMode("step"); }); // setMode also goes back to the steps
-$("sb2").addEventListener("click", () => { if (UI.main === "mixer") MIX.group = 1; else if (UI.main === "settings") settingsPage(1); else if (UI.main === "instrument") { setMode("step"); UI.inspect = 0; UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; } });
+$("sb2").addEventListener("click", () => { if (UI.main === "mixer") MIX.group = 1; else if (UI.main === "settings") settingsPage(1); else if (UI.main === "instrument") openComponents(); });
+// The components of the last step touched on the selected track (Controller::open_components): button 2 and EVENTS
+const lastStep = Array(8).fill(0);
+function openComponents() { setMode("step"); UI.inspect = Math.min(lastStep[UI.track], Math.max(1, P.tracks[UI.track].length) - 1); UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; }
+$("bEvents").addEventListener("click", () => { if (UI.main !== "instrument") return; if (UI.inspect != null) { UI.inspect = null; inspectorPad = null; } else openComponents(); });
 $("sb3").addEventListener("click", () => { if (UI.main === "mixer") MIX.send = MIX.send === 1 ? 0 : 1; else if (UI.main === "settings") settingsPage(2); else openLeft("players"); });
 $("sb4").addEventListener("click", () => { if (UI.main === "mixer") MIX.send = MIX.send === 2 ? 0 : 2; else if (UI.main === "settings") settingsPage(3); else openLeft("bar"); });
 $("sb5").addEventListener("click", () => { if (UI.main === "instrument") UI.page = 0; else if (UI.main === "mixer") mixPage(0); });
@@ -2944,7 +2949,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bSelect: UI.main === "file" || UI.main === "browser" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
+    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: UI.main === "file" || UI.main === "browser" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,
