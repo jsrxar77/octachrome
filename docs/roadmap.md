@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 36 done, 9 partial and 11 to do. Phase 10 finishes the partial ones that are in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 37 done, 8 partial and 11 to do. Phase 10 finishes the partial ones that are in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -103,7 +103,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 
 | # | Fix | Button now → after | Status |
 | :-- | :-- | :-- | :-- |
-| 1 | PLAY pauses: PLAY again carries on from where it stopped; STOP goes back to the start (F-T01 changes with it) | PLAY ◐ → ✓ | ○ |
+| 1 | PLAY pauses: PLAY again carries on from where it stopped; STOP goes back to the start (F-T01 changes with it) | PLAY ◐ → ✓ | ✓ 2026-12-17 |
 | 2 | STOP pressed twice silences everything, the tails of the delay and the reverb included | STOP ◐ → ✓ | ○ |
 | 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, stays for phase 11) | ERASE ◐ → ◐ | ○ |
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ○ |
