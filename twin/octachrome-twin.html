@@ -168,6 +168,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
       <button class="btn" id="bScene" title="SCENE: the sixteen pads are the sixteen scenes. Tap: every track goes to the pattern it had (from its next loop) and the mutes come back at once; SHIFT + tap: store what is now; ERASE + tap: empty">SCENE</button>
       <button class="btn" id="bPattern" title="PATTERN: the sixteen pads are the sixteen patterns of the track. Tap: shown, plays from the next loop; SHIFT + tap: at once; hold + tap another: copy; ERASE + tap: empty">PATTERN</button>
       <button class="btn" id="bSelect" title="SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
+      <button class="btn" id="bSolo" title="SOLO + a group: only that track sounds; again lets them all sound">SOLO</button>
       <button class="btn" id="bMute">MUTE</button>
       <button class="btn" id="bPerform">PERFORM</button>
       <button class="btn" id="bRestart">RESTART</button>
@@ -877,7 +878,7 @@ function playMidiPreview(t, time, note, vel, dur) {
 }
 
 // ======================= sequencer clock (mirrors octachrome-seq Sequencer) =======================
-const S = { songPos: null, songStart: 0, songMute: null, songBrain: null, songJump: null, songFresh: false, play: Array(8).fill(0), queued: Array(8).fill(null), origin: Array(8).fill(0), playing: false, tick: 0, nextTime: 0, repeat: null, repeatReq: null, rng: [], playhead: Array(8).fill(0), chordSlot: 0, chord: brainChord(P.brain, 0), vis: [], noteCount: Array(8).fill(0), gateOn: false, gateLen: 1 };
+const S = { songPos: null, songStart: 0, songMute: null, songBrain: null, songJump: null, songFresh: false, solo: null, play: Array(8).fill(0), queued: Array(8).fill(null), origin: Array(8).fill(0), playing: false, tick: 0, nextTime: 0, repeat: null, repeatReq: null, rng: [], playhead: Array(8).fill(0), chordSlot: 0, chord: brainChord(P.brain, 0), vis: [], noteCount: Array(8).fill(0), gateOn: false, gateLen: 1 };
 function play() {
   initAudio(); if (actx.state === "suspended") actx.resume();
   for (let t = 0; t < 8; t++) fxApply(t);
@@ -947,7 +948,7 @@ const spt = () => 60 / (P.bpm * PPQN);
 // the harmony that sounds (Sequencer::harmony_at): the scene of a song that plays brings its own, its chords counted from the start of the step
 const harmonyAt = eff => S.songBrain ? [S.songBrain, Math.floor(Math.max(0, eff - S.songStart) / 24)] : [P.brain, Math.floor(eff / 24)];
 const chordAtEff = eff => { if (P.brain.live) return P.brain.live; const [b, s] = harmonyAt(eff); return brainChord(b, s); };
-const isMuted = t => !!P.tracks[t].muted || (S.playing && S.songMute != null && !!S.songMute[t]);
+const isMuted = t => !!P.tracks[t].muted || (S.playing && S.songMute != null && !!S.songMute[t]) || (S.solo != null && S.solo !== t); // SOLO: only that track sounds (Sequencer::set_solo)
 
 function click(time, accent) { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = accent ? 1500 : 1000; g.gain.setValueAtTime(0.35, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.03); o.connect(g).connect(master); o.start(time); o.stop(time + 0.04); }
 function onTick(time) {
@@ -973,7 +974,7 @@ function onTick(time) {
     if (rel % tps !== 0 && !windowStart) return;
     const g = Math.floor(rel / tps), len = tr.length, step = tr.steps[g % len];
     const r = resolve(step, Math.floor(g / len), S.rng[t]);
-    if (tr.muted || (S.songMute != null && S.songMute[t]) || !r.fire || !SLOTS[t]) return;
+    if (tr.muted || (S.songMute != null && S.songMute[t]) || (S.solo != null && S.solo !== t) || !r.fire || !SLOTS[t]) return;
     const note = tr.link ? brainApply(harmonyAt(eff)[0], r.note, chordAtEff(eff)) : r.note;
     const stepDur = tps * spt();
     const swing = g % 2 === 1 ? (P.swing - 0.5) * 2 * stepDur : 0;
@@ -1099,9 +1100,10 @@ function groupPress(g) {
   const tr = P.tracks[g];
   if (UI.shift) { tr.link = !tr.link; toast(`Pista ${TRACK_NAMES[g]}: Brain ${tr.link ? "enlazado" : "desenlazado"}`); }
   else if (UI.mute) { tr.muted = !tr.muted; toast(`Pista ${TRACK_NAMES[g]} ${tr.muted ? "muteada" : "activa"}`); }
+  else if (UI.solo) { S.solo = S.solo === g ? null : g; toast(S.solo == null ? "Suenan todas las pistas" : `Solo pista ${TRACK_NAMES[g]}`); }
   else if (UI.erase) { tr.steps = tr.steps.map(() => newStep()); toast(`Pista ${TRACK_NAMES[g]} vacía`); } // ERASE + a group empties that track (Command::ClearTrack)
   else { UI.track = g; UI.page = 0; if (UI.mode === "step") UI.leftPage = "steps"; UI.inspect = null; inspectorPad = null; }
-  UI.shift = false; UI.mute = false;
+  UI.shift = false; UI.mute = false; UI.solo = false;
 }
 // PAD MODE and KEYBOARD: the note a pad plays (pad 0 is bottom-left), if it plays one. PAD MODE on a drum kit:
 // pads 1-8 are the eight sounds; on any other instrument the pads climb the Brain's scale. KEYBOARD is chromatic from C3.
@@ -1656,7 +1658,7 @@ function mixFooter(g, first) {
     txt(g, String.fromCharCode(65 + i), cx - 34, 248, "l", TRACK_COLORS[i], "center", "middle"); txt(g, v, cx - 18, 248, "l", FG, "left", "middle");
   }
 }
-function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
+function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; S.solo = null; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
 function filePad(pad) {
   const slot = padToStep(pad); UI.fileLast = slot;
   if (UI.select) { const k = userKey(slot - 7); nameBegin(slot, slot >= 8 && !!localStorage.getItem(k), k, "project", "file"); return; }
@@ -2809,7 +2811,7 @@ const BTN_IDS = {
   "1": "sb1", "2": "sb2", "3": "sb3", "4": "sb4", "5": "sb5", "6": "sb6", "7": "sb7", "8": "sb8",
   CHANNEL: "bChannel", "PLUG-IN": "bPlug", ARRANGER: "bArranger", MIXER: "bMixer", BROWSER: "bBrowser", SAMPLING: "bSampling", FILE: "bFile", SETTINGS: "bSettings",
   VOLUME: "bVolume", SWING: "bSwing", TEMPO: "bTempo", "FIXED VEL": "bFixed", "PAD MODE": "bPads", KEYBOARD: "bKeys", CHORDS: "bChords", STEP: "bStep",
-  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", MUTE: "bMute", PERFORM: "bPerform",
+  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
   RESTART: "bRestart", ERASE: "bErase", TAP: "bTap", PLAY: "bPlay", REC: "bRec", STOP: "bStop", SHIFT: "bShift",
 };
 function layoutUnit() {
@@ -2892,8 +2894,8 @@ document.addEventListener("keydown", e => {
 });
 // Modifiers latch on click (a mouse can't hold two buttons). Shift and Mute
 // release after the next group press; Erase stays on until clicked again.
-for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bErase", "erase"], ["bSelect", "select"]]) {
-  $(id).addEventListener("click", () => { UI[key] = !UI[key]; if (key !== "erase" && key !== "select") { if (key === "shift") UI.mute = false; else UI.shift = false; } });
+for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bSolo", "solo"], ["bErase", "erase"], ["bSelect", "select"]]) {
+  $(id).addEventListener("click", () => { UI[key] = !UI[key]; if (key !== "erase" && key !== "select") { if (key === "shift") { UI.mute = false; UI.solo = false; } else if (key === "mute") { UI.shift = false; UI.solo = false; } else { UI.shift = false; UI.mute = false; } } });
 }
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea")) return;
@@ -2931,7 +2933,7 @@ function updateLeds() {
     }
     padEls[pad].style.setProperty("--glow", c); padEls[pad].style.setProperty("--lvl", lvl * (LOOK.pads || 3) / 3); // the pad level of SETTINGS caps the LEDs
   }
-  groupEls.forEach((b, g) => { b.classList.toggle("sel", g === UI.track); b.classList.toggle("flash", UI.activity[g] > 0); b.style.opacity = P.tracks[g].muted ? .45 : 1; });
+  groupEls.forEach((b, g) => { b.classList.toggle("sel", g === UI.track); b.classList.toggle("flash", UI.activity[g] > 0); b.style.opacity = isMuted(g) ? .45 : 1; });
   $("bPlay").classList.toggle("on", S.playing);
   $("bStop").classList.toggle("lit", !S.playing);
   const composing = UI.main === "instrument"; // the pad modes only light while composing
@@ -2942,7 +2944,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSelect: UI.main === "file" || UI.main === "browser" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
+    bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bSelect: UI.main === "file" || UI.main === "browser" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,

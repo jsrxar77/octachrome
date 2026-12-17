@@ -125,6 +125,8 @@ pub struct Sequencer {
     song_pos: Option<usize>,
     song_start: u64,
     song_mute: Option<u8>,
+    /// SOLO: the one track that sounds, while it is set (the others are silent as if muted; not part of the project).
+    solo: Option<u8>,
     /// The harmony of the song's scene while the song plays; its chords count from the start of the step.
     song_brain: Option<Brain>,
     /// A jump to a step of the song that waits for the next bar (or is made at once): the step, and whether it is at once.
@@ -159,6 +161,7 @@ impl Sequencer {
             song_pos: None,
             song_start: 0,
             song_mute: None,
+            solo: None,
             song_brain: None,
             song_jump: None,
             song_fresh: false,
@@ -173,10 +176,20 @@ impl Sequencer {
 
     /// Replace the whole project (the FILE button). Whatever sounds is released, and if the
     /// sequencer was playing it starts again from the first step.
+    /// SOLO: only `track` sounds (None: all of them, as their mutes say).
+    pub fn set_solo(&mut self, track: Option<u8>) {
+        self.solo = track.filter(|&t| (t as usize) < TRACKS);
+    }
+
+    pub fn solo(&self) -> Option<u8> {
+        self.solo
+    }
+
     pub fn load_project(&mut self, p: Project) {
         let was_playing = self.playing;
         self.stop();
         self.project = p;
+        self.solo = None; // a solo belongs to the playing, not to the project
         // a project opened while paused starts from the top, not from where the last one stopped
         self.rewind();
         if was_playing {
@@ -239,6 +252,9 @@ impl Sequencer {
         if let Some(m) = self.song_mute {
             // silent if the scene silences it or the player did (MUTE still works while the song plays; it cannot bring back what the scene mutes)
             t.muted |= m >> tr & 1 == 1;
+        }
+        if let Some(s) = self.solo {
+            t.muted |= s as usize != tr;
         }
         t
     }

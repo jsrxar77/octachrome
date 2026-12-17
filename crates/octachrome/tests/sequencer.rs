@@ -115,6 +115,55 @@ fn f_s19_erase_group_empties_the_track() {
     assert_eq!(b.status().note_count[t].load(std::sync::atomic::Ordering::Relaxed), 0, "an empty track plays nothing");
 }
 
+// F-S20: SOLO held + group: only that track sounds (the others make no notes and show as muted), SOLO is strong while it is on,
+// the project's own mutes are not touched, the same again lets them all sound, and opening a project ends it.
+#[test]
+fn f_s20_solo_group_isolates_the_track() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let solo = |b: &mut Bench, g: u8| {
+        b.button_down(Button::Solo);
+        b.press(Button::Group(g));
+        b.button_up(Button::Solo);
+    };
+    let counts = |b: &Bench| (0..8).map(|t| b.status().note_count[t].load(Relaxed)).collect::<Vec<_>>();
+    let mut b = Bench::demo();
+    let sel = b.ui().track;
+    b.press(Button::Play);
+    b.run_ms(1_000);
+    let playing: Vec<usize> = (0..8).filter(|&t| counts(&b)[t] > 0).collect();
+    assert!(playing.len() >= 2, "the demo plays on several tracks: {playing:?}");
+    let (keep, other) = (playing[0], playing[1]);
+    solo(&mut b, keep as u8);
+    b.run_ms(50);
+    let before = counts(&b);
+    b.run_ms(2_000);
+    let after = counts(&b);
+    assert!(after[keep] > before[keep], "the soloed track plays");
+    for t in 0..8 {
+        if t != keep {
+            assert_eq!(after[t], before[t], "track {t} is silent while {keep} is soloed");
+            assert!(b.status().muted(t, b.project().tracks[t].muted), "track {t} shows as muted");
+        }
+    }
+    assert!(!b.status().muted(keep, false));
+    assert!((0..8).all(|t| !b.project().tracks[t].muted), "the project's mutes are not touched");
+    assert_eq!(b.ui().track, sel, "SOLO + group does not select the track");
+    b.tick();
+    let solo_led = b.leds().slots[octachrome_hw::leds::button_slot(Button::Solo).unwrap()];
+    assert!(solo_led > 30, "SOLO is strong while on: {solo_led}");
+    solo(&mut b, keep as u8);
+    b.run_ms(50);
+    let before = counts(&b);
+    b.run_ms(2_000);
+    assert!(counts(&b)[other] > before[other], "the same again lets them all sound");
+    assert!(!b.status().muted(other, false));
+    solo(&mut b, keep as u8);
+    b.press(Button::File);
+    b.tap((0..16u8).find(|&p| octachrome::Controller::pad_to_step(p) == 0).unwrap());
+    b.run_ms(50);
+    assert!((0..8).all(|t| !b.status().muted(t, b.project().tracks[t].muted)) || b.project().song.on, "a project opened ends the solo");
+}
+
 // F-S08: a muted track sends no new notes. Track H is the MIDI track.
 #[test]
 fn f_s08_muted_track_is_silent() {

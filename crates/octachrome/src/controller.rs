@@ -248,6 +248,8 @@ struct Held {
     shift: bool,
     mute: bool,
     erase: bool,
+    /// SOLO is down: a group solos that track (again lets it go).
+    solo: bool,
     /// SELECT is down: a pad of FILE or BROWSER chooses a place to name instead of opening it.
     select: bool,
 }
@@ -361,6 +363,7 @@ impl Controller {
             }
             Button::Mute => self.held.mute = pressed,
             Button::Erase => self.held.erase = pressed,
+            Button::Solo => self.held.solo = pressed,
             Button::Select => self.held.select = pressed,
             _ if !pressed => {}
             Button::Group(_) if self.ui.main != Main::Instrument => {}
@@ -376,6 +379,11 @@ impl Controller {
                         track: g,
                         muted: !h.project.tracks[t].muted,
                     });
+                } else if self.held.solo {
+                    // SOLO + a group: only that track sounds; the same again (or another track's) changes it, and the soloed
+                    // one again lets them all sound
+                    let s = (h.solo != Some(g)).then_some(g);
+                    h.send(EngineCommand::Solo(s));
                 } else if self.held.erase {
                     // ERASE + a group empties that track: every step of the pattern it shows (its instrument, length and
                     // sound stay)
@@ -2771,7 +2779,7 @@ impl Controller {
             out.set_button_color(Button::Group(t as u8), colors[t], level);
         }
         // Every other button, from one table (see `lights`): dark, faint white, or strong white.
-        let ctx = crate::lights::Context { playing, shift: self.held.shift, mute: self.held.mute, erase: self.held.erase, down: &self.down };
+        let ctx = crate::lights::Context { playing, shift: self.held.shift, mute: self.held.mute, erase: self.held.erase, solo: self.held.solo || h.solo.is_some(), down: &self.down };
         for b in crate::lights::all() {
             let l = crate::lights::light(&self.ui, &ctx, b);
             if octachrome_hw::leds::button_is_colour(b) {
