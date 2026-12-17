@@ -10,6 +10,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - One command installs Octachrome on macOS or Linux, Rust included, and the same command updates it: `curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash`. It adds the `octachrome` command (`octachrome` plays, `octachrome sim`, `hw-test`, `usb-reset`, `-h`) and checks the result on a simulated MK3.
 
 ### Fixed
+- `octachrome` says which code it plays and brings a clean `main` up to GitHub's before building; a clone on another branch or behind GitHub is warned about, so old code is never taken for the published one.
 - The twin no longer starts a piece louder than it plays: a track effect starts at its values instead of gliding down from full, and steps that came late on a busy page are no longer heard all at once.
 - `scripts/run.sh` no longer starts an older build when the new one fails, and keeps the folder it is called from, so `--script f.ocs` and `sim -o out` take paths from there.
 
