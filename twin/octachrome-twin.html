@@ -1099,6 +1099,7 @@ function groupPress(g) {
   const tr = P.tracks[g];
   if (UI.shift) { tr.link = !tr.link; toast(`Pista ${TRACK_NAMES[g]}: Brain ${tr.link ? "enlazado" : "desenlazado"}`); }
   else if (UI.mute) { tr.muted = !tr.muted; toast(`Pista ${TRACK_NAMES[g]} ${tr.muted ? "muteada" : "activa"}`); }
+  else if (UI.erase) { tr.steps = tr.steps.map(() => newStep()); toast(`Pista ${TRACK_NAMES[g]} vacía`); } // ERASE + a group empties that track (Command::ClearTrack)
   else { UI.track = g; UI.page = 0; if (UI.mode === "step") UI.leftPage = "steps"; UI.inspect = null; inspectorPad = null; }
   UI.shift = false; UI.mute = false;
 }

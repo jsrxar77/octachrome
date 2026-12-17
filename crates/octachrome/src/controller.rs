@@ -376,6 +376,10 @@ impl Controller {
                         track: g,
                         muted: !h.project.tracks[t].muted,
                     });
+                } else if self.held.erase {
+                    // ERASE + a group empties that track: every step of the pattern it shows (its instrument, length and
+                    // sound stay)
+                    h.seq(Command::ClearTrack { track: g });
                 } else {
                     if matches!(self.ui.mode, Mode::Pads | Mode::Keys | Mode::Brain) {
                         // held notes belong to the track they were played on
