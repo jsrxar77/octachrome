@@ -45,6 +45,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S19 | ERASE + group empties that track: every step of the pattern it shows; the other tracks, its length and its instrument stay, the selected track does not change, and it plays nothing after | `tracks[t].steps`, `ui.track`, the note count | ✓ |
 | F-S20 | SOLO + group: only that track makes notes, the others are silent and show as muted (screens and group lights), the project's own mutes are not touched, the selected track does not change, SOLO is strong while on, the same again lets them all sound, and opening a project ends it | the note counts, `status().muted`, `tracks[t].muted`, `ui.track`, the SOLO LED | ✓ |
 | F-S21 | EVENTS and screen button 2 open the components of the last step touched on the selected track (a tap, a hold or SHIFT + the 4D on it; step 1 when none was), each track keeps its own, and EVENTS again closes them; EVENTS is faint while composing, strong while the components are open and dark elsewhere | `ui.inspect_step`, the EVENTS LED | ✓ |
+| F-S22 | SELECT + a pad or a group chooses it without sounding it: a step is not toggled and becomes the last one touched (EVENTS opens it), a kit sound of PAD MODE is chosen, nothing plays or is recorded, a group selects its track; SELECT is faint while composing | the steps, `ui.inspect_step`, `ui.lane`, `ui.track`, the note counts, the SELECT LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

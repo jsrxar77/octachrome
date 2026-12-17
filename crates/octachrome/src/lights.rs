@@ -94,8 +94,8 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         }
         JogUp | JogDown => if nav { Light::Dim } else { Light::Off },
         // (the push of the 4D has no LED on the MK3)
-        // SELECT held on a pad names it: where there are things to name
-        Select => if matches!(ui.main, Main::File | Main::Browser | Main::Sampling) { Light::Dim } else { Light::Off },
+        // SELECT held: while composing a pad or a group is chosen without sounding; where there are things to name, a pad names it
+        Select => if composing || matches!(ui.main, Main::File | Main::Browser | Main::Sampling) { Light::Dim } else { Light::Off },
         Screen(n) => match screen_buttons(ui).get(n as usize - 1).copied().flatten() {
             None => Light::Off,
             Some((_, true)) => Light::Full,
