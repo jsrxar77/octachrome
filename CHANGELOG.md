@@ -12,6 +12,10 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ### Fixed
 - `scripts/run.sh` no longer starts an older build when the new one fails, and keeps the folder it is called from, so `--script f.ocs` and `sim -o out` take paths from there.
 
+### Changed
+- PLAY pauses: PLAY while playing stops where it is, and PLAY again carries on from there; STOP goes back to step 1. The MIDI clock out sends continue after a pause.
+- STOP pressed again, already stopped, silences everything at once: every voice, and the tails of the track effects, the delay, the reverb and PERFORM's echo.
+
 ## [0.1.0] - 2026-11-19
 
 First public version. What the project is today, as [docs/roadmap.md](docs/roadmap.md) keeps it; the screens, the colour order and the buttons have been checked on a real MK3, the rest of the hardware side has not.

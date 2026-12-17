@@ -21,7 +21,15 @@ pub enum EngineCommand {
     Play,
     /// Start from a tick (96 to the quarter note) instead of the top: what a song position pointer from outside asks for.
     PlayFrom(u64),
+    /// STOP: stop, let every note go and go back to the top (the next PLAY starts at step 1).
     Stop,
+    /// PLAY while playing: stop and let every note go, but stay where it is.
+    Pause,
+    /// PLAY after a pause: carry on from where it stopped (from the top after STOP).
+    Resume,
+    /// STOP again, already stopped at the top: every voice of every instrument stops at once and nothing rings on (the effect of
+    /// each track, the two sends and the performance effects are emptied).
+    SilenceAll,
     SetParam {
         track: u8,
         index: u8,
@@ -199,6 +207,8 @@ pub struct EngineHandle {
     pub slots: [Option<SharedCartridge>; TRACKS],
     params: [[f32; PARAMS_PER_SLOT]; TRACKS],
     playing: bool,
+    /// Stopped at the top (after STOP, or before anything played): a STOP now silences everything.
+    at_top: bool,
     pub master: f32,
     pub metronome: bool,
     /// The MIDI real-time messages (start, clock, stop) for the MIDI thread to take, once.
@@ -212,7 +222,7 @@ impl EngineHandle {
     }
 }
 
-/// A MIDI real-time message (0xF8 clock, 0xFA start, 0xFC stop) with the sample time it falls at.
+/// A MIDI real-time message (0xF8 clock, 0xFA start, 0xFB continue, 0xFC stop) with the sample time it falls at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SyncMessage {
     pub byte: u8,
@@ -282,11 +292,40 @@ impl Engine {
             slots,
             params,
             playing: false,
+            at_top: true,
             master: 1.0,
             metronome: false,
             sync_rx: Some(sync_rx),
         };
         (engine, handle)
+    }
+
+    /// Stop the sequencer and what it was doing to the sound (the punch-in effect and a beat repeat), keeping where it is.
+    fn halt(&mut self) {
+        self.seq.stop();
+        self.fx.engage(None, 0.0);
+        self.seq.set_repeat(None);
+    }
+
+    /// STOP a second time: stopped at the top, with no voice and no tail left.
+    fn silence_all(&mut self) {
+        self.halt();
+        self.seq.rewind();
+        for slot in self.slots.iter().flatten() {
+            if let Ok(mut c) = slot.lock() {
+                c.all_notes_off();
+            }
+        }
+        for f in &mut self.track_fx {
+            f.clear();
+        }
+        self.sends.clear();
+        self.fx.clear();
+        self.audition = [None; TRACKS];
+        for l in &mut self.live {
+            l.clear();
+        }
+        self.click_left = 0;
     }
 
     pub fn sequencer(&self) -> &Sequencer {
@@ -299,11 +338,13 @@ impl Engine {
                 EngineCommand::Seq(c) => self.seq.apply(&c),
                 EngineCommand::Play => self.seq.play(),
                 EngineCommand::PlayFrom(tick) => self.seq.play_from(tick),
+                EngineCommand::Pause => self.halt(),
                 EngineCommand::Stop => {
-                    self.seq.stop();
-                    self.fx.engage(None, 0.0);
-                    self.seq.set_repeat(None);
+                    self.halt();
+                    self.seq.rewind();
                 }
+                EngineCommand::Resume => self.seq.resume(),
+                EngineCommand::SilenceAll => self.silence_all(),
                 EngineCommand::SetParam {
                     track,
                     index,
@@ -445,6 +486,7 @@ impl Engine {
             if self.midi_clock {
                 let byte = match e.kind {
                     octachrome_seq::SyncKind::Start => 0xFA,
+                    octachrome_seq::SyncKind::Continue => 0xFB,
                     octachrome_seq::SyncKind::Clock => 0xF8,
                     octachrome_seq::SyncKind::Stop => 0xFC,
                 };
@@ -734,8 +776,13 @@ impl EngineHandle {
         let master = if let EngineCommand::MasterVolume(v) = &cmd { Some(v.clamp(0.0, 1.0)) } else { None };
         let metro = if let EngineCommand::Metronome(on) = &cmd { Some(*on) } else { None };
         let play = match &cmd {
-            EngineCommand::Play | EngineCommand::PlayFrom(_) => Some(true),
-            EngineCommand::Stop => Some(false),
+            EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume => Some(true),
+            EngineCommand::Stop | EngineCommand::Pause | EngineCommand::SilenceAll => Some(false),
+            _ => None,
+        };
+        let at_top = match &cmd {
+            EngineCommand::Stop | EngineCommand::SilenceAll | EngineCommand::LoadProject(_) => Some(true),
+            EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume | EngineCommand::Pause => Some(false),
             _ => None,
         };
         if self.tx.push(cmd).is_err() {
@@ -765,7 +812,18 @@ impl EngineHandle {
         if let Some(p) = play {
             self.playing = p;
         }
+        if let Some(a) = at_top {
+            self.at_top = a;
+        }
         true
+    }
+
+    /// STOP: playing or paused, it stops and goes back to the top; pressed again, stopped there, it silences everything
+    /// (`SilenceAll`). Returns whether it silenced.
+    pub fn stop(&mut self) -> bool {
+        let silence = !self.playing && self.at_top;
+        self.send(if silence { EngineCommand::SilenceAll } else { EngineCommand::Stop });
+        silence
     }
 
     pub fn seq(&mut self, c: Command) -> bool {
@@ -777,10 +835,11 @@ impl EngineHandle {
     }
 
     pub fn toggle_play(&mut self) {
+        // PLAY pauses and carries on; STOP is what goes back to the top
         let cmd = if self.playing {
-            EngineCommand::Stop
+            EngineCommand::Pause
         } else {
-            EngineCommand::Play
+            EngineCommand::Resume
         };
         self.send(cmd);
     }

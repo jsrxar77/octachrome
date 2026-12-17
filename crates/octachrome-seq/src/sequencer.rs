@@ -33,6 +33,8 @@ pub enum SyncKind {
     /// 0xFA: the sequencer starts from the top.
     #[default]
     Start,
+    /// 0xFB: the sequencer carries on from where it was paused.
+    Continue,
     /// 0xF8: 24 to the quarter note, one every four ticks, whatever the tempo.
     Clock,
     /// 0xFC: the sequencer stopped.
@@ -112,6 +114,8 @@ pub struct Sequencer {
     restore_on_next_block: bool,
     /// It stopped while playing: the next block says so to the MIDI output.
     stop_pending: bool,
+    /// PLAY after a pause: the first tick sends a continue (MIDI clock out) instead of a start.
+    resume_sync: bool,
     /// The pattern of each track that is playing (it is `project.current` unless a change is waiting or the player is looking at another),
     /// the one that is waiting for the start of the track's next loop, and the tick at which the playing one started.
     play: [u8; TRACKS],
@@ -148,6 +152,7 @@ impl Sequencer {
             locked: [0; TRACKS],
             restore_on_next_block: false,
             stop_pending: false,
+            resume_sync: false,
             play: [0; TRACKS],
             queued: [None; TRACKS],
             origin: [0; TRACKS],
@@ -172,9 +177,8 @@ impl Sequencer {
         let was_playing = self.playing;
         self.stop();
         self.project = p;
-        self.play = self.project.current;
-        (self.queued, self.origin) = ([None; TRACKS], [0; TRACKS]);
-        self.reseed();
+        // a project opened while paused starts from the top, not from where the last one stopped
+        self.rewind();
         if was_playing {
             self.play();
         }
@@ -320,16 +324,37 @@ impl Sequencer {
 
     /// Start from the top at the next block.
     pub fn play(&mut self) {
+        self.rewind();
         self.playing = true;
+        self.next_tick_at = self.now as f64;
+    }
+
+    /// Back to the top without playing (STOP): the playhead is on step 1 and the next PLAY starts there.
+    pub fn rewind(&mut self) {
         self.tick = 0;
         self.last_eff = 0;
-        self.next_tick_at = self.now as f64;
         self.repeat = None;
+        self.resume_sync = false;
         // from the top, what the player is looking at is what plays
         self.play = self.project.current;
         (self.queued, self.origin) = ([None; TRACKS], [0; TRACKS]);
         (self.song_pos, self.song_mute, self.song_brain, self.song_jump, self.song_fresh) = (None, None, None, None, true);
         self.reseed();
+    }
+
+    /// PLAY after a pause: carry on at the next block from the tick after the last one played, with the patterns, the song and
+    /// the chance of every track where they were. From the top if nothing has played since the last rewind.
+    pub fn resume(&mut self) {
+        if self.playing {
+            return;
+        }
+        if self.tick == 0 {
+            self.play();
+            return;
+        }
+        self.playing = true;
+        self.next_tick_at = self.now as f64;
+        self.resume_sync = true;
     }
 
     /// Start at the next block from `tick` (96 to the quarter note) instead of from the top: where a song position pointer says.
@@ -500,6 +525,8 @@ impl Sequencer {
         // MIDI clock follows the ticks that go by (not `eff`, which a beat repeat loops): start on the first, a clock on every fourth
         if tick == 0 {
             out.sync.push(SyncEvent { offset, kind: SyncKind::Start });
+        } else if std::mem::take(&mut self.resume_sync) {
+            out.sync.push(SyncEvent { offset, kind: SyncKind::Continue });
         }
         if tick.is_multiple_of(crate::PPQN as u64 / 24) {
             out.sync.push(SyncEvent { offset, kind: SyncKind::Clock });

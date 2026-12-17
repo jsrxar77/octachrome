@@ -109,6 +109,20 @@ impl Sends {
         Self { rate, dl: vec![0.0; n], dr: vec![0.0; n], at: 0, tone: [0.0; 2], combs: [cl, cr], allpass: [al, ar] }
     }
 
+    /// Empty the delay and the reverb, so nothing rings on (STOP twice).
+    pub fn clear(&mut self) {
+        self.dl.fill(0.0);
+        self.dr.fill(0.0);
+        self.tone = [0.0; 2];
+        for c in self.combs.iter_mut().flatten() {
+            c.buf.fill(0.0);
+            c.store = 0.0;
+        }
+        for a in self.allpass.iter_mut().flatten() {
+            a.buf.fill(0.0);
+        }
+    }
+
     /// Take what was sent to the delay (`a`) and to the reverb (`b`) and add what they give back to `out`.
     pub fn process(&mut self, a: (&[f32], &[f32]), b: (&[f32], &[f32]), out: (&mut [f32], &mut [f32]), s: &MasterSends, bpm: f32) {
         let n = self.dl.len();

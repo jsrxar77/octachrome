@@ -55,3 +55,28 @@ fn f_m03_the_clock_follows_the_tempo_and_restarts() {
     b.run_ms(300);
     assert_eq!(count(&b, 0xFA), 2, "RESTART starts again");
 }
+
+// F-M08: PLAY after a pause sends continue (0xFB), not start, and the clocks go on from there; STOP and PLAY send a new start.
+#[test]
+fn f_m08_a_pause_continues_the_clock() {
+    let mut b = Bench::empty();
+    b.press(Button::Play);
+    b.run_ms(1000);
+    b.press(Button::Play);
+    b.run_ms(300);
+    assert_eq!(count(&b, 0xFC), 1, "the pause sends stop");
+    let clocks = count(&b, 0xF8);
+    b.run_ms(300);
+    assert_eq!(count(&b, 0xF8), clocks, "no clocks while paused");
+    b.press(Button::Play);
+    b.run_ms(500);
+    assert_eq!(count(&b, 0xFB), 1, "PLAY after a pause sends continue");
+    assert_eq!(count(&b, 0xFA), 1, "and no new start");
+    let at = b.sync_log.iter().position(|x| x.1 == 0xFB).unwrap();
+    assert!(b.sync_log[at + 1..].iter().any(|x| x.1 == 0xF8), "the clocks go on after continue");
+    b.press(Button::Stop);
+    b.press(Button::Play);
+    b.run_ms(300);
+    assert_eq!(count(&b, 0xFA), 2, "STOP and PLAY start again from the top");
+    assert_eq!(count(&b, 0xFB), 1);
+}

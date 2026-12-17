@@ -193,7 +193,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
     <div>
       <h2>Teclado</h2>
       <ul>
-        <li><kbd>Espacio</kbd> play / stop · <kbd>1</kbd>–<kbd>8</kbd> pistas A–H</li>
+        <li><kbd>Espacio</kbd> play / pausa · <kbd>1</kbd>–<kbd>8</kbd> pistas A–H</li>
         <li><kbd>S</kbd> step · <kbd>C</kbd> chords · <kbd>P</kbd> perform</li>
       </ul>
     </div>
@@ -907,7 +907,39 @@ function songUpdate(tick, eff) {
     songEnter(pos, tick - at, fresh, eff);
   } else if (tick >= S.songStart + span(S.songPos)) songEnter((S.songPos + 1) % len, S.songStart + span(S.songPos), false, eff);
 }
-function stop() { S.playing = false; S.songJump = null; setPunch(null, 0); S.repeat = null; }
+// PLAY while playing pauses (EngineCommand::Pause): the sound stops where it is; PLAY again carries on (Sequencer::resume)
+function pause() { S.playing = false; setPunch(null, 0); S.repeat = null; S.repeatReq = null; }
+function resume() {
+  if (S.playing) return;
+  if (S.tick === 0) { play(); return; }
+  initAudio(); if (actx.state === "suspended") actx.resume();
+  for (let t = 0; t < 8; t++) fxApply(t);
+  S.playing = true; S.nextTime = actx.currentTime + 0.06;
+}
+// STOP (EngineCommand::Stop): what PLAY's pause does, and back to the top (Sequencer::rewind)
+// STOP: playing or paused, what PLAY's pause does and back to the top (Sequencer::rewind); again, stopped there, silence everything
+function stop() { if (!S.playing && S.tick === 0) { silenceAll(); return; } pause(); S.songJump = null; S.tick = 0; S.vis = []; S.eff = 0; S.playhead = Array(8).fill(0); }
+// EngineCommand::SilenceAll: no voice and no tail left. WebAudio cannot empty a delay or a convolver, so the nodes that hold sound are
+// made again, empty: each track's input (the voices playing into it are left unconnected), its effect, the two sends and PERFORM's echo.
+function silenceAll() {
+  if (!actx) return;
+  setPunch(null, 0);
+  for (let t = 0; t < 8; t++) {
+    const old = trackOut[t], g = actx.createGain(); g.gain.value = 1;
+    g.connect(trackLvl[t]); g.connect(trackSend[t][2]); g.connect(trackSend[t][3]);
+    old.disconnect(); trackOut[t] = g; fxApply(t, true);
+  }
+  const del = actx.createDelay(2), fb = actx.createGain();
+  fx.sendDelay.disconnect(); fx.sDel.disconnect(); fx.sTone.disconnect(); fx.sFb.disconnect();
+  fx.sendDelay.connect(del); del.connect(master); del.connect(fx.sTone).connect(fb).connect(del); fx.sDel = del; fx.sFb = fb;
+  const conv = actx.createConvolver();
+  fx.sendReverb.disconnect(); fx.sConv.disconnect(); fx.sendReverb.connect(conv).connect(fx.sRevTone); fx.sConv = conv;
+  sendsApply(true);
+  const echo = actx.createDelay(2), efb = actx.createGain(); echo.delayTime.value = fx.delay.delayTime.value; efb.gain.value = fx.fb.gain.value;
+  fx.echoSend.disconnect(); fx.delay.disconnect(); fx.fb.disconnect();
+  fx.echoSend.connect(echo); echo.connect(efb).connect(echo); echo.connect(fx.limiter); fx.delay = echo; fx.fb = efb;
+}
+const togglePlay = () => S.playing ? pause() : resume();
 const spt = () => 60 / (P.bpm * PPQN);
 // the mute as it sounds: the track's own, or the scene of a song that plays silencing it (EngineStatus::muted)
 // the harmony that sounds (Sequencer::harmony_at): the scene of a song that plays brings its own, its chords counted from the start of the step
@@ -1619,7 +1651,7 @@ function mixFooter(g, first) {
     txt(g, String.fromCharCode(65 + i), cx - 34, 248, "l", TRACK_COLORS[i], "center", "middle"); txt(g, v, cx - 18, 248, "l", FG, "left", "middle");
   }
 }
-function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
+function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
 function filePad(pad) {
   const slot = padToStep(pad); UI.fileLast = slot;
   if (UI.select) { const k = userKey(slot - 7); nameBegin(slot, slot >= 8 && !!localStorage.getItem(k), k, "project", "file"); return; }
@@ -2797,7 +2829,7 @@ function layoutUnit() {
 layoutUnit();
 
 // buttons
-$("bPlay").addEventListener("click", () => S.playing ? stop() : play());
+$("bPlay").addEventListener("click", togglePlay);
 $("bStop").addEventListener("click", stop);
 $("bRestart").addEventListener("click", play);
 $("bStep").addEventListener("click", () => setMode("step"));
@@ -2861,7 +2893,7 @@ for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bErase", "era
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea")) return;
   if (e.repeat) return;
-  if (e.key === " ") { e.preventDefault(); S.playing ? stop() : play(); }
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
   else if (/^[1-8]$/.test(e.key)) groupPress(+e.key - 1);
   else if (e.key === "s" || e.key === "S") setMode("step");
   else if (e.key === "c" || e.key === "C") setMode("brain");
