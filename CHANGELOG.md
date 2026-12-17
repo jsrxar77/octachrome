@@ -6,6 +6,12 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+### Added
+- One command installs Octachrome on macOS or Linux, Rust included, and the same command updates it: `curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash`. It adds the `octachrome` command (`octachrome` plays, `octachrome sim`, `hw-test`, `usb-reset`, `-h`) and checks the result on a simulated MK3.
+
+### Fixed
+- `scripts/run.sh` no longer starts an older build when the new one fails, and keeps the folder it is called from, so `--script f.ocs` and `sim -o out` take paths from there.
+
 ### Changed
 - PLAY pauses: PLAY while playing stops where it is, and PLAY again carries on from there; STOP goes back to step 1. The MIDI clock out sends continue after a pause.
 - STOP pressed again, already stopped, silences everything at once: every voice, and the tails of the track effects, the delay, the reverb and PERFORM's echo.

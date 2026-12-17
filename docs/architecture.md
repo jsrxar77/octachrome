@@ -194,6 +194,8 @@ A project file (`crates/octachrome/src/projectfile.rs`) is `OCTP`, a version byt
 
 A stable Rust and a C++ compiler are needed. On Mac: `xcode-select --install`. On Linux or the Pi: `build-essential` and `libasound2-dev`.
 
+**Installing** is one command, the same for a new machine, an update and an install that stopped halfway: `curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash` (or `scripts/install.sh` from a clone). `scripts/install.sh` runs six numbered steps, each only if needed, and says how each went: the system tools (Apple's command line tools, waiting for their window; on Linux the build packages through `apt-get` or `dnf`, with `sudo` only if one is missing), Rust through rustup (or `rustup update stable`), the source (the clone it runs from, else the one the `octachrome` command points to, else the current folder if it is a clone, else a new clone in `~/octachrome`; `OCTACHROME_DIR` and `OCTACHROME_REPO` override; an existing clone is pulled only if it is a clean `main`), the build (`scripts/run.sh build`), the command (`~/.cargo/bin/octachrome`, a two-line shim that runs `scripts/run.sh` of that clone and names it in an `# octachrome-clone:` line; on Linux also the udev rule and the `plugdev` group) and a check (`octachrome sim -s 2` must write a real `out.wav`). All of it is inside one function, so a download cut halfway runs nothing; a failed step says which one and that running the command again goes on from there. So `octachrome` is `scripts/run.sh`: it rebuilds when the source changed, `sim` and `help` go straight to the binary, `hw-test`, `calib` and `usb-reset` free the MK3 first, and anything else plays. On 64-bit ARM Linux `run.sh` builds with `target-cpu=native`, because `.cargo/config.toml` asks for the Pi 5's processor and a Pi 4 cannot run that.
+
 ```sh
 cargo test --workspace                       # everything, without hardware
 cargo clippy --workspace --all-targets
@@ -203,7 +205,7 @@ cargo run --release -- run --script f.ocs    # the script plays the real MK3
 cargo run --release -- hw-test               # test frame and rainbow, with the real MK3
 cargo run --release -- usb-reset             # reset a stuck MK3 (with octachrome closed)
 cargo run --release [-- -t chrome]            # play
-scripts/run.sh [-l] [-s] [-r] [args]         # the easy way to play: builds, frees the MK3, waits for it, starts
+scripts/run.sh [-l] [-s] [-r] [args]         # the easy way to play: builds, frees the MK3, waits for it, starts (installed as `octachrome`)
 open twin/octachrome-twin.html                      # the Twin
 ```
 
