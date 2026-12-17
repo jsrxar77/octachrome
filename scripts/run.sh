@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# Start Octachrome on the Maschine MK3 with one command, from anywhere.
+# Start Octachrome on the Maschine MK3 with one command, from anywhere. `scripts/install.sh` installs
+# this script as the `octachrome` command, so everything below works as `octachrome …` too.
 #
-#   scripts/run.sh                     # build, free the MK3, play
-#   scripts/run.sh -l                  # also print every control event (is PLAY arriving?)
-#   scripts/run.sh -s                  # also print how much the screens send each second
-#   scripts/run.sh -r                  # reset the MK3 on the USB bus first (a stuck device)
-#   scripts/run.sh -t chrome            # anything else goes to `octachrome run` (a theme, --script f.ocs)
+#   octachrome                       build if anything changed, free the MK3, play
+#   octachrome -l                    also print every control event (is PLAY arriving?)
+#   octachrome -s                    also print how much the screens send each second
+#   octachrome -r                    reset the MK3 on the USB bus first (a stuck device)
+#   octachrome -t matte              anything else goes to `octachrome run` (a theme, --script f.ocs)
+#   octachrome sim [-s 8] [-o out]   no MK3: a simulated one plays, out/out.wav and screen captures
+#   octachrome sim --script f.ocs    the same with your own script
+#   octachrome hw-test               with the MK3: a rainbow on the pads, a frame on both screens, every event printed
+#   octachrome usb-reset             reset a stuck MK3
+#   octachrome build                 only build
 #
-# It closes what gets in the way of the MK3 (a previous octachrome, and NI's background
-# services, which hold the screens), builds, waits for the MK3 to appear on USB,
-# and starts. Ctrl-C closes Octachrome. To get NI's software back afterwards, open
-# Native Access or Maschine again.
+# To play, it closes what gets in the way of the MK3 (a previous octachrome, and NI's background
+# services, which hold the screens), waits for the MK3 to appear on USB, and starts. Ctrl-C closes
+# Octachrome. To get NI's software back afterwards, open Native Access or Maschine again.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+root="$(cd "$(dirname "$0")/.." && pwd)"
+bin="$root/target/release/octachrome"
 
 log=0 stats=0 reset=0
 # Our options come first; everything after them (-t chrome, --script f) goes to octachrome.
@@ -26,14 +32,38 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# What to do: play (the default), a command that needs no MK3, or one that needs it free.
+mode=play
+case "${1:-}" in
+  run) shift ;;
+  build) mode=build; shift ;;
+  sim|help) mode=plain ;;
+  hw-test|calib|usb-reset) mode=device ;;
+esac
+
 # Rust: rustup puts it here, and a fresh terminal may not have it on the PATH.
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+# shellcheck disable=SC1091
+[ -f "${CARGO_HOME:-$HOME/.cargo}/env" ] && . "${CARGO_HOME:-$HOME/.cargo}/env"
 if ! command -v cargo >/dev/null 2>&1; then
-  echo "cargo not found. Install Rust first: https://rustup.rs" >&2
+  echo "cargo not found. Install Octachrome with scripts/install.sh (it installs Rust too)." >&2
   exit 1
 fi
 
-step() { printf '\n== %s\n' "$1"; }
+step() { [ "$mode" = plain ] || printf '\n== %s\n' "$1"; }
+
+# A 64-bit ARM Linux builds for its own processor: .cargo/config.toml asks for the Pi 5's, which a
+# Pi 4 (or another board) cannot run. (Cross-compiling for the Pi is scripts/build-pi.sh.)
+if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = aarch64 ] && [ -z "${RUSTFLAGS:-}" ]; then
+  export RUSTFLAGS="-C target-cpu=native"
+fi
+
+step "Building"
+quiet=--quiet
+[ "$mode" = build ] && quiet=
+# Cargo runs from the clone, so that its rust-toolchain.toml applies.
+(cd "$root" && cargo build --release -p octachrome $quiet) || { echo "the build failed (the reason is above)" >&2; exit 1; }
+[ "$mode" = build ] && { echo "built: $bin"; exit 0; }
+[ "$mode" = plain ] && exec "$bin" "$@"
 
 step "Freeing the MK3"
 if pgrep -x octachrome >/dev/null 2>&1; then
@@ -49,13 +79,9 @@ for p in $ni; do
   fi
 done
 
-step "Building"
-cargo build --release 2>&1 | grep -E "^(error|warning: unused)|Compiling octachrome|Finished" || true
-[ -x target/release/octachrome ] || { echo "the build failed; run: cargo build --release" >&2; exit 1; }
-
 if [ "$reset" = 1 ]; then
   step "Resetting the MK3 on USB"
-  target/release/octachrome usb-reset || echo "reset failed (is the MK3 plugged in?)" >&2
+  "$bin" usb-reset || echo "reset failed (is the MK3 plugged in?)" >&2
 fi
 
 # macOS: wait for the MK3 to be on the bus (it takes a few seconds after a reset).
@@ -73,7 +99,9 @@ if command -v ioreg >/dev/null 2>&1; then
   fi
 fi
 
+[ "$mode" = device ] && exec "$bin" "$@"
+
 step "Starting Octachrome (Ctrl-C to close)"
 [ "$log" = 1 ] && export OCTACHROME_LOG_EVENTS=1
 [ "$stats" = 1 ] && export OCTACHROME_DISPLAY_STATS=1
-exec target/release/octachrome run "$@"
+exec "$bin" run "$@"
