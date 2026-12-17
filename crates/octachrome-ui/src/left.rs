@@ -31,6 +31,14 @@ const GAP: i32 = 5;
 
 pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &EngineStatus) {
     draw_left_view(fb, ui, p, st);
+    if ui.rec_count > 0 && ui.main == crate::Main::Instrument {
+        // the count-in of REC: the beat that is left, big, over whatever is shown
+        let t = theme();
+        fill_round_rect(fb, 160.0, 66.0, 160.0, 140.0, 8.0, t.panel);
+        stroke_round_rect(fb, 160.0, 66.0, 160.0, 140.0, 8.0, 2.0, t.rec);
+        text_v(fb, "get ready", 240, 84, FontSize::Small, t.dim, Align::Center, VAlign::Middle);
+        text_v(fb, &ui.rec_count.to_string(), 240, 148, FontSize::Huge, t.fg, Align::Center, VAlign::Middle);
+    }
     if let Some(it) = crate::nav::focused(ui).filter(|it| it.screen == 0 && ui.main == crate::Main::Instrument && ui.held != Some(crate::Held::Volume)) {
         crate::nav::draw_ring(fb, &it, ui);
     }

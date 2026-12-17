@@ -249,3 +249,45 @@ fn f_s22_select_chooses_without_sounding() {
     assert_eq!(b.ui().lane, Some(3), "the kit's sound of that pad is chosen");
     assert_eq!(b.status().note_count[0].load(std::sync::atomic::Ordering::Relaxed), kick, "and it does not sound");
 }
+
+// F-S23: SHIFT + REC, stopped, counts three beats of the tempo and then arms REC and plays; REC, STOP or PLAY during the count
+// cancel it; while playing it only arms. REC is strong while it counts.
+#[test]
+fn f_s23_shift_rec_counts_in() {
+    let mut b = Bench::demo();
+    let led = |b: &Bench| b.leds().slots[octachrome_hw::leds::button_slot(Button::Rec).unwrap()];
+    let shift_rec = |b: &mut Bench| {
+        b.button_down(Button::Shift);
+        b.press(Button::Rec);
+        b.button_up(Button::Shift);
+    };
+    b.press(Button::Stop);
+    b.tick();
+    let beat = (60_000.0 / b.project().bpm) as u64;
+    let faint = led(&b);
+    shift_rec(&mut b);
+    b.tick();
+    assert_eq!(b.ui().rec_count, 3);
+    assert!(!b.ui().rec, "not armed yet");
+    assert_ne!(led(&b), faint, "REC is strong while it counts");
+    b.run_ms(beat);
+    assert_eq!(b.ui().rec_count, 2);
+    b.run_ms(2 * beat);
+    assert_eq!(b.ui().rec_count, 0);
+    assert!(b.ui().rec, "armed after the third beat");
+    assert!(b.status().playing.load(std::sync::atomic::Ordering::Relaxed), "and it plays");
+    b.press(Button::Rec);
+    shift_rec(&mut b);
+    assert!(b.ui().rec, "while playing it only arms");
+    assert_eq!(b.ui().rec_count, 0);
+    b.press(Button::Rec);
+    for cancel in [Button::Rec, Button::Stop] {
+        b.press(Button::Stop);
+        b.tick();
+        shift_rec(&mut b);
+        b.press(cancel);
+        b.run_ms(4 * beat);
+        assert!(!b.ui().rec, "{cancel:?} cancels");
+        assert!(!b.status().playing.load(std::sync::atomic::Ordering::Relaxed));
+    }
+}

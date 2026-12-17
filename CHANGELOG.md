@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- SHIFT + REC, stopped, counts three beats (a click on each, the number on the left screen) and then records and plays.
 - SELECT held while composing chooses a pad or a group without sounding it: a step is not toggled (EVENTS opens it), a drum sound in PAD MODE is chosen silently.
 - One command installs Octachrome on macOS or Linux, Rust included, and the same command updates it: `curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash`. It adds the `octachrome` command (`octachrome` plays, `octachrome sim`, `hw-test`, `usb-reset`, `-h`) and checks the result on a simulated MK3.
 

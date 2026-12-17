@@ -2237,6 +2237,8 @@ function settingsRight(g) {
 
 // ---- left screen ----
 const RING = { cx: 118, cy: 137, r0: 26, step: 8 };
+// the count-in of REC: the beat that is left, big, over whatever the left screen shows
+function recCountBox(g) { fill(g, 160, 66, 160, 140, BG); g.strokeStyle = REC; g.lineWidth = 2; g.strokeRect(160, 66, 160, 140); txt(g, "get ready", 240, 76, "s", DIM, "center"); txt(g, String(UI.recCount), 240, 148, "huge", FG, "center", "middle"); }
 function drawLeft(g) {
   animate();
   if (UI.main === "settings") { settingsLeft(g); return; }
@@ -2840,9 +2842,9 @@ function layoutUnit() {
 layoutUnit();
 
 // buttons
-$("bPlay").addEventListener("click", togglePlay);
-$("bStop").addEventListener("click", stop);
-$("bRestart").addEventListener("click", play);
+$("bPlay").addEventListener("click", () => { recCountStop(); togglePlay(); });
+$("bStop").addEventListener("click", () => { recCountStop(); stop(); });
+$("bRestart").addEventListener("click", () => { recCountStop(); play(); });
 $("bStep").addEventListener("click", () => setMode("step"));
 $("bChords").addEventListener("click", () => setMode("brain"));
 $("bPerform").addEventListener("click", () => setMode("punch"));
@@ -2864,7 +2866,13 @@ $("bTap").addEventListener("click", () => {
 });
 for (const [id, h] of [["bTempo", "tempo"], ["bSwing", "swing"], ["bVolume", "volume"]]) $(id).addEventListener("click", () => { if (UI.main === "instrument") UI.held = UI.held === h ? null : h; });
 $("bFixed").addEventListener("click", () => { if (UI.main === "instrument") UI.fixed = !UI.fixed; });
-$("bRec").addEventListener("click", () => { if (UI.main === "instrument") UI.rec = !UI.rec; else if (UI.main === "sampling") smpToggleRec(); });
+// SHIFT + REC, stopped, counts three beats, then arms REC and plays (Controller::rec_count_tick); REC, STOP and PLAY cancel it
+function recCountStop() { if (UI.recCountT) { clearTimeout(UI.recCountT); UI.recCountT = null; } UI.recCount = 0; }
+function recCountStep(left) {
+  UI.recCount = left; click(actx.currentTime, left === 1);
+  UI.recCountT = setTimeout(() => { if (UI.main !== "instrument" || S.playing) recCountStop(); else if (left > 1) recCountStep(left - 1); else { recCountStop(); UI.rec = true; play(); } }, 60000 / P.bpm);
+}
+$("bRec").addEventListener("click", () => { if (UI.main === "instrument") { if (UI.recCount) recCountStop(); else if (UI.shift && !UI.rec && !S.playing) { UI.shift = false; initAudio(); recCountStep(3); } else UI.rec = !UI.rec; } else if (UI.main === "sampling") smpToggleRec(); });
 $("bBrowser").addEventListener("click", () => setMain(UI.main === "browser" ? "instrument" : "browser"));
 $("bSampling").addEventListener("click", () => setMain(UI.main === "sampling" ? "instrument" : "sampling"));
 $("bFile").addEventListener("click", () => setMain(UI.main === "file" ? "instrument" : "file"));
@@ -2953,7 +2961,7 @@ function updateLeds() {
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
     bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase ? 2 : 1) : 0,
-    bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
+    bStop: S.playing ? 1 : 2, bRestart: 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,
     sb5: composing ? (rp === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.page === 0 ? 2 : 1) : 0, sb6: composing && second ? (rp === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.page === 1 ? 2 : 1) : 0,
@@ -2967,7 +2975,7 @@ function updateLeds() {
 
 function frame() {
   updateVisual(); controllerTick(); sideTick();
-  drawLeft(lcdL); drawRight(lcdR); if (UI.main === "instrument") { navRing(lcdL, 0); navRing(lcdR, 1); } updateLeds();
+  drawLeft(lcdL); if (UI.recCount && UI.main === "instrument") recCountBox(lcdL); drawRight(lcdR); if (UI.main === "instrument") { navRing(lcdL, 0); navRing(lcdR, 1); } updateLeds();
   requestAnimationFrame(frame);
 }
 // the unit starts empty (demo::start_rig): the eight instruments as they come and nothing in the steps; a piece is loaded from FILE

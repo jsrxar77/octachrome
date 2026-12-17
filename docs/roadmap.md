@@ -109,7 +109,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ✓ 2026-12-17 |
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ✓ 2026-12-17 |
-| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords and knobs stay for phase 11) | ○ |
+| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords and knobs stay for phase 11) | ✓ 2026-12-17 |
 | 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first | RESTART ◐ → ✓ | ○ |
 
 ## Phase 11 — The big buttons

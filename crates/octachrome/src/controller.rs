@@ -167,6 +167,8 @@ pub struct Controller {
     sends_accum: [f32; octachrome_seq::SENDS_PARAMS],
     /// SAMPLING: the count-in that is going before a recording starts.
     countin: Option<CountIn>,
+    /// SHIFT + REC while composing: when the count-in began and how many clicks have sounded.
+    rec_countin: Option<(u64, u8)>,
     /// When the last taps of TAP were, to work out a tempo.
     taps: Vec<u64>,
     /// The time of the event being handled (ms).
@@ -406,13 +408,18 @@ impl Controller {
                     self.inspector_pad = None;
                 }
             }
-            Button::Play => h.toggle_play(),
+            Button::Play => {
+                self.cancel_rec_count();
+                h.toggle_play();
+            }
             Button::Stop => {
                 // once: stop and back to step 1 (the tails ring on); again, stopped there: silence everything (the MIDI out
                 // lets go of the notes it holds, as every instrument does)
+                self.cancel_rec_count();
                 h.stop();
             }
             Button::Restart => {
+                self.cancel_rec_count();
                 h.send(EngineCommand::Play);
             }
             Button::Step => self.set_mode(Mode::Step, h),
@@ -437,7 +444,18 @@ impl Controller {
                 let to = if self.ui.main == Main::Mixer { Main::Instrument } else { Main::Mixer };
                 self.set_main(to, h);
             }
-            Button::Rec if self.ui.main == Main::Instrument => self.ui.rec = !self.ui.rec,
+            // REC arms; SHIFT + REC, stopped, counts three beats first and then records and plays; REC again during the
+            // count cancels it
+            Button::Rec if self.ui.main == Main::Instrument => {
+                if !self.cancel_rec_count() {
+                    if self.held.shift && !self.ui.rec && !h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+                        self.rec_countin = Some((self.now, 0));
+                        self.ui.rec_count = COUNT_IN_BEATS;
+                    } else {
+                        self.ui.rec = !self.ui.rec;
+                    }
+                }
+            }
             Button::Rec if self.ui.main == Main::Sampling => self.toggle_record(h),
             Button::Tap if self.ui.main == Main::Sampling => {
                 let on = !self.ui.smp.count_in;
@@ -886,6 +904,34 @@ impl Controller {
             let file = dir.as_ref().map(|d| d.join(octachrome_cartridges::sampler::recording_file(k)));
             self.ui.smp.saved[k] = file.as_ref().is_some_and(|f| f.is_file());
             self.ui.smp.names[k] = file.filter(|f| f.is_file()).and_then(|f| crate::projectfile::read_name(&f)).unwrap_or_default();
+        }
+    }
+
+    /// Drop the count-in of REC, if one is going.
+    fn cancel_rec_count(&mut self) -> bool {
+        self.ui.rec_count = 0;
+        self.rec_countin.take().is_some()
+    }
+
+    /// Every frame while REC counts in: a click on each beat of the project's tempo, then REC is armed and it plays.
+    fn rec_count_tick(&mut self, h: &mut EngineHandle, now_ms: u64) {
+        let Some((from_ms, done)) = self.rec_countin else { return };
+        if self.ui.main != Main::Instrument || h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+            self.cancel_rec_count(); // left composing, or something else started it (the outside clock)
+            return;
+        }
+        let beat_ms = (60_000.0 / h.project.bpm.max(20.0)) as u64;
+        let beat = (now_ms.saturating_sub(from_ms) / beat_ms.max(1)) as u8;
+        if beat >= COUNT_IN_BEATS {
+            self.cancel_rec_count();
+            self.ui.rec = true;
+            h.toggle_play();
+        } else {
+            if beat >= done {
+                h.send(EngineCommand::Click(beat + 1 == COUNT_IN_BEATS));
+                self.rec_countin = Some((from_ms, beat + 1));
+            }
+            self.ui.rec_count = COUNT_IN_BEATS - beat;
         }
     }
 
@@ -2566,6 +2612,7 @@ impl Controller {
             m.reduction = h.status.comp_reduction();
             m.input = h.status.comp_input();
         }
+        self.rec_count_tick(h, now_ms);
         if self.ui.main != Main::Sampling && self.countin.take().is_some() {
             self.ui.smp.counting = 0; // leaving SAMPLING cancels a count-in
         }
