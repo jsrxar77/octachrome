@@ -57,6 +57,8 @@ octachrome -h             # everything else
 
 `octachrome` says which code will play and updates a clean `main` from GitHub (another branch is warned about: it is not what is published), rebuilds if the source changed, closes what holds the MK3 (a previous Octachrome and, on macOS, NI's background services `NIHardwareAgent`, `NIHostIntegrationAgent` and `NTKDaemon`), waits for the MK3 on USB and plays. Ctrl-C closes it; open Native Access or Maschine to get NI's software back. To run it as an appliance on a Raspberry Pi, see [Raspberry Pi](#raspberry-pi).
 
+**If it plays faster than it should, or a fix does not show** (it has happened more than once): an old copy of the code is playing. Close it with Ctrl-C, run `octachrome` again and read its first line, `== Code: …`: it must be `main` with no `WARNING` (if there is one, run the two commands it prints). If it is still fast, check in *Audio MIDI Setup* that the output in use is at 48,000 Hz, the rate Octachrome runs at, and that `clock in` (SETTINGS › midi) is off unless another device should set the tempo. The manual has the same steps under *If something is odd*.
+
 ### By hand, with cargo
 
 What the installer sets up is a stable Rust (`rustup`) and a C++ compiler, because the macro instrument compiles the Plaits code: on macOS `xcode-select --install`; on Linux or the Pi, `sudo apt install build-essential libasound2-dev`.
