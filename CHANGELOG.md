@@ -16,6 +16,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - `scripts/run.sh` no longer starts an older build when the new one fails, and keeps the folder it is called from, so `--script f.ocs` and `sim -o out` take paths from there.
 
 ### Changed
+- SOLO + a group: only that track sounds; the same again lets them all sound (phase 10, item 4). Not saved with the project.
 - ERASE + a group empties that track: every step of the pattern it shows, its sound kept (phase 10, item 3).
 - PLAY pauses: PLAY while playing stops where it is, and PLAY again carries on from there; STOP goes back to step 1. The MIDI clock out sends continue after a pause.
 - STOP pressed again, already stopped, silences everything at once: every voice, and the tails of the track effects, the delay, the reverb and PERFORM's echo.

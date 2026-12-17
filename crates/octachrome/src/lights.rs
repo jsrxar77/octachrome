@@ -25,6 +25,8 @@ pub struct Context<'a> {
     pub shift: bool,
     pub mute: bool,
     pub erase: bool,
+    /// SOLO is held, or a track is soloed (it is a toggle: strong while on).
+    pub solo: bool,
     /// Buttons physically down right now.
     pub down: &'a HashSet<Button>,
 }
@@ -33,7 +35,7 @@ pub struct Context<'a> {
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Erase, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -77,6 +79,7 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         // Only while composing: nothing happens in settings
         Mute => if composing { state(c.mute) } else { Light::Off },
         Erase => if composing { state(c.erase) } else { Light::Off },
+        Solo => if composing { state(c.solo) } else { Light::Off },
         // The 4D encoder's sides: the theme in settings, the octave on the keyboard
         // (the same contexts as `Controller::button`: the octave on the keyboard, the theme in settings,
         // the cursor of a name, and whatever the 4D can move through on the pads)

@@ -30,6 +30,8 @@ pub enum EngineCommand {
     /// STOP again, already stopped at the top: every voice of every instrument stops at once and nothing rings on (the effect of
     /// each track, the two sends and the performance effects are emptied).
     SilenceAll,
+    /// SOLO + a group: only that track sounds; None lets them all sound again. Not saved with the project.
+    Solo(Option<u8>),
     SetParam {
         track: u8,
         index: u8,
@@ -209,6 +211,8 @@ pub struct EngineHandle {
     playing: bool,
     /// Stopped at the top (after STOP, or before anything played): a STOP now silences everything.
     at_top: bool,
+    /// The track that is soloed (SOLO + a group), as the engine was told.
+    pub solo: Option<u8>,
     pub master: f32,
     pub metronome: bool,
     /// The MIDI real-time messages (start, clock, stop) for the MIDI thread to take, once.
@@ -293,6 +297,7 @@ impl Engine {
             params,
             playing: false,
             at_top: true,
+            solo: None,
             master: 1.0,
             metronome: false,
             sync_rx: Some(sync_rx),
@@ -345,6 +350,7 @@ impl Engine {
                 }
                 EngineCommand::Resume => self.seq.resume(),
                 EngineCommand::SilenceAll => self.silence_all(),
+                EngineCommand::Solo(t) => self.seq.set_solo(t),
                 EngineCommand::SetParam {
                     track,
                     index,
@@ -704,6 +710,7 @@ impl Engine {
         s.playing.store(self.seq.is_playing(), Relaxed);
         s.tick.store(self.seq.song_tick() as u32, Relaxed);
         s.song_mute.store(self.seq.song_mutes().map_or(0, |m| 0x100 | m as u16), Relaxed);
+        s.solo.store(self.seq.solo().map_or(0, |t| t + 1), Relaxed);
         s.song_step.store(self.seq.song_position().map_or(255, |p| p as u8), Relaxed);
         s.song_tick.store(self.seq.song_elapsed() as u32, Relaxed);
         for t in 0..TRACKS {
@@ -775,6 +782,11 @@ impl EngineHandle {
         };
         let master = if let EngineCommand::MasterVolume(v) = &cmd { Some(v.clamp(0.0, 1.0)) } else { None };
         let metro = if let EngineCommand::Metronome(on) = &cmd { Some(*on) } else { None };
+        let solo = match &cmd {
+            EngineCommand::Solo(t) => Some(*t),
+            EngineCommand::LoadProject(_) => Some(None),
+            _ => None,
+        };
         let play = match &cmd {
             EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume => Some(true),
             EngineCommand::Stop | EngineCommand::Pause | EngineCommand::SilenceAll => Some(false),
@@ -799,6 +811,9 @@ impl EngineHandle {
         }
         if let Some(on) = metro {
             self.metronome = on;
+        }
+        if let Some(s) = solo {
+            self.solo = s;
         }
         if let Some((t, i, v)) = param {
             if let Some(p) = self
