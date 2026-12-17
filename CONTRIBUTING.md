@@ -4,7 +4,7 @@ Thank you for looking. Octachrome is a groovebox in Rust for a Maschine MK3 ([RE
 
 ## Build and test
 
-You need a stable Rust (`rustup`) and a C++ compiler (the macro instrument compiles the Plaits code): `xcode-select --install` on macOS, `sudo apt install build-essential libasound2-dev` on Linux or the Pi.
+You need a stable Rust (`rustup`) and a C++ compiler (the macro instrument compiles the Plaits code): `xcode-select --install` on macOS, `sudo apt install build-essential libasound2-dev` on Linux or the Pi. `scripts/install.sh`, run from your clone, sets all of that up and adds the `octachrome` command, which runs your clone.
 
 ```sh
 cargo test --workspace            # everything; no hardware needed

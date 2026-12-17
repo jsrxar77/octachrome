@@ -34,7 +34,32 @@ A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and teste
 
 ## Get it and try it
 
-You need a stable Rust (`rustup`) and a C++ compiler, because the macro instrument compiles the Plaits code: on macOS `xcode-select --install` is enough; on Linux or the Pi, `sudo apt install build-essential libasound2-dev`.
+### Install
+
+One command, in a terminal, on macOS (Apple Silicon or Intel) or Linux (Debian, Ubuntu, Raspberry Pi OS, Fedora):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash
+```
+
+It does six steps and says how each one went: the system tools (Apple's command line tools on macOS, which bring the C++ compiler the macro instrument needs; `build-essential`, `libasound2-dev`, `pkg-config` and `git` on Linux), Rust through [rustup](https://rustup.rs), the source in `~/octachrome`, the build (a few minutes the first time), the `octachrome` command in `~/.cargo/bin` (and, on Linux, the udev rule so the MK3 works without root) and a check: a simulated MK3 plays two seconds. It ends with **`Octachrome is installed: 6 of 6 steps done.`** It asks for your password only on Linux, and only if a package or the udev rule is missing.
+
+**The same command updates it**, and finishes an install that stopped halfway: it does only what is missing, and pulls the source only if the clone is a clean `main`. From a clone of your own, `scripts/install.sh` does the same with that clone. `OCTACHROME_DIR=<dir>` puts the clone elsewhere.
+
+Then, in a new terminal:
+
+```sh
+octachrome                # play: plug the MK3 straight into the computer first
+octachrome sim -s 8       # no MK3 at hand: 8 seconds on a simulated one, in out/out.wav
+octachrome hw-test        # check the MK3: a rainbow on the pads and a frame on both screens
+octachrome -h             # everything else
+```
+
+`octachrome` rebuilds if the source changed, closes what holds the MK3 (a previous Octachrome and, on macOS, NI's background services `NIHardwareAgent`, `NIHostIntegrationAgent` and `NTKDaemon`), waits for the MK3 on USB and plays. Ctrl-C closes it; open Native Access or Maschine to get NI's software back. To run it as an appliance on a Raspberry Pi, see [Raspberry Pi](#raspberry-pi).
+
+### By hand, with cargo
+
+What the installer sets up is a stable Rust (`rustup`) and a C++ compiler, because the macro instrument compiles the Plaits code: on macOS `xcode-select --install`; on Linux or the Pi, `sudo apt install build-essential libasound2-dev`.
 
 ```sh
 git clone https://github.com/jsrxar77/octachrome.git
@@ -45,7 +70,7 @@ cargo run --release -- sim --script my.ocs   # the same with your own script (se
 cargo run --release -- run --script my.ocs   # the script drives the real app: you hear and see it on the MK3
 cargo run --release -- hw-test               # with the real MK3: rainbow on the 16 pads + a test frame on both screens + event log
 cargo run --release                          # play with the MK3 (audio, screens, LEDs, MIDI)
-scripts/run.sh                               # the same in one command: builds, frees the MK3 from NI's services, starts (-h for options)
+scripts/run.sh                               # the same in one command: builds, frees the MK3 from NI's services, starts (-h for options); the `octachrome` command runs this
 cargo run --release -- -t matte               # another theme: chrome (default), matte, glossy
 ```
 

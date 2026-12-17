@@ -149,6 +149,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-G02 | A script error gives the line number | message with `line N` for each malformed case | ✓ |
 | F-G03 | The `shot` captures are generated with their name | PNG files created in `OCTACHROME_BENCH_DIR` | ✓ |
 | F-G05 | The public site builds (`scripts/build-site.py`) and holds together (`scripts/check-site.py`): the home page, the manual, a 404, `robots.txt`, `sitemap.xml`, the sharing image and the twin are in `site/`; no broken link, anchor or image; every page has a title, a description and one heading; no template marker is left; the brand page is not in the sitemap; the placeholders for the site's address are warnings | `crates/octachrome/tests/site.rs` runs both scripts | ✓ |
+| F-G06 | One command installs Octachrome and updates it, and every page gives the same one: `scripts/install.sh` and `scripts/run.sh` are valid bash, `octachrome -h` lists `sim`, `hw-test`, `usb-reset` and `build`, and the README, the manual, the home page (and its Copy button), architecture.md and the changelog carry the install command of the installer's header letter for letter | `crates/octachrome/tests/install.rs` | ✓ |
 | F-G04 | Every recipe of the manual (`guide/manual.html`) works as written: following its buttons in order gives what it promises (a drum beat, a bass that follows the chords, a recorded melody, a ratchet, a chord and an arpeggio, an effect, an LFO, two lengths drifting apart, PERFORM, PLUG-IN, FILE, TAP and the metronome, the theme, a sound recorded with SAMPLING, a preset saved and loaded in BROWSER, the focus of the 4D, the mix) | `crates/octachrome/tests/manual.rs` on the bench; its captures are the manual's pictures | ✓ |
 
 ## C · Settings (`tests/settings.rs`)
@@ -291,4 +292,5 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 - That the sound is pleasant. The bench measures presence and level, not timbre.
 - That the screens are legible at a distance. The bench sees pixels, not reading.
 - That the LED colours match the real MK3. Only red and orange are confirmed.
+- That the installer works end to end on a machine that never had Rust: `curl … | bash` on a new Mac and on Linux ends with `6 of 6 steps done`, a second run changes nothing and takes seconds, and `octachrome` in a new terminal plays on the MK3. Tried on 2026-12-17 on macOS (Apple Silicon, no Rust) and in an Ubuntu container (arm64, from nothing).
 - That the physical MK3 responds to every control. That is `hw-test` and `run --script` with the MK3 connected.

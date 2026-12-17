@@ -200,9 +200,10 @@ a.btn:hover{border-color:var(--acc);color:var(--acc)}a.btn.main{border-color:var
 
 <section id="s6">
   <h2>Start it</h2>
-  <pre id="cmd"><span>$</span> octachrome</pre>
+  <pre id="cmd" style="font-size:15px"><span>$</span> curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash
+<span>$</span> octachrome</pre>
   <div class="row"><button id="copy">Copy</button></div>
-  <p class="lead">Builds, frees the MK3 from NI's services, and plays.</p>
+  <p class="lead">The first line installs everything once, Rust included, on a Mac or on Linux, and updates it when you run it again. The second frees the MK3 from NI's services and plays.</p>
   <div class="row"><a class="btn" href="manual.html#first">Your first ten minutes</a><a class="btn" href="twin/octachrome-twin.html">No MK3? Try the twin</a></div>
   <div class="pw">
     <div><big>&lt; 500 mA</big><span class="dim">screens 50, LEDs capped</span></div>
@@ -383,7 +384,7 @@ function drawCards(ms) {
 requestAnimationFrame(drawCards);
 
 /* copy */
-$("#copy").onclick = async e => { try { await navigator.clipboard.writeText("octachrome"); e.target.textContent = "Copied"; } catch (x) { e.target.textContent = "Select it"; } setTimeout(() => e.target.textContent = "Copy", 1400); };
+$("#copy").onclick = async e => { try { await navigator.clipboard.writeText("curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash"); e.target.textContent = "Copied"; } catch (x) { e.target.textContent = "Select it"; } setTimeout(() => e.target.textContent = "Copy", 1400); };
 
 OCTACHROME.mount($("#themeMk"), $("#themeCap"));
 applyTheme(OCTACHROME.cur);
