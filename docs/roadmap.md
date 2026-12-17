@@ -105,7 +105,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | :-- | :-- | :-- | :-- |
 | 1 | PLAY pauses: PLAY again carries on from where it stopped; STOP goes back to the start (F-T01 changes with it) | PLAY ◐ → ✓ | ✓ 2026-12-17 |
 | 2 | STOP pressed twice silences everything, the tails of the delay and the reverb included | STOP ◐ → ✓ | ✓ 2026-12-17 |
-| 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, stays for phase 11) | ERASE ◐ → ◐ | ○ |
+| 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, stays for phase 11) | ERASE ◐ → ◐ | ✓ 2026-12-17 |
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ○ |
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ○ |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ○ |

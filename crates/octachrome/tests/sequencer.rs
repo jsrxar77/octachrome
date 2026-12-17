@@ -94,6 +94,27 @@ fn f_s07_mute_group_toggles_mute() {
     assert!(!b.project().tracks[7].muted);
 }
 
+// F-S19: ERASE held + group empties that track (every step), leaves the others, its length and its instrument, and the selected
+// track does not change; the track makes no more notes.
+#[test]
+fn f_s19_erase_group_empties_the_track() {
+    let mut b = Bench::demo();
+    let (t, other) = (0usize, 1usize);
+    assert!(b.project().tracks[t].steps.iter().any(|s| s.active), "the demo has steps on track A");
+    let (len, others, inst, sel) = (b.project().tracks[t].length, b.project().tracks[other].steps, b.instrument(t), b.ui().track);
+    b.button_down(Button::Erase);
+    b.press(Button::Group(t as u8));
+    b.button_up(Button::Erase);
+    assert!(b.project().tracks[t].steps.iter().all(|s| !s.active), "track A is empty");
+    assert_eq!(b.project().tracks[other].steps, others, "track B is left alone");
+    assert_eq!(b.project().tracks[t].length, len);
+    assert_eq!(b.instrument(t), inst);
+    assert_eq!(b.ui().track, sel, "ERASE + group does not select the track");
+    b.press(Button::Play);
+    b.run_ms(2_000);
+    assert_eq!(b.status().note_count[t].load(std::sync::atomic::Ordering::Relaxed), 0, "an empty track plays nothing");
+}
+
 // F-S08: a muted track sends no new notes. Track H is the MIDI track.
 #[test]
 fn f_s08_muted_track_is_silent() {

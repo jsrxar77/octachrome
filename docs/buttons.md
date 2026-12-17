@@ -64,7 +64,7 @@ They are the modules of the current mode, like M1–M4 on the OP-XY. Their name 
 | EVENTS | Edit events | step components | Opens the components of the selected step (same as button 2) | ○ |
 | VARIATION | Humanise and random | component random | Adds random variation to the track (velocity, chance) | ○ |
 | DUPLICATE | Duplicate | copy | Hold + source + destination: copies a step, pattern or track | ○ |
-| ERASE · Shift: replace | Erase | — | Hold ERASE + pad to erase the step; + group to empty the track. In FILE and BROWSER, ERASE + a pad of the player's erases that project or preset, on the second touch (the first marks it in red) | ◐ (pad yes; ERASE + group and SHIFT + ERASE, replace, are missing) |
+| ERASE · Shift: replace | Erase | — | Hold ERASE + pad to erase the step; + group to empty that track (every step of the pattern it shows; its instrument, length and sound stay, and the selected track does not change; 2026-12-17). In FILE and BROWSER, ERASE + a pad of the player's erases that project or preset, on the second touch (the first marks it in red) | ◐ (pad and group yes; SHIFT + ERASE, replace, is missing: phase 11) |
 | LOCK · Shift: ext | Parameter snapshot | — | Save and recall the state of all the knobs | ○ |
 
 ## 5. Transport and tempo
