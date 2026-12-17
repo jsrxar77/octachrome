@@ -22,7 +22,8 @@
 main() {
   set -euo pipefail
   local repo="${OCTACHROME_REPO:-https://github.com/jsrxar77/octachrome.git}"
-  local total=6 n=0 name=""
+  # n and name are global: the EXIT trap reads them after main has returned.
+  total=6 n=0 name=""
   local os arch
   os="$(uname -s)"
   arch="$(uname -m)"
@@ -32,8 +33,10 @@ main() {
   die()  { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
   trap 'rc=$?; [ $rc -ne 0 ] && [ -n "$name" ] && printf "\n\033[31mStep %d of %d (%s) did not finish.\033[0m The reason is above.\nOnce it is fixed, run the same command again: it goes on from there.\n" "$n" "$total" "$name" >&2' EXIT
 
-  local path_before="$PATH" sudo=""
-  [ "$(id -u)" -ne 0 ] && sudo="sudo"
+  local path_before="$PATH" sudo="" pw=""
+  [ "$(id -u)" -ne 0 ] && sudo="sudo" && pw=" (asks for your password)"
+  # A package manager's output only when it fails.
+  quietly() { local out; out="$(mktemp)"; if "$@" >"$out" 2>&1; then rm -f "$out"; else cat "$out" >&2; rm -f "$out"; return 1; fi; }
 
   printf '\033[1mOctachrome installer\033[0m (%s %s)\n' "$os" "$arch"
   case "$os" in
@@ -84,17 +87,17 @@ main() {
         dpkg -s "$p" >/dev/null 2>&1 || need+=("$p")
       done
       if [ ${#need[@]} -gt 0 ]; then
-        say "Installing ${need[*]} (asks for your password)"
-        $sudo apt-get update -qq
-        $sudo apt-get install -y -qq "${need[@]}"
+        say "installing ${need[*]}$pw"
+        quietly $sudo apt-get update
+        quietly $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "${need[@]}"
       fi
     elif command -v dnf >/dev/null 2>&1; then
       for p in gcc-c++ make alsa-lib-devel pkgconf-pkg-config git curl; do
         rpm -q "$p" >/dev/null 2>&1 || need+=("$p")
       done
       if [ ${#need[@]} -gt 0 ]; then
-        say "Installing ${need[*]} (asks for your password)"
-        $sudo dnf install -y -q "${need[@]}"
+        say "installing ${need[*]}$pw"
+        quietly $sudo dnf install -y "${need[@]}"
       fi
     else
       for p in c++ git curl pkg-config; do command -v "$p" >/dev/null 2>&1 || need+=("$p"); done
@@ -169,14 +172,16 @@ EOF
   say "$cmd → $dir"
   if [ "$os" = Linux ]; then
     local rule=/etc/udev/rules.d/99-maschine-mk3.rules
-    if cmp -s "$dir/deploy/99-maschine-mk3.rules" "$rule"; then
+    if ! command -v udevadm >/dev/null 2>&1; then
+      say "no udev on this system (a container?): no rule for the MK3, so only root can use it"
+    elif cmp -s "$dir/deploy/99-maschine-mk3.rules" "$rule"; then
       say "udev rule for the MK3: already there"
     else
-      say "installing the udev rule for the MK3 (asks for your password)"
-      $sudo install -m 0644 "$dir/deploy/99-maschine-mk3.rules" "$rule"
-      $sudo udevadm control --reload-rules 2>/dev/null && $sudo udevadm trigger 2>/dev/null || true
+      say "installing the udev rule for the MK3$pw"
+      $sudo install -D -m 0644 "$dir/deploy/99-maschine-mk3.rules" "$rule"
+      { $sudo udevadm control --reload-rules && $sudo udevadm trigger; } 2>/dev/null || true
     fi
-    if [ "$(id -u)" -ne 0 ] && ! id -nG | tr ' ' '\n' | grep -qx plugdev; then
+    if [ "$(id -u)" -ne 0 ] && command -v udevadm >/dev/null 2>&1 && ! id -nG | tr ' ' '\n' | grep -qx plugdev; then
       getent group plugdev >/dev/null || $sudo groupadd plugdev
       $sudo usermod -aG plugdev "$(id -un)"
       say "added $(id -un) to the plugdev group: log out and in once for the MK3 to answer without root"
