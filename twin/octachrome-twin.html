@@ -592,8 +592,10 @@ function initAudio() {
 const TFX = [];
 function fxApply(t, rebuild) {
   if (!actx || !TFX[t]) return;
-  const tf = TFX[t], fx = P.tracks[t].fx, [a, b, c] = [fx.a, fx.b, fx.c].map(x => x / 255), now = actx.currentTime, set = (prm, v) => prm.setTargetAtTime(v, now, 0.02);
-  if (rebuild || tf.kind !== fx.kind) {
+  const tf = TFX[t], fx = P.tracks[t].fx, [a, b, c] = [fx.a, fx.b, fx.c].map(x => x / 255), now = actx.currentTime, fresh = rebuild || tf.kind !== fx.kind;
+  // a knob glides to its value; an effect just built starts at it (its gains are born at 1: gliding from there doubled the sound and fed the delay back whole for the first tenth of a second)
+  const set = (prm, v) => { if (fresh) { prm.cancelScheduledValues(now); prm.value = v; prm.setValueAtTime(v, now); } else prm.setTargetAtTime(v, now, 0.02); };
+  if (fresh) {
     for (const n of tf.nodes) { try { n.disconnect(); } catch {} try { n.stop && n.stop(); } catch {} }
     tf.in.disconnect(); tf.nodes = []; tf.kind = fx.kind; tf.params = {};
     tf.in.connect(tf.out); // the dry sound always passes
@@ -1020,6 +1022,8 @@ function voice(t, at, note, vel, gate) {
 }
 function scheduler() {
   if (!S.playing || !actx) return;
+  // a step whose time has passed (the page was busy: loading a piece builds every reverb) would sound at once, stacked on the others: the clock takes up from now instead
+  if (S.nextTime < actx.currentTime) S.nextTime = actx.currentTime + 0.01;
   while (S.nextTime < actx.currentTime + 0.12) { onTick(S.nextTime); S.tick++; S.nextTime += spt(); }
 }
 setInterval(scheduler, 20);
