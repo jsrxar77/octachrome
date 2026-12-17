@@ -57,6 +57,25 @@ if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = aarch64 ] && [ -z "${RUSTFLAGS
   export RUSTFLAGS="-C target-cpu=native"
 fi
 
+# Which code plays: the clone as it is. A clean main is brought up to GitHub's main first; any other branch, or local
+# changes, are said out loud, so that an old branch is never taken for what is on GitHub (2026-12-17: a clone left on
+# a work branch played code of the morning all afternoon).
+if [ "$mode" != plain ] && git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+  branch="$(git -C "$root" rev-parse --abbrev-ref HEAD)"
+  git -C "$root" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 fetch -q origin main 2>/dev/null || true
+  if [ "$branch" = main ] && [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then
+    git -C "$root" merge -q --ff-only origin/main 2>/dev/null || true
+  fi
+  behind="$(git -C "$root" rev-list --count HEAD..origin/main 2>/dev/null || echo '?')"
+  step "Code: $branch, $(git -C "$root" log -1 --format='%h of %cd' --date=format:'%Y-%m-%d %H:%M')"
+  if [ "$branch" != main ] || [ "$behind" != 0 ]; then
+    echo "   WARNING: this is not GitHub's main (branch $branch, $behind commits behind it): what plays is not what is published." >&2
+    echo "   To play main: git -C \"$root\" switch main && git -C \"$root\" pull --ff-only" >&2
+  elif [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then
+    echo "   with local changes (git -C \"$root\" status)" >&2
+  fi
+fi
+
 step "Building"
 quiet=--quiet
 [ "$mode" = build ] && quiet=

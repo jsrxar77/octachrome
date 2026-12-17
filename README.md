@@ -55,7 +55,7 @@ octachrome hw-test        # check the MK3: a rainbow on the pads and a frame on 
 octachrome -h             # everything else
 ```
 
-`octachrome` rebuilds if the source changed, closes what holds the MK3 (a previous Octachrome and, on macOS, NI's background services `NIHardwareAgent`, `NIHostIntegrationAgent` and `NTKDaemon`), waits for the MK3 on USB and plays. Ctrl-C closes it; open Native Access or Maschine to get NI's software back. To run it as an appliance on a Raspberry Pi, see [Raspberry Pi](#raspberry-pi).
+`octachrome` says which code will play and updates a clean `main` from GitHub (another branch is warned about: it is not what is published), rebuilds if the source changed, closes what holds the MK3 (a previous Octachrome and, on macOS, NI's background services `NIHardwareAgent`, `NIHostIntegrationAgent` and `NTKDaemon`), waits for the MK3 on USB and plays. Ctrl-C closes it; open Native Access or Maschine to get NI's software back. To run it as an appliance on a Raspberry Pi, see [Raspberry Pi](#raspberry-pi).
 
 ### By hand, with cargo
 
