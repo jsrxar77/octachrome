@@ -199,6 +199,8 @@ pub struct UiState {
     pub rec: bool,
     /// SHIFT + REC: the beats left of the count-in before REC and PLAY (3, 2, 1), 0 when none is counting.
     pub rec_count: u8,
+    /// SHIFT + RESTART: the step of the song that plays is repeating.
+    pub section_held: bool,
     /// KEYBOARD octave offset from C3 (pad 1 is C3 at 0).
     pub octave: i32,
     /// Pads held in PAD MODE / KEYBOARD (index = pad, bottom-left first), for the screen and the LEDs.

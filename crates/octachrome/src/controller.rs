@@ -420,7 +420,16 @@ impl Controller {
             }
             Button::Restart => {
                 self.cancel_rec_count();
-                h.send(EngineCommand::Play);
+                if self.held.shift {
+                    // SHIFT + RESTART repeats the step of the song that plays, and again lets the song go on (with no song
+                    // there is nothing to do: every track already goes round)
+                    if h.status.song_step.load(std::sync::atomic::Ordering::Relaxed) != 255 {
+                        let held = h.status.song_hold.load(std::sync::atomic::Ordering::Relaxed);
+                        h.send(EngineCommand::HoldSection(!held));
+                    }
+                } else {
+                    h.send(EngineCommand::Play);
+                }
             }
             Button::Step => self.set_mode(Mode::Step, h),
             // Pressing the button of the mode you are in leaves it for STEP, so
@@ -2620,6 +2629,7 @@ impl Controller {
             self.sampling_tick(h, now_ms);
         }
         self.ui.metronome = h.metronome;
+        self.ui.section_held = h.status.song_hold.load(std::sync::atomic::Ordering::Relaxed);
         {
             let t = &h.project.tracks[self.ui.track];
             (self.ui.players, self.ui.track_fx, self.ui.lfo, self.ui.kit) = (t.players, t.fx, t.lfo, t.kit);

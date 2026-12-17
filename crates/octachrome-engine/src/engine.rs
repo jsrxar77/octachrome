@@ -32,6 +32,8 @@ pub enum EngineCommand {
     SilenceAll,
     /// SOLO + a group: only that track sounds; None lets them all sound again. Not saved with the project.
     Solo(Option<u8>),
+    /// SHIFT + RESTART: the step of the song that plays goes round.
+    HoldSection(bool),
     SetParam {
         track: u8,
         index: u8,
@@ -351,6 +353,7 @@ impl Engine {
                 EngineCommand::Resume => self.seq.resume(),
                 EngineCommand::SilenceAll => self.silence_all(),
                 EngineCommand::Solo(t) => self.seq.set_solo(t),
+                EngineCommand::HoldSection(on) => self.seq.set_section_hold(on),
                 EngineCommand::SetParam {
                     track,
                     index,
@@ -710,6 +713,7 @@ impl Engine {
         s.playing.store(self.seq.is_playing(), Relaxed);
         s.tick.store(self.seq.song_tick() as u32, Relaxed);
         s.song_mute.store(self.seq.song_mutes().map_or(0, |m| 0x100 | m as u16), Relaxed);
+        s.song_hold.store(self.seq.section_held(), Relaxed);
         s.solo.store(self.seq.solo().map_or(0, |t| t + 1), Relaxed);
         s.song_step.store(self.seq.song_position().map_or(255, |p| p as u8), Relaxed);
         s.song_tick.store(self.seq.song_elapsed() as u32, Relaxed);

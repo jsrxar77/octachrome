@@ -218,6 +218,9 @@ fn top_bar(
     let step = st.song_step.load(Relaxed);
     if playing && step != 255 {
         tag.push_str(&format!(" s{}", step + 1));
+        if ui.section_held {
+            tag.push_str(" rep");
+        }
     }
     text_v(fb, &tag, end + 44, HEADER_CY as i32, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
     // Brain chord, centred; brightens when it changes

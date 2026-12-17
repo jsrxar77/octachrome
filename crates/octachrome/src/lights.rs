@@ -53,7 +53,7 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Play => state(c.playing),
         // STOP has the focus while stopped, PLAY while playing
         Stop => state(!c.playing),
-        Restart => Light::Dim,
+        Restart => state(ui.section_held),
         // REC arms the recording: strong while armed, and only while composing
         Tap => if composing { state(ui.metronome) } else if ui.main == Main::Sampling { state(ui.smp.count_in) } else { Light::Off },
         Tempo | Swing | Volume => if composing { Light::Dim } else { Light::Off },

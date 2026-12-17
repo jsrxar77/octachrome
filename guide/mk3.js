@@ -34,7 +34,7 @@
   // groups A–H: two rows of four
   "ABCDEFGH".split("").forEach((g, i) => add(g, R([77, 155, 235, 314][i % 4], 861 + 51 * Math.floor(i / 4), 70, 39), "y", "Group " + g + ": choose track " + g + ". Shift joins it to the Brain."));
   // transport
-  [["RESTART","p","Back to step 1 and keep playing (SHIFT: loop, planned)"],["ERASE","p","Hold + a pad to erase the step; + a group to empty the track (SHIFT: replace, planned)"],["TAP","y","Tap tempo; SHIFT + TAP is the metronome"],["FOLLOW","n","Recording quantisation"]]
+  [["RESTART","y","Back to step 1 and keep playing; SHIFT: repeat the section of the song"],["ERASE","p","Hold + a pad to erase the step; + a group to empty the track (SHIFT: replace, planned)"],["TAP","y","Tap tempo; SHIFT + TAP is the metronome"],["FOLLOW","n","Recording quantisation"]]
     .forEach((b, i) => add(b[0], R([77, 155, 235, 314][i], 988, 68, 26), b[1], b[2]));
   [["PLAY","y","Play / pause: again carries on from there"],["REC","p","Record what you play (notes); SHIFT: count three beats, then record. Chords and automation: planned"],["STOP","y","Stop and back to step 1; twice silences everything"],["SHIFT","y","Secondary functions"]]
     .forEach((b, i) => add(b[0], R([77, 155, 235, 314][i], 1021, 68, 41), b[1], b[2]));

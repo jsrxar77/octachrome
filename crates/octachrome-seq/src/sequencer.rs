@@ -125,6 +125,8 @@ pub struct Sequencer {
     song_pos: Option<usize>,
     song_start: u64,
     song_mute: Option<u8>,
+    /// SHIFT + RESTART: the step of the song that plays goes round instead of going on to the next.
+    song_hold: bool,
     /// SOLO: the one track that sounds, while it is set (the others are silent as if muted; not part of the project).
     solo: Option<u8>,
     /// The harmony of the song's scene while the song plays; its chords count from the start of the step.
@@ -161,6 +163,7 @@ impl Sequencer {
             song_pos: None,
             song_start: 0,
             song_mute: None,
+            song_hold: false,
             solo: None,
             song_brain: None,
             song_jump: None,
@@ -183,6 +186,15 @@ impl Sequencer {
 
     pub fn solo(&self) -> Option<u8> {
         self.solo
+    }
+
+    /// Repeat the step of the song that plays (SHIFT + RESTART). Going back to the top ends it, and so does turning the song off.
+    pub fn set_section_hold(&mut self, on: bool) {
+        self.song_hold = on;
+    }
+
+    pub fn section_held(&self) -> bool {
+        self.song_hold
     }
 
     pub fn load_project(&mut self, p: Project) {
@@ -271,6 +283,7 @@ impl Sequencer {
         let len = (song.len as usize).min(crate::SONG_STEPS);
         if !song.on || len == 0 {
             (self.song_pos, self.song_mute, self.song_brain, self.song_jump) = (None, None, None, None);
+            self.song_hold = false;
             return;
         }
         let bar = 4 * crate::PPQN as u64;
@@ -297,7 +310,10 @@ impl Sequencer {
                 let fresh = std::mem::take(&mut self.song_fresh);
                 self.enter_song_step(pos, tick - at, fresh);
             }
-            Some(p) if tick >= self.song_start + span(p) => self.enter_song_step((p + 1) % len, self.song_start + span(p), false),
+            Some(p) if tick >= self.song_start + span(p) => {
+                let next = if self.song_hold { p } else { (p + 1) % len };
+                self.enter_song_step(next, self.song_start + span(p), false)
+            }
             Some(_) => {}
         }
     }
@@ -347,6 +363,7 @@ impl Sequencer {
 
     /// Back to the top without playing (STOP): the playhead is on step 1 and the next PLAY starts there.
     pub fn rewind(&mut self) {
+        self.song_hold = false;
         self.tick = 0;
         self.last_eff = 0;
         self.repeat = None;

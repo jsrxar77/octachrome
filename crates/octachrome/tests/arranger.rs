@@ -192,3 +192,49 @@ fn f_k27_a_tap_goes_to_that_part_and_the_steps_can_be_moved() {
     b.tap(pad_of(1));
     assert_eq!(b.ui().arr.sel, 1);
 }
+
+// F-S24: SHIFT + RESTART repeats the step of the song that plays (RESTART is strong), again lets the song go on; STOP ends it; with
+// no song it does nothing.
+#[test]
+fn f_s24_shift_restart_repeats_the_section() {
+    let mut b = Bench::empty();
+    let shift_restart = |b: &mut Bench| {
+        b.button_down(Button::Shift);
+        b.press(Button::Restart);
+        b.button_up(Button::Shift);
+        b.tick();
+    };
+    let step = |b: &Bench| b.status().song_step.load(Relaxed);
+    b.press(Button::Play);
+    b.run_ms(300);
+    shift_restart(&mut b);
+    assert!(!b.ui().section_held, "no song: nothing to repeat");
+    b.press(Button::Stop);
+    b.press(Button::Scene);
+    b.button_down(Button::Shift);
+    b.tap(pad_of(0));
+    b.button_up(Button::Shift);
+    b.press(Button::Arranger);
+    for slot in 0..2 {
+        b.tap(pad_of(slot));
+        b.knob(4, 40); // scene 1, 4 bars
+        b.knob(5, -120); // one bar
+    }
+    b.knob(6, 40);
+    b.press(Button::Arranger);
+    let bar = (4.0 * 60_000.0 / b.project().bpm) as u64;
+    b.press(Button::Play);
+    b.run_ms(300);
+    shift_restart(&mut b);
+    assert!(b.ui().section_held);
+    b.run_ms(2 * bar);
+    assert_eq!(step(&b), 0, "the first step goes round");
+    shift_restart(&mut b);
+    assert!(!b.ui().section_held);
+    b.run_ms(bar);
+    assert_eq!(step(&b), 1, "and the song goes on");
+    shift_restart(&mut b);
+    b.press(Button::Stop);
+    b.tick();
+    assert!(!b.ui().section_held, "STOP ends it");
+}
