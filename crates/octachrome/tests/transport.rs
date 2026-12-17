@@ -3,7 +3,7 @@ use octachrome::bench::Bench;
 use octachrome_hw::Button;
 use std::sync::atomic::Ordering::Relaxed;
 
-// F-T01: PLAY starts the sequencer and the sound; a second PLAY pauses it.
+// F-T01: PLAY starts the sequencer and the sound; a second PLAY stops it.
 #[test]
 fn f_t01_play_starts_and_pauses() {
     let mut b = Bench::demo();
