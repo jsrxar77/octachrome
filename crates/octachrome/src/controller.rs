@@ -1446,7 +1446,7 @@ impl Controller {
         self.pad_down_at = [None; 16];
     }
 
-    /// PAD MODE and KEYBOARD: a pad plays its note on the track's instrument while it is held (no recording yet).
+    /// PAD MODE and KEYBOARD: a pad plays its note on the track's instrument while it is held (and REC, when armed, writes it).
     fn play_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let p = pad as usize;
         let track = self.ui.track as u8;

@@ -105,6 +105,25 @@ for needed in ("robots.txt", "sitemap.xml", "404.html", "og.png", "brand/octachr
 if "brand.html" in (site / "sitemap.xml").read_text():
     errors.append("brand.html is in the sitemap (it stays apart)")
 
+# The status of each button in the picture of the unit (guide/mk3.js, the home page) is the one of docs/buttons.md.
+def statuses_of_buttons_md():
+    out = {}
+    for line in (root / "docs/buttons.md").read_text().splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")] if line.startswith("|") else []
+        if len(c) >= 3 and c[-1][:1] in "✓◐○":
+            # "VOLUME + 4D encoder" and "VOLUME + knobs 1–8" are both the VOLUME key
+            out.setdefault(c[0].split(" · ")[0].split(" + ")[0], set()).add({"✓": "y", "◐": "p", "○": "n"}[c[-1][0]])
+    return out
+md = statuses_of_buttons_md()
+screen = ["step", "components", "players", "bar", "sound", "shape", "fx", "mod"]
+for label, st in re.findall(r'\["([^"]+)",(?:[\d.,\s]+,)?"([ypn])"', (root / "guide/mk3.js").read_text()):
+    key = str(screen.index(label) + 1) if label in screen else "PAGE ◀ ▶" if label.startswith("PAGE") else \
+        "PITCH / MOD / NOTES" if label in ("PITCH", "MOD", "NOTES") else label
+    if key not in md:
+        errors.append(f"guide/mk3.js: {label} has no row in docs/buttons.md")
+    elif st not in md[key]:
+        errors.append(f"guide/mk3.js: {label} is '{st}', docs/buttons.md says '{'/'.join(sorted(md[key]))}'")
+
 for w in sorted(set(warnings)):
     print("WARN ", w)
 for e in errors:

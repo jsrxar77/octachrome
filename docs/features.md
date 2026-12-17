@@ -14,7 +14,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 
 | ID | What must happen | How it is verified | Status |
 |---|---|---|---|
-| F-T01 | PLAY starts the sequencer and the audio, and PLAY again pauses it | `status.playing` changes; there is signal after PLAY and silence after the pause | ✓ |
+| F-T01 | PLAY starts the sequencer and the audio from step 1, and PLAY again stops it (there is no pause yet: the next PLAY starts from the top) | `status.playing` changes; there is signal after PLAY and silence after the second PLAY | ✓ |
 | F-T02 | STOP stops the sequencer; the audio falls to silence | `playing == false` and `silent` in the last stretch | ✓ |
 | F-T03 | RESTART goes back to step 1 and keeps playing | the playhead of track A is 0 after RESTART | ✓ |
 | F-T04 | Tracks of different length drift apart (polymeter) and the playhead never exceeds its length | track C (length 7): playhead always in 0..=6 and reaches 6 | ✓ |

@@ -1,6 +1,6 @@
 # Octachrome — Roadmap
 
-It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-11-13**.
+It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
 ## Done
 
@@ -10,7 +10,7 @@ It comes from the [button map](buttons.md) and from [instruments.md](instruments
 - MK3 driver (pads, knobs, buttons, LEDs, screens), `hw-test`, and deployment on the Pi 5 with systemd.
 - Screens on the real MK3: full-width row bands with compression, sent from a thread of their own, with a full refresh every 500 ms (see [architecture.md §7](architecture.md)).
 - Visual language: 8 knob colours, three themes, Jost, drawings per instrument, touch overlay.
-- Buttons ✓: STEP, CHORDS (Brain), PERFORM (Punch-in), groups A–H, MUTE, ERASE + pad, PLAY, STOP, RESTART, SHIFT, screens 1–8. The rest is in [buttons.md](buttons.md).
+- Buttons (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 36 done, 9 partial (screen button 2, PERFORM, SELECT, ERASE, PLAY, STOP, REC, RESTART, the Smart Strip) and 11 to do (MACRO, AUTO, PAGE ◀ ▶, NOTE REPEAT, SOLO, EVENTS, VARIATION, DUPLICATE, LOCK, FOLLOW, PITCH / MOD / NOTES).
 - The step grid shows active and empty steps far apart (screen and pad LEDs), and the screens name their buttons in a strip along the top.
 - The light of every button follows one rule (dark, a very faint white, a strong white when pressed or in focus; [design.md §2.6](design.md)).
 - PAD MODE and KEYBOARD: the pads play the instrument by hand (a drum kit's eight sounds, the Brain's scale, or a chromatic keyboard), without recording.
@@ -55,7 +55,7 @@ Not yet checked:
 | Brightness 70 | one, after 31 s |
 | Brightness 50 with whole rows, no limits, 3.4 MB/s, 90 transfers/s | none |
 
-So the screens are needed for the reset, and only their brightness decides it. That fits the 480 mA the hub allows. The default brightness is now 50 (`OCTACHROME_BRIGHTNESS`). Feature F-H03 (five minutes of real use) is still to be checked on the unit, and connecting the MK3 straight to the Mac should leave more margin; that has not been tried.
+So the screens are needed for the reset, and only their brightness decides it. That fits the 480 mA the hub allows. The default brightness is now 50 (`OCTACHROME_BRIGHTNESS`). Feature F-H03 (five minutes of real use) is still to be checked on the unit. Connecting the MK3 straight to the Mac was tried on 2026-12-06 (F-H06, above).
 
 Known limits of the setup:
 
@@ -65,8 +65,9 @@ Known limits of the setup:
 ## 1. Navigation skeleton (next)
 
 - Done: all eight screen buttons are named in the strip and work: 1 step, 2 components, 3 players, 4 bar, 5 sound, 6 shape, 7 fx, 8 mod ([design.md §4](design.md)).
-- PAGE ◀ ▶, 4D encoder (▲ ▼ ◀ ▶, push, turn).
-- SETTINGS: audio, MIDI and brightness as further pages (the theme page is done). The 4D ▲ ▼ chooses the page once there is more than one, and the right screen then shows its page dots.
+- Done: the 4D encoder (turn, ◀ ▶ ▲ ▼, push) moves the focus in every view (§8 item 6).
+- Done: SETTINGS has four pages, `theme`, `audio`, `midi` and `light`, chosen with the screen buttons 1 to 4 (§9 item 8).
+- To do: PAGE ◀ ▶ (today the screen buttons choose the pages).
 
 ## 2. Playing and recording
 
@@ -74,36 +75,38 @@ Known limits of the setup:
 - Done: REC writes notes played by hand into the track at the nearest step, or the one sounding, or the next (the bar page; a drum kit: into its lane). To do: recording chords and knob movements (automation), and a count-in for this REC (SAMPLING has its own, 2026-11-16).
 - Done: TAP (tap tempo, SHIFT + TAP the metronome), TEMPO, SWING and VOLUME with the 4D encoder (master volume), and FIXED VEL. A track's volume and pan are done (VOLUME held and the knobs, 2026-11-16). To do: a count-in for the REC that writes notes (SAMPLING has its own: TAP, F-K20).
 - AUTO: automation per knob.
+- To do in the transport: PLAY as a pause (today PLAY again stops, and the next PLAY starts from the top), STOP twice to silence all, SHIFT + RESTART (loop) and FOLLOW (the quantisation of recording).
 
 ## 3. Instruments (the centre)
 
-- **Eight and eight.** 8 factory instruments + 8 installed ones ([instruments.md §7](instruments.md)). Factory today: drums, KickSyn, FmBass, resonator, sampler, macro and the MIDI out, ordered from the most guttural to the most refined (leads next to last, the MIDI out last; the granular goes between the sampler and the macro). The sampler plays sounds and records them (stages 1 and 2 done), and BROWSER keeps presets; to build: granular.
+- **Eight and eight.** 8 factory instruments + 8 installed ones ([instruments.md §7](instruments.md)). Factory today: drums, KickSyn, FmBass, resonator, sampler, macro and the MIDI out, ordered from the most guttural to the most refined (leads next to last, the MIDI out last; the granular goes between the sampler and the macro). The sampler plays sounds and records them (stages 1 and 2 done), BROWSER keeps presets (stage 3), and the granular is done (§9 item 2): the eight factory places are full.
 - Done: PLUG-IN shows the 16 places on the pads (the factory eight on top, eight places for installed ones below) and puts the chosen instrument on the selected track.
 
 - Kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
 - Load instruments as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)).
-- More instruments: resonator (from Rings), drums (8 sounds on the pads), sampler. Each one meets [instruments.md](instruments.md): at most 8 knobs, a drawing without text, and any combination sounds good.
+- Done: the resonator (from Rings), the drums (8 sounds on the pads), the sampler and the granular. The eight places for installed instruments wait for the package above. Each one meets [instruments.md](instruments.md): at most 8 knobs, a drawing without text, and any combination sounds good.
 
 ## 4. Track sound
 
 - Done: BROWSER (presets per instrument, with eight that come with each instrument). To do: tune them by ear on the unit.
 - Done: an effect per track (delay, reverb, chorus, filter, drive; button 7) and an LFO per track (button 8). To do: more effects (check the CPU on the Pi first), an LFO that follows the tempo, a second LFO, and an effect send shared by all tracks.
-- MACRO (Auxiliary): effect sends and Brain.
+- To do: MACRO (auxiliary): effect sends and Brain on its own button (the sends are already in MIXER, §9 item 14).
+- To do: SHIFT + PERFORM (choose the effects of the pads).
 - Done: the players (button 3): an arpeggio or a chord over each step. To do: NOTE REPEAT, an arpeggio that takes its notes from the Brain's chord instead of its own, and players on a drum kit (a roll).
 
 ## 5. Structure
 
-- **Eight and eight projects.** 8 factory projects (eight short pieces in eight styles, made only with the factory instruments and their presets: [instruments.md §9](instruments.md)) and 8 for the player; FILE shows them on the 16 pads ([instruments.md §7](instruments.md)). Needs save and load first (§7).
+- **Eight and eight projects.** 8 factory projects (eight short pieces in eight styles, made only with the factory instruments and their presets: [instruments.md §9](instruments.md)) and 8 for the player; FILE shows them on the 16 pads ([instruments.md §7](instruments.md)). Done (§8 item 5, §9 items 23 to 28).
 
-- PATTERN: 16 patterns per track.
-- DUPLICATE, SELECT, SOLO, VARIATION, EVENTS, LOCK.
-- Done: FILE opens the eight factory projects and the player's eight and saves into them (the projects folder). To do: naming a project, deleting one, saving a copy.
+- Done: PATTERN, 16 patterns per track (§9 item 17).
+- To do: DUPLICATE, SOLO, VARIATION, EVENTS and LOCK; ERASE + a group (empty a track) and SHIFT + ERASE (replace); SELECT choosing a pad or a group without sounding it (it already names places); screen button 2 choosing the step it opens (today always step 1).
+- Done: FILE opens the eight factory projects and the player's eight and saves into them (the projects folder); naming and deleting a project are done (§9 items 5 and 13). To do: saving a copy.
 
 ## 6. Mix and samples
 
 - MIXER: level, pan, sends, the master compressor and the master EQ are done (2026-11-17).
 - Done: the sampler cartridge (eight sounds that come with it, the player's WAV files from `~/.config/octachrome/samples/`). SAMPLING records what Octachrome plays or the audio input, cuts it and saves it into the sampler (2026-11-15; not yet tried on the unit). Since then: the armed recording (F-A23), the count-in (F-K20) and the cut that moves while it plays (F-A25). To do: stereo or longer recordings.
-- Smart Strip with PITCH, MOD and NOTES.
+- To do: the Smart Strip with PITCH, MOD and NOTES (today it is a master filter).
 
 ## 7. Engine and quality
 
@@ -121,10 +124,10 @@ Asked by Javi on 2026-11-15, one pull request each, in this order:
 1. **Buttons 1 and 5, and the theme order.** Done: screen button 5 is `sound` (the first page, with what matters most of the instrument) and 6 is `shape`; choosing a track puts the screens on button 1 (steps) and button 5 (sound); matte was the default theme from 2026-11-15; since 2026-11-16 (Javi) **chrome is the default of the unit and the twin and comes first in the list (chrome, matte, glossy)**, while the guide and the manual stay drawn in matte. Not yet seen on the unit.
 2. **BROWSER (presets), the sampler's stage 3.** Done (2026-11-15, not yet tried on the unit): the button opens a main mode on both screens; the sixteen pads are sixteen presets of the selected track's instrument (the top two rows the instrument's own, the bottom two the player's); a tap loads one and plays a note, SHIFT + tap on the bottom rows saves the current knobs into `~/.config/octachrome/presets/<instrument>/user-N.preset`. Presets are per instrument. The presets that come with the instruments are done as a first set of eight each (2026-11-15, [instruments.md §8](instruments.md)), checked by measurement and not yet by ear. To do: tune them on the unit, naming and deleting a preset.
 3. **The manual, complete** (its pictures were in matte; since 2026-11-17 they are in chrome, the theme the unit starts in). Done (2026-11-15): a diagram of the unit at the start with every part named and numbered (buttons, screens, knobs, pads, groups, transport, 4D encoder, Smart Strip), so that the rest of the manual can say "button 5" or "group G"; the manual checked against the code (the instruments, "where Octachrome keeps your things", "if something is odd", "not yet"); the page and all its pictures in the matte theme; recipes 16 (SAMPLING) and 17 (BROWSER).
-4. **The public site (guide and manual).** Asked on 2026-11-15: the guide and the manual as one introduction to the project that can be published, well connected, in the matte theme (matte first, then glossy, then chrome; brand stays apart). Done: the sources are templates with a shared header, footer and style; `scripts/build-site.py` builds `site/` (pages, 404, `robots.txt`, `sitemap.xml`, the sharing image, social tags, the twin as "Try it"); `scripts/check-site.py` checks links, anchors, images and metadata and runs in `cargo test` (F-G05); the Pages workflow builds, checks and publishes it; the manual works on a phone. The home page now says what Octachrome is, what you need (the MK3 and a Pi 5, with a Pi 4 as the floor) and where it stands, in plain words for someone who has never heard of it. To do: look at it on a phone and a laptop once published; **to publish**, fill in the address of the site and of the repository (`guide/site.json`, or `OCTACHROME_SITE_URL` and the repository variable `OCTACHROME_REPO_URL`) and enable Pages (Settings, Pages, source GitHub Actions; a public repository or a plan that includes Pages), then look at it once on a phone and a laptop.
+4. **The public site (guide and manual).** Asked on 2026-11-15: the guide and the manual as one introduction to the project that can be published, well connected, in the matte theme (matte first, then glossy, then chrome; brand stays apart). Done: the sources are templates with a shared header, footer and style; `scripts/build-site.py` builds `site/` (pages, 404, `robots.txt`, `sitemap.xml`, the sharing image, social tags, the twin as "Try it"); `scripts/check-site.py` checks links, anchors, images and metadata and runs in `cargo test` (F-G05); the Pages workflow builds, checks and publishes it; the manual works on a phone. The home page now says what Octachrome is, what you need (the MK3 and a Pi 5, with a Pi 4 as the floor) and where it stands, in plain words for someone who has never heard of it. Published on 2026-11-18 at https://jsrxar77.github.io/octachrome/ (see §9, *Outside the code*); every change to `guide/`, `twin/` or `docs/buttons.md` on `main` publishes it again. To do: look at it on a phone and a laptop.
 5. **Eight pieces and the order of the instruments.** Asked on 2026-11-15: eight musical examples to hear what the machine can do, and the MIDI out last. Done: the factory projects are house, boom bap, dub, polyrhythm, acid, electro, ambient and breaks (levels matched, F-F07); PLUG-IN and the standard tracks run drums, KickSyn, FmBass, resonator, sampler, granular, macro, MIDI out; an empty place of the player's in FILE opens a new empty project; a pad that closes FILE or PLUG-IN no longer toggles a step when it is let go. To do: tune the pieces and the presets by ear on the unit.
 6. **Navigation with the 4D encoder.** Asked on 2026-11-15: every screen has items that can be reached with the central 4D encoder, global and easy. Decided: a focus that is always visible (a ring and a dot), the encoder turns it, the arrows move it across the screens, push activates or grabs a value, and the tempo is only turned while TEMPO is held. Done (2026-11-15; no dot, only the frame): the mechanism and every view: FILE, PLUG-IN, BROWSER, SAMPLING (with its four values) and composing (the screen buttons 1–8, the tracks A–H, the pads of the grid and the eight values under the screens, which push grabs and the 4D edits), and an opened piece shows its music (F-N01 to F-N10). Not yet tried on the unit. 2026-11-16: the frame of a track hugs its round capsule, and PERFORM works with the 4D (the focus visits the sixteen effects where they are drawn, push engages one and keeps it, turning is its intensity; Brain lists no pads) (F-N11, F-N12). 2026-11-16, after a photo of the unit: the ink over a coloured fill is made to read (`readable`, F-D19) and no ring goes off the screen, the ring of a screen button lying on its own capsule (F-N13). 2026-11-16: the eight sounds of a drum kit can be chosen with the 4D from the right screen (F-N14). The step inspector's own items were added on 2026-11-16 (F-N15).
-7. **After that.** Granular (reuses the sampler); KEYBOARD on a drum kit like PAD MODE; a basic mixer; naming and deleting projects; PATTERN, SCENE and ARRANGER; real-MK3 verification of everything marked "not yet tried" above.
+7. **After that.** Granular (reuses the sampler); KEYBOARD on a drum kit like PAD MODE; a basic mixer; naming and deleting projects; PATTERN, SCENE and ARRANGER; real-MK3 verification of everything marked "not yet tried" above. All built since (§9), except the verification on the unit.
 
 ## 9. What is left (2026-11-17)
 
@@ -174,6 +177,6 @@ Saved on 2026-11-16, after the batch of section 8, and kept current since. Devel
 
 **Outside the code**
 
-- The CI of GitHub does not start (billing of the account, seen 2026-11-16): the last pull requests were merged after running `cargo test --workspace` locally.
-- Publishing the site: done on 2026-11-18 (the repository is public and Pages serves the site). Left: the social preview image in the repository settings.
-- Releases and upkeep: `CHANGELOG.md`, `release.yml`, `audit.yml`, `dependabot.yml` and `rust-toolchain.toml` are written but **not run yet** (CI is down, see above): the first tag `v0.1.0` is the test of `release.yml`. The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.
+- The CI of GitHub runs again (on 2026-11-16 it did not start because of the account's billing): pull requests #97 and #98 passed it on 2026-12-06, and the RustSec audit runs every week.
+- Publishing the site: done on 2026-11-18 (the repository is public and Pages serves the site). Left: the social preview image in the repository settings (not set, checked 2026-12-17).
+- Releases and upkeep: `v0.1.0` was tagged on 2026-11-19 and `release.yml` published the macOS and Pi 5 binaries and the eight songs. Dependabot opens its pull requests: #93 (`actions/deploy-pages` 4 to 5) is open, and #99 (seven cargo updates) fails the CI because the new `nusb` changed its API (`bulk_out`), so it needs code changes before it is merged. The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.
