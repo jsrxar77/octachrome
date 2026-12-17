@@ -164,6 +164,44 @@ fn f_s20_solo_group_isolates_the_track() {
     assert!((0..8).all(|t| !b.status().muted(t, b.project().tracks[t].muted)) || b.project().song.on, "a project opened ends the solo");
 }
 
+// F-S21: EVENTS and screen button 2 open the components of the last step touched on the selected track (step 1 when none was),
+// each track keeps its own, EVENTS again closes them; EVENTS is faint while composing, strong while they are open, dark in settings.
+#[test]
+fn f_s21_events_opens_the_last_step_touched() {
+    let pad_of = |slot: u8| (0..16u8).find(|&p| octachrome::Controller::pad_to_step(p) == slot).unwrap();
+    let led = |b: &Bench, btn: Button| b.leds().slots[octachrome_hw::leds::button_slot(btn).unwrap()];
+    let mut b = Bench::demo();
+    b.press(Button::Group(2));
+    b.tick();
+    assert!((1..=30).contains(&led(&b, Button::Events)), "EVENTS is faint while composing");
+    b.press(Button::Events);
+    assert_eq!(b.ui().inspect_step, Some(0), "nothing touched yet: step 1");
+    b.tick();
+    assert!(led(&b, Button::Events) > 30, "EVENTS is strong while the components are open");
+    b.press(Button::Events);
+    assert_eq!(b.ui().inspect_step, None, "EVENTS again closes them");
+    b.tap(pad_of(5)); // step 6 of track C
+    b.tap(pad_of(5)); // (back as it was)
+    b.press(Button::Events);
+    assert_eq!(b.ui().inspect_step, Some(5), "EVENTS opens the last step touched");
+    b.press(Button::Screen(1));
+    b.press(Button::Screen(2));
+    assert_eq!(b.ui().inspect_step, Some(5), "button 2 too");
+    b.press(Button::Screen(1));
+    b.press(Button::Group(3));
+    b.tap(pad_of(9));
+    b.tap(pad_of(9));
+    b.press(Button::Screen(2));
+    assert_eq!(b.ui().inspect_step, Some(9), "track D has its own");
+    b.press(Button::Screen(1));
+    b.press(Button::Group(2));
+    b.press(Button::Events);
+    assert_eq!(b.ui().inspect_step, Some(5), "track C kept step 6");
+    b.press(Button::Settings);
+    b.tick();
+    assert_eq!(led(&b, Button::Events), 0, "dark in settings");
+}
+
 // F-S08: a muted track sends no new notes. Track H is the MIDI track.
 #[test]
 fn f_s08_muted_track_is_silent() {

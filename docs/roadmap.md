@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 39 done, 7 partial and 10 to do. Phase 10 finishes the partial ones that are in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 41 done, 6 partial and 9 to do. Phase 10 finishes the partial ones that are in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -107,7 +107,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 2 | STOP pressed twice silences everything, the tails of the delay and the reverb included | STOP ◐ → ✓ | ✓ 2026-12-17 |
 | 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, stays for phase 11) | ERASE ◐ → ◐ | ✓ 2026-12-17 |
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ✓ 2026-12-17 |
-| 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ○ |
+| 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ○ |
 | 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords and knobs stay for phase 11) | ○ |
 | 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first | RESTART ◐ → ✓ | ○ |
