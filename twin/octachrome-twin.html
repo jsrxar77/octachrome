@@ -917,7 +917,28 @@ function resume() {
   S.playing = true; S.nextTime = actx.currentTime + 0.06;
 }
 // STOP (EngineCommand::Stop): what PLAY's pause does, and back to the top (Sequencer::rewind)
-function stop() { pause(); S.songJump = null; S.tick = 0; S.vis = []; S.eff = 0; S.playhead = Array(8).fill(0); }
+// STOP: playing or paused, what PLAY's pause does and back to the top (Sequencer::rewind); again, stopped there, silence everything
+function stop() { if (!S.playing && S.tick === 0) { silenceAll(); return; } pause(); S.songJump = null; S.tick = 0; S.vis = []; S.eff = 0; S.playhead = Array(8).fill(0); }
+// EngineCommand::SilenceAll: no voice and no tail left. WebAudio cannot empty a delay or a convolver, so the nodes that hold sound are
+// made again, empty: each track's input (the voices playing into it are left unconnected), its effect, the two sends and PERFORM's echo.
+function silenceAll() {
+  if (!actx) return;
+  setPunch(null, 0);
+  for (let t = 0; t < 8; t++) {
+    const old = trackOut[t], g = actx.createGain(); g.gain.value = 1;
+    g.connect(trackLvl[t]); g.connect(trackSend[t][2]); g.connect(trackSend[t][3]);
+    old.disconnect(); trackOut[t] = g; fxApply(t, true);
+  }
+  const del = actx.createDelay(2), fb = actx.createGain();
+  fx.sendDelay.disconnect(); fx.sDel.disconnect(); fx.sTone.disconnect(); fx.sFb.disconnect();
+  fx.sendDelay.connect(del); del.connect(master); del.connect(fx.sTone).connect(fb).connect(del); fx.sDel = del; fx.sFb = fb;
+  const conv = actx.createConvolver();
+  fx.sendReverb.disconnect(); fx.sConv.disconnect(); fx.sendReverb.connect(conv).connect(fx.sRevTone); fx.sConv = conv;
+  sendsApply(true);
+  const echo = actx.createDelay(2), efb = actx.createGain(); echo.delayTime.value = fx.delay.delayTime.value; efb.gain.value = fx.fb.gain.value;
+  fx.echoSend.disconnect(); fx.delay.disconnect(); fx.fb.disconnect();
+  fx.echoSend.connect(echo); echo.connect(efb).connect(echo); echo.connect(fx.limiter); fx.delay = echo; fx.fb = efb;
+}
 const togglePlay = () => S.playing ? pause() : resume();
 const spt = () => 60 / (P.bpm * PPQN);
 // the mute as it sounds: the track's own, or the scene of a song that plays silencing it (EngineStatus::muted)

@@ -20,6 +20,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-T04 | Tracks of different length drift apart (polymeter) and the playhead never exceeds its length | track C (length 7): playhead always in 0..=6 and reaches 6 | ✓ |
 | F-T05 | TAP works the tempo out from the taps (the average gap of the last ones), and a pause of more than two seconds starts over | `project.bpm` after taps at known times | ✓ |
 | F-T06 | SHIFT + TAP turns the metronome on and off: it clicks on every beat of a running sequencer and is silent when off | peak of the audio | ✓ |
+| F-T07 | STOP pressed again, already stopped at step 1, silences everything at once: one STOP lets the tails of the delay and the reverb ring, two leave nothing; a piece cut in the middle is silent right after the second STOP, and PLAY then starts from the top with sound | peak of the audio after one and after two presses, a kick sent to each send; `tick` after PLAY | ✓ |
 
 ## S · Sequencer (`tests/sequencer.rs`)
 

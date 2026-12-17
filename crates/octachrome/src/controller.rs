@@ -393,7 +393,9 @@ impl Controller {
             }
             Button::Play => h.toggle_play(),
             Button::Stop => {
-                h.send(EngineCommand::Stop);
+                // once: stop and back to step 1 (the tails ring on); again, stopped there: silence everything (the MIDI out
+                // lets go of the notes it holds, as every instrument does)
+                h.stop();
             }
             Button::Restart => {
                 h.send(EngineCommand::Play);

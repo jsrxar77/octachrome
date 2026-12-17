@@ -8,6 +8,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ### Changed
 - PLAY pauses: PLAY while playing stops where it is, and PLAY again carries on from there; STOP goes back to step 1. The MIDI clock out sends continue after a pause.
+- STOP pressed again, already stopped, silences everything at once: every voice, and the tails of the track effects, the delay, the reverb and PERFORM's echo.
 
 ## [0.1.0] - 2026-11-19
 

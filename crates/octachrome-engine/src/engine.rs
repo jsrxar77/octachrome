@@ -27,6 +27,9 @@ pub enum EngineCommand {
     Pause,
     /// PLAY after a pause: carry on from where it stopped (from the top after STOP).
     Resume,
+    /// STOP again, already stopped at the top: every voice of every instrument stops at once and nothing rings on (the effect of
+    /// each track, the two sends and the performance effects are emptied).
+    SilenceAll,
     SetParam {
         track: u8,
         index: u8,
@@ -204,6 +207,8 @@ pub struct EngineHandle {
     pub slots: [Option<SharedCartridge>; TRACKS],
     params: [[f32; PARAMS_PER_SLOT]; TRACKS],
     playing: bool,
+    /// Stopped at the top (after STOP, or before anything played): a STOP now silences everything.
+    at_top: bool,
     pub master: f32,
     pub metronome: bool,
     /// The MIDI real-time messages (start, clock, stop) for the MIDI thread to take, once.
@@ -287,6 +292,7 @@ impl Engine {
             slots,
             params,
             playing: false,
+            at_top: true,
             master: 1.0,
             metronome: false,
             sync_rx: Some(sync_rx),
@@ -299,6 +305,27 @@ impl Engine {
         self.seq.stop();
         self.fx.engage(None, 0.0);
         self.seq.set_repeat(None);
+    }
+
+    /// STOP a second time: stopped at the top, with no voice and no tail left.
+    fn silence_all(&mut self) {
+        self.halt();
+        self.seq.rewind();
+        for slot in self.slots.iter().flatten() {
+            if let Ok(mut c) = slot.lock() {
+                c.all_notes_off();
+            }
+        }
+        for f in &mut self.track_fx {
+            f.clear();
+        }
+        self.sends.clear();
+        self.fx.clear();
+        self.audition = [None; TRACKS];
+        for l in &mut self.live {
+            l.clear();
+        }
+        self.click_left = 0;
     }
 
     pub fn sequencer(&self) -> &Sequencer {
@@ -317,6 +344,7 @@ impl Engine {
                     self.seq.rewind();
                 }
                 EngineCommand::Resume => self.seq.resume(),
+                EngineCommand::SilenceAll => self.silence_all(),
                 EngineCommand::SetParam {
                     track,
                     index,
@@ -749,7 +777,12 @@ impl EngineHandle {
         let metro = if let EngineCommand::Metronome(on) = &cmd { Some(*on) } else { None };
         let play = match &cmd {
             EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume => Some(true),
-            EngineCommand::Stop | EngineCommand::Pause => Some(false),
+            EngineCommand::Stop | EngineCommand::Pause | EngineCommand::SilenceAll => Some(false),
+            _ => None,
+        };
+        let at_top = match &cmd {
+            EngineCommand::Stop | EngineCommand::SilenceAll | EngineCommand::LoadProject(_) => Some(true),
+            EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume | EngineCommand::Pause => Some(false),
             _ => None,
         };
         if self.tx.push(cmd).is_err() {
@@ -779,7 +812,18 @@ impl EngineHandle {
         if let Some(p) = play {
             self.playing = p;
         }
+        if let Some(a) = at_top {
+            self.at_top = a;
+        }
         true
+    }
+
+    /// STOP: playing or paused, it stops and goes back to the top; pressed again, stopped there, it silences everything
+    /// (`SilenceAll`). Returns whether it silenced.
+    pub fn stop(&mut self) -> bool {
+        let silence = !self.playing && self.at_top;
+        self.send(if silence { EngineCommand::SilenceAll } else { EngineCommand::Stop });
+        silence
     }
 
     pub fn seq(&mut self, c: Command) -> bool {

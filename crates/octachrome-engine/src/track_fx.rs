@@ -100,7 +100,8 @@ impl TrackFxProc {
         }
     }
 
-    fn clear(&mut self) {
+    /// Empty what the effect holds, so nothing rings on (STOP twice).
+    pub fn clear(&mut self) {
         for d in &mut self.delay {
             d.fill(0.0);
         }
