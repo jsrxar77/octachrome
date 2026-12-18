@@ -403,3 +403,44 @@ fn f_s27_variation_varies_the_track() {
     assert!(t.steps.iter().any(|s| s.components.iter().any(|c| matches!(c, StepComponent::Chance(75)))), "some step got a chance");
     assert!(b.project().tracks[1].steps == other, "the other tracks stay");
 }
+
+// F-S28: FOLLOW makes what is shown follow what plays (a pattern asked for in PATTERN is shown when it starts, not before); SHIFT +
+// FOLLOW changes how REC rounds a note (nearest, down, up) and leaves FOLLOW as it was; FOLLOW is faint while composing.
+#[test]
+fn f_s28_follow_shows_what_plays_and_shift_rounds() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut b = Bench::empty();
+    b.tick();
+    let faint = b.leds().slots[button_slot(Button::Follow).unwrap()];
+    assert_ne!(faint, 0, "FOLLOW is lit while composing");
+    b.press(Button::Follow);
+    b.tick();
+    assert!(b.ui().follow);
+    assert_ne!(b.leds().slots[button_slot(Button::Follow).unwrap()], faint, "strong while on");
+    let pad = (0..16u8).find(|&p| octachrome::Controller::pad_to_step(p) == 1).unwrap();
+    b.press(Button::Pattern);
+    b.press(Button::Play);
+    b.run_ms(200);
+    b.strike(pad);
+    b.release(pad);
+    b.run_ms(100);
+    assert_eq!(b.project().current[0], 0, "still shows what plays");
+    b.run_ms(4000);
+    assert_eq!(b.status().pattern[0].load(Relaxed), 1, "it started");
+    assert_eq!(b.project().current[0], 1, "and now it is shown");
+    b.press(Button::Stop);
+    b.press(Button::Stop);
+    b.press(Button::Follow);
+    assert!(!b.ui().follow, "again turns it off");
+    b.button_down(Button::Shift);
+    b.press(Button::Follow);
+    b.button_up(Button::Shift);
+    assert!(!b.ui().follow, "SHIFT + FOLLOW leaves it as it was");
+    assert_eq!(b.ui().quantize, 1, "and REC rounds down");
+    for _ in 0..2 {
+        b.button_down(Button::Shift);
+        b.press(Button::Follow);
+        b.button_up(Button::Shift);
+    }
+    assert_eq!(b.ui().quantize, 0, "up, then nearest again");
+}
