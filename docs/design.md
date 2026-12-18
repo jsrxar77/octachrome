@@ -121,6 +121,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **The rule, from Javi (2026-11-17): a button is lit if and only if it has a function in the current context.** Never leave a working button dark, and never light one that does nothing. A toggle (a pad mode, PATTERN, SCENE, ARRANGER, MIXER…) goes to strong white when it is pressed and back down to faint white when it is pressed again, as KEYBOARD and CHORDS do. The 4D's four sides and SELECT follow it too: up, down, left and right are lit wherever the 4D moves something (the tracks, the buttons and the values while composing, the cells of a view, the theme in settings, the octave on the keyboard, the cursor of a name), SELECT while composing (held, a pad or a group is chosen without sounding) and in FILE, BROWSER and SAMPLING, where it names things. The push of the 4D has no LED on the MK3, so it is never lit. Every new function therefore comes with its light: the button goes in `lights::all()` and in `lights::light`, and `F-L09` checks it (rest, pressed, pressed again). The twin lights the same way.
 
+**Duplicating (2026-12-17):** DUPLICATE is faint while composing and in PATTERN, and strong while it is held; the first thing touched is the source and shows nothing else (the PATTERN view says `pattern 3: tap where to copy it`), the next one is where the copy goes.
+
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
 **The count-in of REC (2026-12-17):** SHIFT + REC, stopped, puts a box over the middle of the left screen (160 × 140 px, `panel`, a 2 px outline in the REC colour) with `get ready` and the beat that is left, huge (3, 2, 1); REC is strong while it counts.

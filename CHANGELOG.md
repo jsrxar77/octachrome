@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- DUPLICATE: hold it and touch a step, a group or a pattern (in PATTERN), then another, and the first is copied over the second.
 - SHIFT + RESTART repeats the section of the song that plays, and again lets the song go on.
 - SHIFT + REC, stopped, counts three beats (a click on each, the number on the left screen) and then records and plays.
 - SELECT held while composing chooses a pad or a group without sounding it: a step is not toggled (EVENTS opens it), a drum sound in PAD MODE is chosen silently.

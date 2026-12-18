@@ -291,3 +291,45 @@ fn f_s23_shift_rec_counts_in() {
         assert!(!b.status().playing.load(std::sync::atomic::Ordering::Relaxed));
     }
 }
+
+// F-S25: DUPLICATE held, a step, a group or a pattern touched and then another one copies the first over the second; the source is
+// forgotten when DUPLICATE is let go; DUPLICATE is faint while composing.
+#[test]
+fn f_s25_duplicate_copies_a_step_a_track_and_a_pattern() {
+    let pad_of = |slot: u8| (0..16u8).find(|&p| octachrome::Controller::pad_to_step(p) == slot).unwrap();
+    let led = |b: &Bench| b.leds().slots[octachrome_hw::leds::button_slot(Button::Duplicate).unwrap()];
+    let mut b = Bench::demo();
+    b.press(Button::Group(2));
+    b.tick();
+    assert!((1..=30).contains(&led(&b)), "faint while composing");
+    b.app.handle.seq(octachrome_seq::Command::SetStep { track: 2, step: 3, value: octachrome_seq::Step::on(40) });
+    b.app.handle.seq(octachrome_seq::Command::SetStep { track: 2, step: 4, value: octachrome_seq::Step::default() });
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(3));
+    b.tap(pad_of(4));
+    b.button_up(Button::Duplicate);
+    let t = &b.project().tracks[2];
+    assert!(t.steps[4].active && t.steps[4].note == 40, "the step was copied");
+    assert_eq!(b.ui().track, 2, "the selected track stays");
+    b.button_down(Button::Duplicate);
+    b.press(Button::Group(2));
+    b.press(Button::Group(5));
+    b.button_up(Button::Duplicate);
+    assert_eq!(b.project().tracks[5].steps, b.project().tracks[2].steps, "the track was copied");
+    assert_eq!(b.ui().track, 2);
+    b.press(Button::Pattern);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(0));
+    b.tap(pad_of(3));
+    b.button_up(Button::Duplicate);
+    assert_eq!(b.project().pattern(2, 3).unwrap().steps, b.project().tracks[2].steps, "the pattern was copied");
+    b.press(Button::Pattern);
+    // letting go forgets the source: a new touch is a source again, not a destination
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(3));
+    b.button_up(Button::Duplicate);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(4));
+    b.button_up(Button::Duplicate);
+    assert!(b.project().tracks[2].steps[4].note == 40, "nothing was pasted");
+}

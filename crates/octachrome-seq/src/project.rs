@@ -495,6 +495,9 @@ pub enum Command {
     /// Show and edit another pattern of a track. What plays changes when the sequencer says (at the start of the track's next loop, or
     /// at once with `now`; the project only changes what is shown).
     SetPattern { track: u8, index: u8, now: bool },
+    /// DUPLICATE + a group: the music of a track (steps, length, division, kit and players) over another track; the instrument, the effect,
+    /// the LFO and the mix stay.
+    CopyTrack { from: u8, to: u8 },
     /// Copy a pattern of a track over another one.
     CopyPattern { track: u8, from: u8, to: u8 },
     /// Empty a pattern of a track.
@@ -634,6 +637,13 @@ impl Project {
                     if (to as usize) < PATTERNS {
                         self.set_pattern(t, to as usize, p);
                     }
+                }
+            }
+            CopyTrack { from, to } => {
+                if (from as usize) < TRACKS && (to as usize) < TRACKS && from != to {
+                    let s = self.tracks[from as usize].clone();
+                    let t = &mut self.tracks[to as usize];
+                    (t.steps, t.length, t.division, t.kit, t.players) = (s.steps, s.length, s.division, s.kit, s.players);
                 }
             }
             ClearPattern { track, index } => {
