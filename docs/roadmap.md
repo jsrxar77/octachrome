@@ -118,7 +118,7 @@ All the buttons of the unit work: nothing is left of this phase.
 
 ## Phase 12 — Sound, instruments and engine
 
-- Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
+- Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform). Open question for Javi (2026-12-18), not started: Rust has no stable ABI between compilations, so a package would have to speak a C interface (a table of functions: `process`, parameters, `draw_ui`, state) loaded with `libloading`, and loading a native library runs its code with the whole machine's rights. Is that the road, or are instruments added in code only (stage 1) for now? The drawing kit waits for it, since nothing would use it yet.
 - Effects: more on the sends (open question for Javi: which ones).
 - Samples: stereo recordings (the sampler plays mono; longer, thirty seconds, and naming a copied-in file are done).
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
