@@ -1781,9 +1781,9 @@ function filePad(pad) {
   loadProject(src); if (slot < 8) applyPiece(slot); UI.main = "instrument"; UI.mode = "step"; UI.fileNote = "";
   { const t = P.tracks.findIndex(tr => tr.steps.slice(0, tr.length).some(st => st.active)); if (t >= 0) { UI.track = t; if (P.tracks[t].kit) { const lane = [0, 1, 2, 3, 4, 5, 6, 7].find(l => P.tracks[t].steps.slice(0, P.tracks[t].length).some(st => st.lanes & (1 << l))); if (lane != null && PARAMS[t]) PARAMS[t][7] = (lane + .5) / 8; } } UI.page = 0; UI.leftPage = "steps"; UI.inspect = null; }
 }
-// ---- SAMPLING (Controller::sampling_*): record the master or the microphone (up to ten seconds), keep a part of it, and put it
+// ---- SAMPLING (Controller::sampling_*): record the master or the microphone (up to thirty seconds), keep a part of it, and put it
 // in one of the sampler's eight places of its own (the top two rows of pads); the bottom two rows listen to the part.
-const SMP_MAX = 480000;
+const SMP_MAX = 1440000; // thirty seconds (MAX_RECORD)
 let smpIn = null, smpTap = null, smpMic = null;
 const SMP_ARM = 0.0158; // -36 dB: the sound that starts an armed recording (octachrome-ui SAMPLING_ARM_THRESHOLD)
 const SMP = { source: 1, rec: false, armed: false, pre: new Float32Array(480), preAt: 0, buf: new Float32Array(SMP_MAX), len: 0, start: 0, end: 1, fade: .05, level: 0, note: "", countIn: false, counting: 0, countT: null, play: null, saved: Array(8).fill(false) };

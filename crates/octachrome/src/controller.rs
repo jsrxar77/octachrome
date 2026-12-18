@@ -1095,13 +1095,20 @@ impl Controller {
         changed
     }
 
+    /// The WAV file in each of the eight places of the player's own, as the samples folder lays them out (`rec-N.wav` is place N; the other
+    /// files fill the free places in the order of their names).
+    fn sample_files(&self) -> Vec<Option<std::path::PathBuf>> {
+        self.samples_dir.as_deref().map(octachrome_cartridges::sampler::scan_folder).unwrap_or_default().into_iter().map(|f| f.map(|f| f.path)).collect()
+    }
+
     /// Which of the eight places of the player's own have a recording file.
     fn refresh_samples(&mut self) {
-        let dir = self.samples_dir.clone();
+        // the file of each place is the one the folder gives it: `rec-N.wav`, or a WAV the player copied in (which takes a free place)
+        let files = self.sample_files();
         for k in 0..8 {
-            let file = dir.as_ref().map(|d| d.join(octachrome_cartridges::sampler::recording_file(k)));
-            self.ui.smp.saved[k] = file.as_ref().is_some_and(|f| f.is_file());
-            self.ui.smp.names[k] = file.filter(|f| f.is_file()).and_then(|f| crate::projectfile::read_name(&f)).unwrap_or_default();
+            let file = files.get(k).cloned().flatten();
+            self.ui.smp.saved[k] = file.as_ref().is_some_and(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("rec-")));
+            self.ui.smp.names[k] = file.and_then(|f| crate::projectfile::read_name(&f)).unwrap_or_default();
         }
     }
 
@@ -1200,7 +1207,7 @@ impl Controller {
         let peak = st.rec_peak();
         s.level = if s.recording || s.armed { peak.max(s.level * 0.9) } else { s.level * 0.9 };
         if was && !s.recording && s.len > 0 {
-            s.note = if s.len >= octachrome_engine::MAX_RECORD { "ten seconds: that is all it keeps".into() } else { String::new() };
+            s.note = if s.len >= octachrome_engine::MAX_RECORD { "thirty seconds: that is all it keeps".into() } else { String::new() };
         }
         if s.len != self.smp_drawn {
             if let Ok(take) = st.take.try_lock() {
@@ -1269,7 +1276,7 @@ impl Controller {
         let slot = Self::pad_to_step(pad) as usize;
         // SELECT held: name the recording that is in that place (it has none of its own to name before it is saved)
         if self.held.select && slot < 8 {
-            let path = self.samples_dir.as_ref().map(|d| d.join(octachrome_cartridges::sampler::recording_file(slot)));
+            let path = self.sample_files().get(slot).cloned().flatten();
             self.begin_naming(slot + 8, path, "recording", Main::Sampling, h);
             return;
         }

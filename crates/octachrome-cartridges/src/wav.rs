@@ -3,8 +3,8 @@
 
 use octachrome_cartridge::SAMPLE_RATE;
 
-/// The longest sample kept: ten seconds.
-pub const MAX_SAMPLES: usize = SAMPLE_RATE as usize * 10;
+/// The longest sample kept: thirty seconds.
+pub const MAX_SAMPLES: usize = SAMPLE_RATE as usize * 30;
 
 fn u16_at(b: &[u8], i: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?))
@@ -14,7 +14,7 @@ fn u32_at(b: &[u8], i: usize) -> Option<u32> {
 }
 
 /// A WAV file (PCM 8, 16, 24 or 32 bit, or 32-bit float; any number of channels) as mono samples
-/// at 48 kHz in -1..1, or `None` if it is not one this can read. Longer than ten seconds is cut.
+/// at 48 kHz in -1..1, or `None` if it is not one this can read. Longer than thirty seconds is cut.
 pub fn parse(bytes: &[u8]) -> Option<Vec<f32>> {
     if bytes.get(0..4)? != b"RIFF" || bytes.get(8..12)? != b"WAVE" {
         return None;
