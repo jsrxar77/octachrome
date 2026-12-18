@@ -61,6 +61,8 @@ pub enum EngineCommand {
     },
     /// The pitch wheel of a keyboard on a track's instrument: bend by `semitones` (0 is centre). An instrument with no pitch ignores it.
     PitchBend { track: u8, semitones: f32 },
+    /// The pressure of a held pad on a track's instrument (channel aftertouch on the MIDI out; the others ignore it).
+    Pressure { track: u8, value: f32 },
     /// The master volume, 0.0..=1.0 (VOLUME + the 4D encoder).
     MasterVolume(f32),
     /// The metronome clicks on every beat while the sequencer runs (SHIFT + TAP).
@@ -233,6 +235,8 @@ impl EngineHandle {
 pub struct SyncMessage {
     pub byte: u8,
     pub sample_time: u64,
+    /// The two data bytes of a song position pointer (`0xF2`, least significant first); nothing for the others.
+    pub data: [u8; 2],
 }
 
 impl Engine {
@@ -383,6 +387,11 @@ impl Engine {
                         c.set_pitch_bend(semitones);
                     }
                 }
+                EngineCommand::Pressure { track, value } => {
+                    if let Some(Ok(mut c)) = self.slots.get(track as usize).and_then(|s| s.as_ref()).map(|s| s.lock()) {
+                        c.set_pressure(value);
+                    }
+                }
                 EngineCommand::MasterVolume(v) => self.master = v.clamp(0.0, 1.0),
                 EngineCommand::Metronome(on) => {
                     self.metronome = on;
@@ -443,7 +452,7 @@ impl Engine {
                 EngineCommand::MidiClock(on) => {
                     if !on && self.midi_clock && self.seq.is_playing() {
                         // what is following the clock is told to stop, since no more clocks will come
-                        let _ = self.sync_tx.push(SyncMessage { byte: 0xFC, sample_time: self.sync_time });
+                        let _ = self.sync_tx.push(SyncMessage { byte: 0xFC, sample_time: self.sync_time, data: [0; 2] });
                     }
                     self.midi_clock = on;
                 }
@@ -493,14 +502,19 @@ impl Engine {
         self.seq.process(n, &mut self.events);
         for e in self.events.sync.iter() {
             if self.midi_clock {
+                let mut data = [0u8; 2];
                 let byte = match e.kind {
+                    octachrome_seq::SyncKind::Position(p) => {
+                        data = [(p & 0x7F) as u8, (p >> 7) as u8];
+                        0xF2
+                    }
                     octachrome_seq::SyncKind::Start => 0xFA,
                     octachrome_seq::SyncKind::Continue => 0xFB,
                     octachrome_seq::SyncKind::Clock => 0xF8,
                     octachrome_seq::SyncKind::Stop => 0xFC,
                 };
                 // a full queue drops a clock, which an external clock tolerates, rather than wait on the audio thread
-                let _ = self.sync_tx.push(SyncMessage { byte, sample_time: self.sync_time + e.offset as u64 });
+                let _ = self.sync_tx.push(SyncMessage { byte, sample_time: self.sync_time + e.offset as u64, data });
             }
         }
         self.sync_time += n as u64;

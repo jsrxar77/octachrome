@@ -203,6 +203,9 @@ pub trait InstrumentCartridge: Send + Sync {
     /// with no pitch to bend (drums) ignores it.
     fn set_pitch_bend(&mut self, _semitones: f32) {}
 
+    /// The pressure of the finger on a held pad (0..=1), as channel aftertouch. Only the MIDI out has anywhere to send it; the others ignore it.
+    fn set_pressure(&mut self, _pressure: f32) {}
+
     /// Silence every voice immediately (transport stop, panic).
     fn all_notes_off(&mut self) {}
 }

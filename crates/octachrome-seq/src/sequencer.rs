@@ -33,6 +33,8 @@ pub enum SyncKind {
     /// 0xFA: the sequencer starts from the top.
     #[default]
     Start,
+    /// 0xF2: the song position pointer, in sixteenth notes from the top, which comes just before a continue.
+    Position(u16),
     /// 0xFB: the sequencer carries on from where it was paused.
     Continue,
     /// 0xF8: 24 to the quarter note, one every four ticks, whatever the tempo.
@@ -559,6 +561,7 @@ impl Sequencer {
         if tick == 0 {
             out.sync.push(SyncEvent { offset, kind: SyncKind::Start });
         } else if std::mem::take(&mut self.resume_sync) {
+            out.sync.push(SyncEvent { offset, kind: SyncKind::Position((tick / (crate::PPQN as u64 / 4)).min(0x3FFF) as u16) });
             out.sync.push(SyncEvent { offset, kind: SyncKind::Continue });
         }
         if tick.is_multiple_of(crate::PPQN as u64 / 24) {

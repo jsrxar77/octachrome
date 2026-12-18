@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- MIDI out: the song position pointer before a continue, and aftertouch from the pads on the MIDI out track.
 - DUPLICATE in FILE: a copy of a project in one of your empty places.
 - SHIFT + PERFORM: choose the effect of each pad of PERFORM.
 - PITCH, MOD and NOTES: the Smart Strip bends the pitch, sweeps the filter (where it starts) or plays the notes of the scale.

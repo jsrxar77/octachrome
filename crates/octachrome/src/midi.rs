@@ -384,7 +384,7 @@ pub fn spawn_linked(
                 }
                 // the clock first: it is the message that is late if it waits
                 while let Some(m) = sync.as_mut().and_then(|s| s.pop().ok()) {
-                    let _ = port.send(&[m.byte]);
+                    let _ = if m.byte == 0xF2 { port.send(&[0xF2, m.data[0], m.data[1]]) } else { port.send(&[m.byte]) };
                 }
                 while let Ok(m) = rx.pop() {
                     if let Err(e) = port.send(m.as_bytes()) {
