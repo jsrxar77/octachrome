@@ -201,6 +201,8 @@ pub struct UiState {
     pub rec_count: u8,
     /// SHIFT + ERASE: REC replaces the step it lands on instead of adding to it.
     pub replace: bool,
+    /// FOLLOW: the pattern shown is the one that plays, also when it was asked for from PATTERN and starts later.
+    pub follow: bool,
     /// SHIFT + RESTART: the step of the song that plays is repeating.
     pub section_held: bool,
     /// KEYBOARD octave offset from C3 (pad 1 is C3 at 0).

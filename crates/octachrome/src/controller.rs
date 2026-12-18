@@ -587,6 +587,14 @@ impl Controller {
             Button::Variation if self.ui.main == Main::Instrument => {
                 h.seq(Command::Vary { track: self.ui.track as u8, seed: self.now });
             }
+            // FOLLOW: what is shown follows what plays; SHIFT + FOLLOW: how REC rounds a note (nearest, down, up)
+            Button::Follow if matches!(self.ui.main, Main::Instrument | Main::Pattern) => {
+                if self.held.shift {
+                    self.ui.quantize = (self.ui.quantize + 1) % 3;
+                } else {
+                    self.ui.follow = !self.ui.follow;
+                }
+            }
             Button::Events if self.ui.main == Main::Instrument => {
                 if self.ui.inspect_step.is_some() {
                     self.ui.inspect_step = None;
@@ -2663,7 +2671,7 @@ impl Controller {
         self.ui.master = h.master;
         // What is shown follows what plays while the song goes: each track shows the pattern it is playing (it changes at the start of the
         // track's own loop, so the steps, PATTERN and the lights move by themselves, section after section).
-        if Self::song_plays(h) {
+        if Self::song_plays(h) || (self.ui.follow && h.status.playing.load(Relaxed)) {
             for t in 0..TRACKS {
                 let now = h.status.pattern[t].load(Relaxed);
                 if now != h.project.current[t] {

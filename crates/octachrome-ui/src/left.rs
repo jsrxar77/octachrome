@@ -225,6 +225,9 @@ fn top_bar(
     if ui.replace && ui.rec {
         tag.push_str(" rpl");
     }
+    if ui.rec && ui.quantize != 0 {
+        tag.push_str(if ui.quantize == 1 { " qdn" } else { " qup" });
+    }
     text_v(fb, &tag, end + 44, HEADER_CY as i32, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
     // Brain chord, centred; brightens when it changes
     let chord = if playing {
