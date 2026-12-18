@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- DUPLICATE in FILE: a copy of a project in one of your empty places.
 - SHIFT + PERFORM: choose the effect of each pad of PERFORM.
 - PITCH, MOD and NOTES: the Smart Strip bends the pitch, sweeps the filter (where it starts) or plays the notes of the scale.
 - PAGE ◀ ▶: the previous and the next page of the right screen, settings or the mixer.
