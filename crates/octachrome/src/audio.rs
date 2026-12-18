@@ -298,6 +298,25 @@ fn open_output(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, want: Option
     })
 }
 
+/// On Linux, put the audio thread (the one that calls the stream's callback) at real-time priority, so that the other work of the machine
+/// (the screens, the MIDI, a USB hiccup) cannot keep it from meeting its block. It is asked once, from the thread itself; if the system
+/// refuses (the user has no `rtprio` limit: on the Pi, being in the `audio` group gives it) it says so and plays on as before. CoreAudio
+/// on the Mac already runs its thread in real time.
+#[cfg(target_os = "linux")]
+fn realtime_priority() {
+    let param = libc::sched_param { sched_priority: 70 };
+    // SAFETY: `param` is a plain struct that lives through the call; pid 0 is the calling thread
+    let rc = unsafe { libc::sched_setscheduler(0, libc::SCHED_FIFO, &param) };
+    if rc == 0 {
+        eprintln!("audio: real-time priority (SCHED_FIFO 70)");
+    } else {
+        eprintln!("audio: no real-time priority ({}); give the user an rtprio limit (the `audio` group) for fewer glitches", std::io::Error::last_os_error());
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn realtime_priority() {}
+
 fn build_stream<T>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
@@ -310,7 +329,12 @@ where
     let ch = config.channels as usize;
     let mut l = vec![0.0f32; SCRATCH];
     let mut r = vec![0.0f32; SCRATCH];
+    let mut promoted = false;
     let cb = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+        if !promoted {
+            promoted = true;
+            realtime_priority();
+        }
         // Only this callback ever locks the engine while a stream is alive, so
         // the lock is never contended; if it somehow is, play silence.
         let Ok(mut engine) = engine.try_lock() else {
