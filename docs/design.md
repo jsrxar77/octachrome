@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Lock (2026-12-18):** LOCK is faint while composing and strong while the selected track has a snapshot of its knobs (the top bar says `lock`); recalling it is the knobs moving, which the dials show, so it says nothing more.
+
 **Auto (2026-12-18):** AUTO is faint while composing and strong while it is held or on; while on the top bar adds `auto`. Turning a knob writes at once and shows nothing more: the locks are components of the steps, so they are in EVENTS (`P1 51%`) like any other.
 
 **Note repeat (2026-12-18):** NOTE REPEAT is faint while composing and strong while on; the top bar adds `rpt16` (the rate: 16, 32, 4, 8) in PAD MODE and KEYBOARD while it is on, and the pads light as they are played, once for each repetition. It is not PERFORM: that has its own button.

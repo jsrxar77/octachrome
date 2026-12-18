@@ -35,7 +35,7 @@ pub struct Context<'a> {
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -83,6 +83,7 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open
         // DUPLICATE copies steps, tracks and patterns, where there are some
+        Lock => if ui.main == Main::Instrument { state(ui.locked) } else { Light::Off },
         Auto => if ui.main == Main::Instrument { state(ui.auto) } else { Light::Off },
         Follow => if matches!(ui.main, Main::Instrument | Main::Pattern) { state(ui.follow) } else { Light::Off },
         Variation => if ui.main == Main::Instrument { Light::Dim } else { Light::Off },

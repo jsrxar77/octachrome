@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 49 done, 3 partial and 4 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 50 done, 3 partial and 3 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -116,7 +116,6 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 
 - REC recording the chords of CHORDS.
 - MACRO: the auxiliary mode (the Brain, the sends and the inputs and outputs on their own button; the sends are already in MIXER).
-- LOCK (SHIFT: ext): save and recall the state of all the knobs.
 - PAGE ◀ ▶: previous and next page of the mode (today the screen buttons choose the pages).
 - The Smart Strip with PITCH, MOD and NOTES (today it is a master filter).
 - SHIFT + PERFORM (choose the effects of the pads).

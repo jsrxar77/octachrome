@@ -181,6 +181,8 @@ pub struct Controller {
     rec_last: Option<(usize, usize, u64)>,
     /// NOTE REPEAT: when the held pads sound next (0: not counting) and which of them.
     rep_next: u64,
+    /// LOCK: the eight knobs of each track as SHIFT + LOCK left them (kept until the app closes).
+    lock_snap: [Option<[f32; 8]>; TRACKS],
     rep_idx: usize,
     /// DUPLICATE: what was touched first and is copied by the next touch.
     dup_src: Option<Dup>,
@@ -614,6 +616,17 @@ impl Controller {
                     self.ui.quantize = (self.ui.quantize + 1) % 3;
                 } else {
                     self.ui.follow = !self.ui.follow;
+                }
+            }
+            // LOCK: the knobs of the selected track go back to what SHIFT + LOCK saved; SHIFT + LOCK saves them as they are now
+            Button::Lock if self.ui.main == Main::Instrument => {
+                let t = self.ui.track;
+                if self.held.shift {
+                    self.lock_snap[t] = Some(std::array::from_fn(|i| h.param(t, i)));
+                } else if let Some(snap) = self.lock_snap[t] {
+                    for (i, &value) in snap.iter().enumerate() {
+                        h.send(EngineCommand::SetParam { track: t as u8, index: i as u8, value });
+                    }
                 }
             }
             Button::Events if self.ui.main == Main::Instrument => {
@@ -2753,6 +2766,7 @@ impl Controller {
 
     pub fn tick(&mut self, h: &mut EngineHandle, now_ms: u64) {
         self.now = now_ms;
+        self.ui.locked = self.lock_snap[self.ui.track].is_some();
         self.ui.master = h.master;
         self.repeat_tick(h);
         // What is shown follows what plays while the song goes: each track shows the pattern it is playing (it changes at the start of the
