@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- MIDI out and the MIDI clock leave at their sample time, 4 ms after their block, instead of in bursts at the end of each audio block.
 - Parameter locks land on the exact frame of their step (they used to apply at the start of the block, up to 2.7 ms early).
 - SAMPLING keeps up to thirty seconds (it was ten), and a WAV copied into the samples folder can be named on the unit.
 - A second LFO per track, an LFO that follows the tempo, and two more track effects (crush and phaser).
