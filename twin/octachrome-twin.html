@@ -325,7 +325,7 @@ function brainApply(b, note, chord) {
 
 // What a track carries besides its steps (octachrome_seq::rack): the players, the effect and the LFO.
 const PLAY_MODES = ["off", "chord", "up", "down", "up-down", "random"];
-const CHORD_TYPES = [["major", [0, 4, 7]], ["minor", [0, 3, 7]], ["7th", [0, 4, 7, 10]], ["m7", [0, 3, 7, 10]], ["sus2", [0, 2, 7]], ["sus4", [0, 5, 7]], ["power", [0, 7, 12]]];
+const CHORD_TYPES = [["major", [0, 4, 7]], ["minor", [0, 3, 7]], ["7th", [0, 4, 7, 10]], ["m7", [0, 3, 7, 10]], ["sus2", [0, 2, 7]], ["sus4", [0, 5, 7]], ["power", [0, 7, 12]], ["brain", [0, 4, 7]]];
 const ARP_NOTES = [2, 3, 4, 6, 8];
 const FX_KINDS = ["off", "delay", "reverb", "chorus", "filter", "drive"];
 const FX_KNOBS = [["", "", ""], ["time", "feedback", "mix"], ["size", "tone", "mix"], ["rate", "depth", "mix"], ["sweep", "resonance", "mix"], ["drive", "tone", "mix"]];
@@ -997,7 +997,13 @@ function onTick(time) {
     const start = time + swing + r.delay * spt();
     const sub = stepDur / r.ratchet, gate = r.ratchet > 1 ? sub * Math.min(1, r.gate) : stepDur * r.gate;
     const pl = tr.pl;
-    if (tr.kit || pl.mode === 0) {
+    if (tr.kit && pl.mode >= 2) { // a roll: each lane that is on hits several times, swelling (up), fading (down), both, or uneven (Sequencer)
+      const count = ARP_NOTES[pl.speed], each = stepDur / count;
+      for (let k = 0; k < count; k++) {
+        const x = count > 1 ? k / (count - 1) : 1, gn = pl.mode === 2 ? x : pl.mode === 3 ? 1 - x : pl.mode === 4 ? 1 - Math.abs(2 * x - 1) : Math.random();
+        for (let l = 0; l < 8; l++) if (step.lanes & (1 << l)) playDrums(t, start + k * each, 60 + l, Math.min(1, r.vel * (0.45 + 0.55 * gn)));
+      }
+    } else if (tr.kit || pl.mode === 0) {
       for (let k = 0; k < r.ratchet; k++) {
         const at = start + k * sub;
         if (tr.kit) { for (let l = 0; l < 8; l++) if (step.lanes & (1 << l)) playDrums(t, at, 60 + l, r.vel); }
@@ -1318,9 +1324,13 @@ function lfoKnob(k, delta) {
 function hearKnob() { const t = UI.track; clearTimeout(auditionTimer); auditionTimer = setTimeout(() => audition(t, SLOTS[t] === "drums" ? 60 + DRUMS.sel : (P.tracks[t].steps.find(x => x.active) || { note: 48 }).note, 0.9, false), 250); }
 function pageKnob(k, delta) {
   const tr = P.tracks[UI.track], n = detents(k, delta); if (!n) return;
-  if (UI.leftPage === "players" && !tr.kit) {
+  if (UI.leftPage === "players" && tr.kit) { // a kit: a roll (off, up, down, up-down, random) and how many hits
+    const pl = tr.pl, rolls = [0, 2, 3, 4, 5];
+    if (k === 0) { const was = pl.mode; pl.mode = rolls[clamp(Math.max(0, rolls.indexOf(pl.mode)) + n, 0, 4)]; if (pl.mode >= 2 && was < 2) pl.speed = 2; }
+    else if (k === 2) pl.speed = clamp(pl.speed + n, 0, 4);
+  } else if (UI.leftPage === "players" && !tr.kit) {
     const pl = tr.pl;
-    if (k === 0) pl.mode = clamp(pl.mode + n, 0, 5); else if (k === 1) pl.chord = clamp(pl.chord + n, 0, 6);
+    if (k === 0) pl.mode = clamp(pl.mode + n, 0, 5); else if (k === 1) pl.chord = clamp(pl.chord + n, 0, 7);
     else if (k === 2) pl.speed = clamp(pl.speed + n, 0, 4); else pl.oct = clamp(pl.oct + n, 1, 3);
   } else if (UI.leftPage === "bar") {
     if (k === 0) tr.length = clamp(tr.length + n, 1, 16);
@@ -2555,9 +2565,10 @@ function punchView(g, accent) {
 function leftFooter() {
   const tr = P.tracks[UI.track];
   if (UI.mode === "step" && UI.inspect == null && UI.leftPage === "players") {
-    const pl = tr.pl; if (tr.kit) return [["play", "off", null], ["", "", 0], ["", "", 0], ["", "", 0]];
+    const pl = tr.pl;
+    if (tr.kit) return [["play", pl.mode >= 2 ? "roll " + PLAY_MODES[pl.mode] : "off", [0, 2, 3, 4, 5].indexOf(pl.mode) / 4], ["", "", 0], pl.mode >= 2 ? ["hits", ARP_NOTES[pl.speed] + "/step", pl.speed / 4] : ["", "", 0], ["", "", 0]];
     const arp = pl.mode >= 2;
-    return [["play", PLAY_MODES[pl.mode], pl.mode / 5], ["chord", CHORD_TYPES[pl.chord][0], pl.chord / 6],
+    return [["play", PLAY_MODES[pl.mode], pl.mode / 5], ["chord", CHORD_TYPES[pl.chord][0], pl.chord / 7],
       arp ? ["rate", ARP_NOTES[pl.speed] + "/step", pl.speed / 4] : pl.mode === 1 ? ["strum", pl.speed ? String(pl.speed) : "together", pl.speed / 4] : ["", "", 0], ["octaves", String(pl.oct), (pl.oct - 1) / 2]];
   }
   if (UI.mode === "step" && UI.inspect == null && UI.leftPage === "bar") {
@@ -2673,7 +2684,7 @@ const PIANO_X = 30, PIANO_W = 30, PIANO_Y = 96, PIANO_H = 104, BLACK = [1, 3, 6,
 function pianoKey(s) { const wb = Array.from({ length: s }, (_, i) => i).filter(i => !BLACK.includes(i % 12)).length; return BLACK.includes(s % 12) ? [PIANO_X + wb * PIANO_W - PIANO_W * 0.3, PIANO_W * 0.6, PIANO_H * 0.6, true] : [PIANO_X + wb * PIANO_W, PIANO_W, PIANO_H, false]; }
 function playersView(g, accent) {
   const tr = P.tracks[UI.track], pl = tr.pl, first = tr.steps.slice(0, tr.length).find(s => s.active), root = first ? first.note : 48;
-  txt(g, tr.kit ? "a drum kit plays its lanes" : pl.mode === 0 ? "off: each step plays its note" : PLAY_MODES[pl.mode] + " · " + CHORD_TYPES[pl.chord][0], 240, 62, "mid", DIM, "center", "middle");
+  txt(g, tr.kit ? (pl.mode >= 2 ? `a roll: ${PLAY_MODES[pl.mode]}, ${ARP_NOTES[pl.speed]} hits a step` : "a drum kit plays its lanes") : pl.mode === 0 ? "off: each step plays its note" : PLAY_MODES[pl.mode] + " · " + CHORD_TYPES[pl.chord][0], 240, 62, "mid", DIM, "center", "middle");
   const notes = tr.kit || pl.mode === 0 ? [root] : playerNotes(pl, root), walking = pl.mode >= 2 && !tr.kit, now = Math.floor(performance.now() / 16.7 / 7) % notes.length;
   const lit = s => { let v = 0; notes.forEach((n, i) => { if ((((n - 48) % 24) + 24) % 24 === s) v = Math.max(v, walking && i === now ? 2 : 1); }); return v; };
   for (const black of [false, true]) for (let s = 0; s < 24; s++) { const [x, w, h, b] = pianoKey(s); if (b !== black) continue;
@@ -2690,7 +2701,9 @@ function barView(g, accent) {
   txt(g, `${tr.length} steps of ${DIVS[tr.div][0]} = ${(tr.length * DIVS[tr.div][1] / 96).toFixed(2)} beats`, 240, 62, "mid", DIM, "center", "middle");
   txt(g, "the tall steps are the beats", 240, 188, "m", FAINT, "center", "middle");
 }
-function playerNotes(pl, root) { const out = []; for (let o = 0; o < pl.oct; o++) for (const iv of CHORD_TYPES[pl.chord][1]) if (root + iv + 12 * o <= 127) out.push(root + iv + 12 * o); return out; }
+function playerNotes(pl, root) { const out = [];
+  if (pl.chord === 7) { const m = S.chord ? S.chord.mask : 0; for (let o = 0; o < 12 * pl.oct; o++) if (root + o <= 127 && (m >> ((root + o) % 12) & 1)) out.push(root + o); return out.length ? out : [root]; } // the chord the Brain has now, from the note up (Players::brain_notes)
+   for (let o = 0; o < pl.oct; o++) for (const iv of CHORD_TYPES[pl.chord][1]) if (root + iv + 12 * o <= 127) out.push(root + iv + 12 * o); return out; }
 
 // resonator: what rings, drawn as what it is. A string: a line held at both ends that shivers (structure bows it,
 // bright thickens it); bells: rings spaced as the modes are (damping fades the outer ones).

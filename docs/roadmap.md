@@ -119,7 +119,6 @@ All the buttons of the unit work: nothing is left of this phase.
 ## Phase 12 — Sound, instruments and engine
 
 - Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
-- Players: an arpeggio that takes its notes from the Brain's chord, and players on a drum kit (a roll).
 - Effects: more track effects and more on the sends (check the CPU on the Pi first), an LFO that follows the tempo, a second LFO.
 - Samples: stereo or longer recordings; naming a sound that was copied in as a file.
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).

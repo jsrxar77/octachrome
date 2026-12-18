@@ -2421,7 +2421,25 @@ impl Controller {
             return;
         }
         match self.ui.left_page {
-            LeftPage::Players if !t.kit => {
+            // a drum kit has no chords: its players are a roll (the arpeggio's four ways, as the swell of the hits) and how many hits
+            LeftPage::Players if t.kit => {
+                let mut pl = t.players;
+                let rolls = [PlayMode::Off, PlayMode::Up, PlayMode::Down, PlayMode::UpDown, PlayMode::Random];
+                match k {
+                    0 => {
+                        let i = rolls.iter().position(|x| *x == pl.mode).unwrap_or(0) as i32;
+                        let was = pl.mode;
+                        pl.mode = rolls[(i + n).clamp(0, rolls.len() as i32 - 1) as usize];
+                        if pl.mode.is_arp() && !was.is_arp() {
+                            pl.speed = 2;
+                        }
+                    }
+                    2 => pl.speed = (pl.speed as i32 + n).clamp(0, 4) as u8,
+                    _ => return,
+                }
+                h.seq(Command::SetPlayers { track, players: pl });
+            }
+            LeftPage::Players => {
                 let mut pl = t.players;
                 match k {
                     0 => {

@@ -52,10 +52,12 @@ pub enum ChordType {
     Sus2,
     Sus4,
     Power,
+    /// Not a chord of its own: the notes are the ones of the chord the Brain has sounding now, from the note of the step upwards.
+    Brain,
 }
 
 impl ChordType {
-    pub const ALL: [ChordType; 7] = [
+    pub const ALL: [ChordType; 8] = [
         ChordType::Major,
         ChordType::Minor,
         ChordType::Seventh,
@@ -63,6 +65,7 @@ impl ChordType {
         ChordType::Sus2,
         ChordType::Sus4,
         ChordType::Power,
+        ChordType::Brain,
     ];
     pub const fn label(self) -> &'static str {
         match self {
@@ -73,12 +76,14 @@ impl ChordType {
             ChordType::Sus2 => "sus2",
             ChordType::Sus4 => "sus4",
             ChordType::Power => "power",
+            ChordType::Brain => "brain",
         }
     }
     /// Semitones above the root.
     pub const fn intervals(self) -> &'static [u8] {
         match self {
-            ChordType::Major => &[0, 4, 7],
+            // (what the Brain makes is worked out from the chord that sounds; this is what a view that has no chord draws)
+            ChordType::Major | ChordType::Brain => &[0, 4, 7],
             ChordType::Minor => &[0, 3, 7],
             ChordType::Seventh => &[0, 4, 7, 10],
             ChordType::MinorSeventh => &[0, 3, 7, 10],
@@ -125,6 +130,31 @@ impl Players {
             }
         }
         n
+    }
+
+    /// The notes of the Brain's chord (`mask`: the pitch classes it has), from `root` upwards over `octaves`, low to high.
+    pub fn brain_notes(&self, root: u8, mask: u16, out: &mut [u8; MAX_PLAYED]) -> usize {
+        let mut n = 0;
+        for off in 0..12 * self.octaves.clamp(1, 3) as u32 {
+            let note = root as u32 + off;
+            if note <= 127 && mask & (1 << (note % 12)) != 0 && n < MAX_PLAYED {
+                out[n] = note as u8;
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// A drum roll's `k`-th hit of `count`, as a share of the step's velocity: up swells, down fades, up-down does both, random is uneven.
+    pub fn roll_gain(&self, k: u32, count: u32, rng: &mut Rng) -> f32 {
+        let x = if count > 1 { k as f32 / (count - 1) as f32 } else { 1.0 };
+        let g = match self.mode {
+            PlayMode::Up => x,
+            PlayMode::Down => 1.0 - x,
+            PlayMode::UpDown => 1.0 - (2.0 * x - 1.0).abs(),
+            _ => rng.below(1000) as f32 / 999.0,
+        };
+        0.45 + 0.55 * g
     }
 
     /// The index into the chord's notes of the `k`-th arpeggio note (k counts on across steps), for `n` notes.
