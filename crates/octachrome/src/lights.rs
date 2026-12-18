@@ -78,7 +78,7 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Keyboard => state(composing && ui.mode == Mode::Keys),
         // Only while composing: nothing happens in settings
         Mute => if composing { state(c.mute) } else { Light::Off },
-        Erase => if composing { state(c.erase) } else { Light::Off },
+        Erase => if composing { state(c.erase || ui.replace) } else { Light::Off },
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open
         // DUPLICATE copies steps, tracks and patterns, where there are some

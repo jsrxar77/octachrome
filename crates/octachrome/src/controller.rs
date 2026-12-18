@@ -177,6 +177,8 @@ pub struct Controller {
     countin: Option<CountIn>,
     /// SHIFT + REC while composing: when the count-in began and how many clicks have sounded.
     rec_countin: Option<(u64, u8)>,
+    /// Replace: the track, step and time of the last step REC wiped.
+    rec_last: Option<(usize, usize, u64)>,
     /// DUPLICATE: what was touched first and is copied by the next touch.
     dup_src: Option<Dup>,
     /// When the last taps of TAP were, to work out a tempo.
@@ -379,6 +381,12 @@ impl Controller {
                 self.ui.shift = pressed;
             }
             Button::Mute => self.held.mute = pressed,
+            Button::Erase if self.held.shift => {
+                // SHIFT + ERASE: replace on or off (REC then writes over the step instead of adding to it)
+                if pressed {
+                    self.ui.replace = !self.ui.replace;
+                }
+            }
             Button::Erase => self.held.erase = pressed,
             Button::Solo => self.held.solo = pressed,
             Button::Select => self.held.select = pressed,
@@ -1618,6 +1626,14 @@ impl Controller {
         }
         let track = t as u8;
         let mut v = h.project.tracks[t].steps[step];
+        // replace: the first note of a pass over the step wipes what it had (notes struck together, within 300 ms, still add up)
+        if self.ui.replace {
+            let same = self.rec_last.is_some_and(|(lt, ls, at)| lt == t && ls == step && self.now.saturating_sub(at) < 300);
+            if !same {
+                v = octachrome_seq::step::Step { gate: v.gate, ..Default::default() };
+            }
+            self.rec_last = Some((t, step, if same { self.rec_last.map_or(self.now, |r| r.2) } else { self.now }));
+        }
         if self.ui.lane.is_some() {
             if !h.project.tracks[t].kit {
                 h.seq(Command::SetKit { track, kit: true });

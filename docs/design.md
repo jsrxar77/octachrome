@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Replace (2026-12-18):** SHIFT + ERASE turns it on and off; ERASE is strong while it is on, and the top bar adds `rpl` after the pattern (and the song step) while REC is armed too, so what the next note will do is never a surprise.
+
 **The count-in of REC (2026-12-17):** SHIFT + REC, stopped, puts a box over the middle of the left screen (160 × 140 px, `panel`, a 2 px outline in the REC colour) with `get ready` and the beat that is left, huge (3, 2, 1); REC is strong while it counts.
 
 The buttons whose LED has a colour (PLAY) keep it and follow the same three levels. **The eight group keys (A–H) are the exception (2026-12-06, Javi):** each one is an instrument, so all eight are lit in their track colour from the start (level 2; dark only when muted), and the selected one and the one that just sounded go to level 3; on a limited supply they may go one level above the pads' cap, so the selected one still stands apart. The faint white is about 10 % of the full brightness, which also keeps the current down ([architecture.md §10](architecture.md)). The eight screen buttons use the same rule through `screen_buttons` (§4). In the twin a faint button has a faint label and a strong one is filled.
