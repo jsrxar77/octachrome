@@ -17,7 +17,7 @@
    [["BROWSER","y","Presets of the instrument: the 16 pads are the 16 presets"],["SAMPLING","y","Record a sound and put it in the sampler"]],
    [["PAGE ◀","n","Previous page of the current mode"],["PAGE ▶","n","Next page of the current mode"]],
    [["FILE","y","Open and save projects: the 16 pads are the 16 slots (factory top, yours bottom); SHIFT + a pad saves"],["SETTINGS","y","Both screens become settings: theme, audio, MIDI and light"]],
-   [["AUTO","n","Hold and turn a knob to record automation"],["MACRO","n","Brain, effect sends and inputs/outputs"]]]
+   [["AUTO","y","Hold and turn a knob while playing to record it; SHIFT: leave it on"],["MACRO","n","Brain, effect sends and inputs/outputs"]]]
     .forEach((row, r) => row.forEach((b, c) => add(b[0], R(c ? 165 : 90, [321, 361, 408, 455, 485, 518][r], 67, [22, 38, 40, 23, 24, 25][r]), b[1], b[2])));
   // volume / swing / tempo block, beside the 4D encoder
   [["VOLUME",239,625,68,24,"y","Master volume"],["NOTE REPEAT",316,625,67,54,"y","A held pad sounds again and again, several held make an arpeggio; SHIFT: the rate"],["SWING",239,656,68,23,"y","Global swing"],["TEMPO",239,689,68,24,"y","Tempo"],["LOCK",316,689,67,24,"n","Snapshot of all the knobs"]]

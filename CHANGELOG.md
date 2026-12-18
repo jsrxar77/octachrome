@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- AUTO: hold it (or SHIFT + AUTO to leave it on, or arm REC) and turn an instrument knob while playing: the movement is written into the steps as parameter locks.
 - NOTE REPEAT: a pad held sounds again and again (several held: one after the other, an arpeggio); SHIFT + NOTE REPEAT changes the rate. It no longer opens PERFORM.
 - FOLLOW: what is shown follows the pattern that plays; SHIFT + FOLLOW changes how REC rounds a note (nearest, down, up).
 - VARIATION: a press varies the selected track a little (velocities, and a chance on some steps).

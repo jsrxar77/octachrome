@@ -225,6 +225,9 @@ fn top_bar(
     if ui.replace && ui.rec {
         tag.push_str(" rpl");
     }
+    if ui.auto {
+        tag.push_str(" auto");
+    }
     if ui.repeat && matches!(ui.mode, crate::Mode::Pads | crate::Mode::Keys) {
         tag.push_str(&format!(" rpt{}", crate::REPEAT_RATES[ui.repeat_rate_index()].0.trim_start_matches("1/")));
     }

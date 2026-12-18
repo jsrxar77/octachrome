@@ -169,6 +169,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
       <button class="btn" id="bPattern" title="PATTERN: the sixteen pads are the sixteen patterns of the track. Tap: shown, plays from the next loop; SHIFT + tap: at once; hold + tap another: copy; ERASE + tap: empty">PATTERN</button>
       <button class="btn" id="bDuplicate" title="DUPLICATE + a step, a group or a pattern, then another: copies the first over the second">DUPLICATE</button>
       <button class="btn" id="bSelect" title="SELECT + a pad or a group while composing chooses it without sounding it. SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
+      <button class="btn" id="bAuto" title="AUTO: while the sequencer runs, a knob you turn is written into the steps it passes (here a click leaves it on, as SHIFT + AUTO does; again turns it off)">AUTO</button>
       <button class="btn" id="bNoteRepeat" title="NOTE REPEAT: a pad held in PAD MODE or KEYBOARD sounds again and again (several held: one after the other). SHIFT + NOTE REPEAT: the rate (1/16, 1/32, 1/4, 1/8)">NOTE REPEAT</button>
       <button class="btn" id="bFollow" title="FOLLOW: what is shown follows the pattern that plays. SHIFT + FOLLOW: how REC rounds a note (nearest, down, up)">FOLLOW</button>
       <button class="btn" id="bVariation" title="VARIATION: a little random variation of the track (velocity and chance)">VARIATION</button>
@@ -244,6 +245,7 @@ function compLabel(c) {
     case "hold": return "HOLD +" + c.v;
     case "delay": return "DELAY " + c.v + "t";
     case "rand": return "RAND " + c.v + "st";
+    case "lock": return "P" + (c.v[0] + 1) + " " + Math.round(c.v[1] / 2.55) + "%";
   }
 }
 const sameComp = (a, b) => (!a && !b) || (a && b && a.t === b.t && JSON.stringify(a.v) === JSON.stringify(b.v));
@@ -254,7 +256,7 @@ const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
 function makeRng(seed) { let x = (seed * 2654435761) >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
 
 function resolve(step, iter, rng) {
-  const r = { fire: step.active, note: step.note, ratchet: 1, gate: step.gate / 100, delay: 0 };
+  const r = { fire: step.active, note: step.note, ratchet: 1, gate: step.gate / 100, delay: 0, locks: [] };
   let vel = step.vel, semis = 0, chance = 1, rand = 0;
   for (const c of step.comps) {
     switch (c.t) {
@@ -267,6 +269,7 @@ function resolve(step, iter, rng) {
       case "hold": r.gate += c.v; break;
       case "delay": r.delay += c.v; break;
       case "rand": rand += c.v; break;
+      case "lock": r.locks.push(c.v); break;
     }
   }
   if (r.fire && chance < 1) r.fire = rng() < chance;
@@ -980,6 +983,7 @@ function onTick(time) {
     const g = Math.floor(rel / tps), len = tr.length, step = tr.steps[g % len];
     const r = resolve(step, Math.floor(g / len), S.rng[t]);
     if (tr.muted || (S.songMute != null && S.songMute[t]) || (S.solo != null && S.solo !== t) || !r.fire || !SLOTS[t]) return;
+    for (const [i, v] of r.locks) { if (PARAMS[t] && i < PARAMS[t].length) { PARAMS[t][i] = v / 255; if (SLOTS[t] === "drums") drumsSync(t, i); } } // a lock sets the parameter when its step plays (the unit also puts it back after the step)
     const note = tr.link ? brainApply(harmonyAt(eff)[0], r.note, chordAtEff(eff)) : r.note;
     const stepDur = tps * spt();
     const swing = g % 2 === 1 ? (P.swing - 0.5) * 2 * stepDur : 0;
@@ -1081,7 +1085,7 @@ function setStrip(x) {
 }
 
 // ======================= controller (mirrors octachrome Controller) =======================
-const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, focus: { k: "track", i: 0 }, grabbed: false };
+const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, auto: false, focus: { k: "track", i: 0 }, grabbed: false };
 const padDownAt = Array(16).fill(null); let inspectorPad = null; const knobAccum = Array(8).fill(0);
 const padToStep = pad => (3 - Math.floor(pad / 4)) * 4 + pad % 4; // bottom-left numbering -> reading order
 const DETENT = 40, SWEEP = 800;
@@ -1143,6 +1147,13 @@ function recordNote(note, vel) {
   if (UI.replace) { const now = performance.now(), same = UI.recLast && UI.recLast.t === t && UI.recLast.s === step && now - UI.recLast.at < 300; if (!same) { const g = st.gate; Object.assign(st, newStep()); st.gate = g; } UI.recLast = { t, s: step, at: same ? UI.recLast.at : now }; }
   if (kit) { tr.kit = true; st.lanes |= 1 << (note - 60) % 8; } else st.note = note;
   st.active = true; st.vel = Math.max(1, Math.round(vel * 127));
+}
+// AUTO: the value a knob has now is written as the lock of that parameter on the step the sequencer is at (same rule as Controller::record_auto)
+function recordAuto(t, i) {
+  const tr = P.tracks[t], ticks = DIVS[tr.div][1];
+  let step = S.playhead[t], late = ((S.eff || 0) % ticks) / ticks >= 0.5; if (UI.quant === 2 || (UI.quant === 0 && late)) step = (step + 1) % tr.length;
+  const st = tr.steps[step], c = C("lock", [i, Math.round(clamp(PARAMS[t][i], 0, 1) * 255)]), at = st.comps.findIndex(x => x.t === "lock" && x.v[0] === i);
+  if (at >= 0) st.comps[at] = c; else if (st.comps.length < 6) st.comps.push(c);
 }
 function padDown(pad, vel0) {
   const vel = UI.fixed ? 100 / 127 : vel0;
@@ -1222,6 +1233,7 @@ function knob(k, delta) {
     const t = UI.track; if (!PARAMS[t]) return;
     const i = UI.page * 4 + (k - 4); if (i >= PARAMS[t].length) return;
     PARAMS[t][i] = clamp(PARAMS[t][i] + delta / SWEEP, 0, 1); if (SLOTS[t] === "drums") drumsSync(t, i);
+    if ((UI.auto || UI.rec) && S.playing) recordAuto(t, i);
     // hear it: a new drum sound at once; anything else once, after the knob has been still for a moment
     if (SLOTS[t] === "drums" && i === 7) { clearTimeout(auditionTimer); audition(t, 60 + DRUMS.sel, 0.9, false); }
     else { clearTimeout(auditionTimer); auditionTimer = setTimeout(() => audition(t, SLOTS[t] === "drums" ? 60 + DRUMS.sel : (P.tracks[t].steps.find(x => x.active) || { note: 48 }).note, 0.9, false), 250); }
@@ -2315,7 +2327,7 @@ function topBar(g, accent) {
   else fill(g, 10, 9 + HDR, 10, 10, DIM);
   txt(g, P.bpm.toFixed(0), 28, 3 + HDR, "mid", FG);
   if (UI.rec) dot(g, 100, 15 + HDR, 5, REC);
-  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}${S.songHold ? " rep" : ""}`; if (UI.replace && UI.rec) tag += " rpl"; if (UI.repeat && (UI.mode === "pads" || UI.mode === "keys")) tag += " rpt" + REP[UI.repRate][0].slice(2); if (UI.rec && UI.quant) tag += UI.quant === 1 ? " qdn" : " qup"; txt(g, tag, 116, 8 + HDR, "s", DIM); }
+  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}${S.songHold ? " rep" : ""}`; if (UI.replace && UI.rec) tag += " rpl"; if (UI.auto) tag += " auto"; if (UI.repeat && (UI.mode === "pads" || UI.mode === "keys")) tag += " rpt" + REP[UI.repRate][0].slice(2); if (UI.rec && UI.quant) tag += UI.quant === 1 ? " qdn" : " qup"; txt(g, tag, 116, 8 + HDR, "s", DIM); }
   // tempo pulse: a dot that blinks on each beat
   const beat = S.playing ? (S.playhead[0] % 4 === 0 ? A.hit[0] : 0) : 0;
   dot(g, 72, 15 + HDR, 3, mix("#ffffff", 0.25 + 0.75 * beat));
@@ -2836,7 +2848,7 @@ const BTN_IDS = {
   "1": "sb1", "2": "sb2", "3": "sb3", "4": "sb4", "5": "sb5", "6": "sb6", "7": "sb7", "8": "sb8",
   CHANNEL: "bChannel", "PLUG-IN": "bPlug", ARRANGER: "bArranger", MIXER: "bMixer", BROWSER: "bBrowser", SAMPLING: "bSampling", FILE: "bFile", SETTINGS: "bSettings",
   VOLUME: "bVolume", SWING: "bSwing", TEMPO: "bTempo", "FIXED VEL": "bFixed", "PAD MODE": "bPads", KEYBOARD: "bKeys", CHORDS: "bChords", STEP: "bStep",
-  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", DUPLICATE: "bDuplicate", VARIATION: "bVariation", FOLLOW: "bFollow", "NOTE REPEAT": "bNoteRepeat", EVENTS: "bEvents", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
+  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", DUPLICATE: "bDuplicate", VARIATION: "bVariation", FOLLOW: "bFollow", "NOTE REPEAT": "bNoteRepeat", AUTO: "bAuto", EVENTS: "bEvents", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
   RESTART: "bRestart", ERASE: "bErase", TAP: "bTap", PLAY: "bPlay", REC: "bRec", STOP: "bStop", SHIFT: "bShift",
 };
 function layoutUnit() {
@@ -2934,6 +2946,7 @@ for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bSolo", "solo
   $(id).addEventListener("click", () => { UI[key] = !UI[key]; if (key !== "erase" && key !== "select" && key !== "duplicate") { if (key === "shift") { UI.mute = false; UI.solo = false; } else if (key === "mute") { UI.shift = false; UI.solo = false; } else { UI.shift = false; UI.mute = false; } } });
 }
 $("bErase").addEventListener("click", () => { if (UI.shift) { UI.erase = false; UI.shift = false; UI.replace = !UI.replace; } }); // SHIFT + ERASE: replace on or off
+$("bAuto").addEventListener("click", () => { if (UI.main === "instrument") UI.auto = !UI.auto; });
 const REP = [["1/16", 4], ["1/32", 8], ["1/4", 1], ["1/8", 2]]; let repNext = 0, repIdx = 0;
 $("bNoteRepeat").addEventListener("click", () => { if (UI.main !== "instrument") return; if (UI.shift) { UI.shift = false; UI.repRate = (UI.repRate + 1) % 4; toast("NOTE REPEAT rate: " + REP[UI.repRate][0]); } else { UI.repeat = !UI.repeat; repNext = 0; } });
 setInterval(() => { // same rule as Controller::repeat_tick
@@ -2997,7 +3010,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bNoteRepeat: composing ? (UI.repeat ? 2 : 1) : 0, bFollow: UI.main === "instrument" || UI.main === "pattern" ? (UI.follow ? 2 : 1) : 0, bVariation: UI.main === "instrument" ? 1 : 0, bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : 0,
+    bAuto: UI.main === "instrument" ? (UI.auto ? 2 : 1) : 0, bNoteRepeat: composing ? (UI.repeat ? 2 : 1) : 0, bFollow: UI.main === "instrument" || UI.main === "pattern" ? (UI.follow ? 2 : 1) : 0, bVariation: UI.main === "instrument" ? 1 : 0, bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: S.songHold ? 2 : 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,

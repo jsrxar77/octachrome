@@ -274,6 +274,8 @@ struct Held {
     /// SELECT is down: a pad of FILE, BROWSER or SAMPLING names its place; while composing a pad or a group is chosen without
     /// sounding.
     select: bool,
+    /// AUTO is down: an instrument knob turned while the sequencer runs is written into the track.
+    auto: bool,
 }
 
 impl Controller {
@@ -392,6 +394,16 @@ impl Controller {
             }
             Button::Erase => self.held.erase = pressed,
             Button::Solo => self.held.solo = pressed,
+            // AUTO + a knob records it; SHIFT + AUTO leaves it on (again, or AUTO alone, turns it off)
+            Button::Auto => {
+                if pressed && self.held.shift {
+                    self.ui.auto = !self.ui.auto;
+                } else if pressed && self.ui.auto {
+                    self.ui.auto = false;
+                } else {
+                    self.held.auto = pressed;
+                }
+            }
             Button::Select => self.held.select = pressed,
             Button::Duplicate => {
                 self.held.duplicate = pressed;
@@ -1663,6 +1675,36 @@ impl Controller {
         }
     }
 
+    /// The step REC and AUTO write to: the one nearest to now (late in a step it belongs to the next one), the one sounding, or the next,
+    /// by how REC rounds.
+    fn rec_step(&self, h: &EngineHandle) -> usize {
+        use std::sync::atomic::Ordering::Relaxed;
+        let t = self.ui.track;
+        let len = h.project.tracks[t].len();
+        let mut step = h.status.playhead[t].load(Relaxed) as usize % len;
+        let late = h.status.phase[t].load(Relaxed) >= 128;
+        if self.ui.quantize == 2 || (self.ui.quantize == 0 && late) {
+            step = (step + 1) % len;
+        }
+        step
+    }
+
+    /// AUTO: the value an instrument knob has now is written as the lock of that parameter on the step the sequencer is at (the lock it
+    /// had there is replaced); it sounds when that step plays.
+    fn record_auto(&mut self, h: &mut EngineHandle, index: usize) {
+        use octachrome_seq::step::StepComponent;
+        let t = self.ui.track;
+        let step = self.rec_step(h);
+        let value = (h.param(t, index) * 255.0).round().clamp(0.0, 255.0) as u8;
+        let lock = StepComponent::ParamLock { index: index as u8, value };
+        let comps = h.project.tracks[t].steps[step].components;
+        let (track, step) = (t as u8, step as u8);
+        match comps.iter().position(|c| matches!(c, StepComponent::ParamLock { index: i, .. } if *i as usize == index)) {
+            Some(i) => h.seq(Command::SetComponent { track, step, index: i as u8, component: lock }),
+            None => h.seq(Command::AddComponent { track, step, component: lock }),
+        };
+    }
+
     /// REC: write a note played by hand into the selected track, at the step nearest to now. On a drum
     /// kit the sound's lane is switched on in that step (so several sounds can share it); anywhere
     /// else the step takes the note and the velocity, keeping its gate and components. Does nothing
@@ -1673,13 +1715,7 @@ impl Controller {
             return;
         }
         let t = self.ui.track;
-        let len = h.project.tracks[t].len();
-        let mut step = h.status.playhead[t].load(Relaxed) as usize % len;
-        // nearest: late in the step it belongs to the next one; down: the step sounding; up: the next
-        let late = h.status.phase[t].load(Relaxed) >= 128;
-        if self.ui.quantize == 2 || (self.ui.quantize == 0 && late) {
-            step = (step + 1) % len;
-        }
+        let step = self.rec_step(h);
         let track = t as u8;
         let mut v = h.project.tracks[t].steps[step];
         // replace: the first note of a pass over the step wipes what it had (notes struck together, within 300 ms, still add up)
@@ -2542,7 +2578,11 @@ impl Controller {
                 2 => self.fx_knob(k, delta, h),
                 3 => self.lfo_knob(k, delta, h),
                 page => {
-                    h.nudge_param(self.ui.track, page * 4 + (k - 4), delta as f32 / SWEEP);
+                    let index = page * 4 + (k - 4);
+                    h.nudge_param(self.ui.track, index, delta as f32 / SWEEP);
+                    if (self.held.auto || self.ui.auto || self.ui.rec) && h.status.playing.load(Relaxed) {
+                        self.record_auto(h, index);
+                    }
                 }
             }
             // Hear what the knob did, once, when it has been still for a moment (see `tick`).
