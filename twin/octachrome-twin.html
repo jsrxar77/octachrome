@@ -1721,8 +1721,26 @@ function mixFooter(g, first) {
   }
 }
 function loadProject(src) { const q = JSON.parse(JSON.stringify(src)); P.tracks = q.tracks.map(ensureTrack); P.bpm = q.bpm; P.swing = q.swing; P.brain = q.brain; P.comp = fillTo(q.comp, COMP_DEFAULT); P.eq = q.eq ? q.eq.slice() : EQ_DEFAULT.slice(); P.sends = fillTo(q.sends, SENDS_DEFAULT); P.song = q.song ? { on: !!q.song.on, steps: q.song.steps.map(x => ({ ...x })) } : { on: false, steps: [] }; P.scenes = q.scenes ? q.scenes.map(x => x ? { pat: x.pat.slice(), mute: x.mute.slice(), brain: x.brain ? JSON.parse(JSON.stringify(x.brain)) : undefined } : null) : Array(16).fill(null); S.play = P.tracks.map(tr => tr.cur); S.queued = Array(8).fill(null); S.origin = Array(8).fill(0); S.tick = 0; S.songPos = null; S.songJump = null; S.songFresh = true; S.songHold = false; S.solo = null; /* from the top, paused or playing (Sequencer::load_project) */ if (actx) { for (let t = 0; t < 8; t++) { fxApply(t, true); mixApply(t); } compApply(); eqApply(); sendsApply(); } }
+// DUPLICATE + a project, then DUPLICATE + one of the player's empty places: a copy, with its name (same rule as Controller::file_copy)
+function fileCopy(slot) {
+  const src = UI.dupSrc && UI.dupSrc.k === "file" ? UI.dupSrc.i : null;
+  if (src == null) {
+    if (slot < 8 || localStorage.getItem(userKey(slot - 7))) { UI.dupSrc = { k: "file", i: slot }; UI.fileNote = "copy: now touch one of your empty places"; } else UI.fileNote = "nothing there to copy";
+    return;
+  }
+  if (slot < 8) { UI.fileNote = "the factory projects stay as they are"; return; }
+  const to = userKey(slot - 7);
+  if (slot === src || localStorage.getItem(to)) { UI.fileNote = slot === src ? "a copy goes in another place" : "that place has a project: ERASE it first"; return; }
+  try {
+    const from = src < 8 ? JSON.stringify({ p: factoryProject(src), drums: DRUMS.vals }) : localStorage.getItem(userKey(src - 7));
+    if (!from) { UI.fileNote = "damaged: not copied"; return; }
+    localStorage.setItem(to, from); keepName(to, (src >= 8 && localStorage.getItem(nameKey(userKey(src - 7)))) || "copy " + dayLabel());
+    UI.dupSrc = null; UI.fileNote = "copied into user " + (slot - 7);
+  } catch (e) { UI.fileNote = "could not save"; }
+}
 function filePad(pad) {
   const slot = padToStep(pad); UI.fileLast = slot;
+  if (UI.duplicate) { fileCopy(slot); return; }
   if (UI.select) { const k = userKey(slot - 7); nameBegin(slot, slot >= 8 && !!localStorage.getItem(k), k, "project", "file"); return; }
   if (UI.erase) { const k = userKey(slot - 7); UI.fileNote = erasePlace(slot, slot >= 8 && !!localStorage.getItem(k), slot >= 8 ? getName(k, slot - 7) : "", k, "project")[0]; return; }
   UI.confirm = null;

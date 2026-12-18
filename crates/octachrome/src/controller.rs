@@ -53,6 +53,8 @@ enum Dup {
     Step(u8, u8),
     Track(u8),
     Pattern(u8, u8),
+    /// A place of FILE (0..16): a copy of a project is made from it.
+    File(u8),
 }
 
 /// SAMPLING: the beats the count-in counts before a recording.
@@ -1570,6 +1572,10 @@ impl Controller {
         self.pad_down_at[pad as usize] = Some(0);
         let slot = Self::pad_to_step(pad) as usize; // reading order: the top two rows are the factory projects
         self.ui.file_last = Some(slot);
+        if self.held.duplicate {
+            self.file_copy(slot);
+            return;
+        }
         if self.held.select {
             let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
             self.begin_naming(slot, path, "project", Main::File, h);
@@ -1634,6 +1640,53 @@ impl Controller {
                 self.pad_down_at[pad as usize] = None;
             }
         }
+    }
+
+    /// DUPLICATE held in FILE: a touch on a project marks it, and a touch on one of the player's own places puts a copy of it there (with
+    /// its name, so the two can be told apart by the day). A place with a project in it is not overwritten.
+    fn file_copy(&mut self, slot: usize) {
+        let Some(dir) = self.projects_dir.clone() else {
+            self.ui.file_note = "nowhere to save".into();
+            return;
+        };
+        let src = match self.dup_src {
+            Some(Dup::File(s)) => s as usize,
+            _ => {
+                let has = slot < 8 || crate::projectfile::user_path(&dir, slot - 8).is_file();
+                if has {
+                    self.dup_src = Some(Dup::File(slot as u8));
+                    self.ui.file_note = "copy: now touch one of your empty places".into();
+                } else {
+                    self.ui.file_note = "nothing there to copy".into();
+                }
+                return;
+            }
+        };
+        if slot < 8 {
+            self.ui.file_note = "the factory projects stay as they are".into();
+            return;
+        }
+        let to = crate::projectfile::user_path(&dir, slot - 8);
+        if slot == src || to.is_file() {
+            self.ui.file_note = if slot == src { "a copy goes in another place".into() } else { "that place has a project: ERASE it first".into() };
+            return;
+        }
+        let from = (src >= 8).then(|| crate::projectfile::user_path(&dir, src - 8));
+        let file = match &from {
+            None => Some(crate::factory::file(src)),
+            Some(p) => crate::projectfile::load(p),
+        };
+        self.ui.file_note = match file.map(|f| crate::projectfile::save(&to, &f)) {
+            Some(Ok(())) => {
+                let name = from.as_ref().and_then(|p| crate::projectfile::read_name(p)).unwrap_or_else(|| format!("copy {}", crate::projectfile::today()));
+                crate::projectfile::write_name(&to, &name);
+                self.dup_src = None;
+                format!("copied into user {}", slot - 7)
+            }
+            Some(Err(e)) => format!("could not save: {e}"),
+            None => "damaged: not copied".into(),
+        };
+        self.refresh_files();
     }
 
     /// ERASE held and a pad of FILE or BROWSER: the player's own places are erased, but only on the second touch of the same one (the

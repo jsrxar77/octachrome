@@ -107,3 +107,31 @@ fn f_f06_empty_factory_and_damaged_slots() {
     assert_eq!(*b.project(), before, "and the project is untouched");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// F-F22: DUPLICATE + a project, then DUPLICATE + one of the player's empty places, puts a copy of it there, with its name; a place that
+// has a project is not overwritten, and the factory places are not a destination.
+#[test]
+fn f_f22_duplicate_copies_a_project_into_another_place() {
+    let dir = temp_dir("copy");
+    let mut b = Bench::demo();
+    b.set_projects_dir(dir.clone());
+    b.press(Button::File);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(2));
+    b.tap(pad_of(9));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.starts_with("copied"), "{}", b.ui().file_note);
+    assert!(dir.join("user-2.ocp").is_file(), "the copy is in the second place of the player");
+    assert_eq!(b.ui().main, Main::File, "FILE stays open");
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(3));
+    b.tap(pad_of(9));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.contains("ERASE"), "a full place is not overwritten: {}", b.ui().file_note);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(9));
+    b.tap(pad_of(1));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.contains("factory"), "{}", b.ui().file_note);
+    let _ = std::fs::remove_dir_all(&dir);
+}
