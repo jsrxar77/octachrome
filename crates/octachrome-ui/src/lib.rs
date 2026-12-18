@@ -216,6 +216,8 @@ pub struct UiState {
     pub repeat: bool,
     /// AUTO stays on (SHIFT + AUTO): turning an instrument knob while the sequencer runs writes it into the steps it passes.
     pub auto: bool,
+    /// The selected track has a snapshot of its knobs kept by SHIFT + LOCK.
+    pub locked: bool,
     /// SHIFT + NOTE REPEAT: the rate, counted from 1/16 (0) round the four of [`REPEAT_RATES`]; see [`UiState::repeat_rate_index`].
     pub repeat_rate: usize,
     /// SHIFT + RESTART: the step of the song that plays is repeating.

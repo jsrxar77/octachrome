@@ -554,3 +554,32 @@ fn f_s30_auto_records_a_knob_into_the_steps() {
     }
     assert!(!locks(&b).is_empty(), "with REC armed a knob is written too");
 }
+
+// F-S31: SHIFT + LOCK saves the eight knobs of the selected track as they are; LOCK puts them back; the other tracks have their own;
+// LOCK does nothing where nothing was saved; it is faint while composing and strong while the track has a snapshot.
+#[test]
+fn f_s31_lock_saves_and_recalls_the_knobs() {
+    let mut b = Bench::empty();
+    let knobs = |b: &Bench| -> Vec<f32> { (0..8).map(|i| b.app.handle.param(0, i)).collect() };
+    b.tick();
+    let faint = b.leds().slots[button_slot(Button::Lock).unwrap()];
+    assert_ne!(faint, 0, "LOCK is lit while composing");
+    let start = knobs(&b);
+    b.press(Button::Lock);
+    assert_eq!(knobs(&b), start, "nothing saved: nothing happens");
+    b.button_down(Button::Shift);
+    b.press(Button::Lock);
+    b.button_up(Button::Shift);
+    b.tick();
+    assert_ne!(b.leds().slots[button_slot(Button::Lock).unwrap()], faint, "strong while the track has a snapshot");
+    b.knob(4, 20);
+    b.knob(5, -20);
+    b.run_ms(50);
+    assert_ne!(knobs(&b), start, "the knobs moved");
+    b.press(Button::Lock);
+    b.run_ms(50);
+    assert_eq!(knobs(&b), start, "LOCK put them back");
+    b.press(Button::Group(1));
+    b.tick();
+    assert_eq!(b.leds().slots[button_slot(Button::Lock).unwrap()], faint, "another track has none");
+}

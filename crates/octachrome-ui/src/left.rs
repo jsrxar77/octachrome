@@ -225,6 +225,9 @@ fn top_bar(
     if ui.replace && ui.rec {
         tag.push_str(" rpl");
     }
+    if ui.locked {
+        tag.push_str(" lock");
+    }
     if ui.auto {
         tag.push_str(" auto");
     }
