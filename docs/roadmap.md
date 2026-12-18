@@ -122,7 +122,6 @@ All the buttons of the unit work: nothing is left of this phase.
 - Effects: more on the sends (open question for Javi: which ones).
 - Samples: stereo recordings (the sampler plays mono; longer, thirty seconds, and naming a copied-in file are done).
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
-- Parameter locks with sample accuracy (today they apply at the start of the block, up to 2.7 ms early).
 - A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
 - Real-time priority for the audio thread on Linux (`audio_thread_priority`), and a latency measurement on the Pi 5.
 - MIDI out with timestamps (today it goes out as soon as the queue is drained, up to 1 ms plus one block; the MIDI clock out has the same limit).

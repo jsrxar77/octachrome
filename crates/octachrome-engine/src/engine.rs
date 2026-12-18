@@ -179,6 +179,8 @@ pub struct Engine {
     click_hz: f32,
     last_beat: u64,
     audition: [Option<Audition>; TRACKS],
+    /// The notes of one piece of a block, cut where a parameter lock lands inside it.
+    seg_notes: octachrome_seq::fixed::FixedVec<octachrome_cartridge::NoteEvent, 128>,
     /// Notes played by hand, waiting for the next block.
     live: [octachrome_seq::fixed::FixedVec<octachrome_cartridge::NoteEvent, 16>; TRACKS],
     seq: Sequencer,
@@ -277,6 +279,7 @@ impl Engine {
             click_hz: 1000.0,
             last_beat: 0,
             audition: [None; TRACKS],
+            seg_notes: Default::default(),
             live: Default::default(),
             seq: Sequencer::new(project.clone(), SAMPLE_RATE),
             slots: slots.clone(),
@@ -540,9 +543,9 @@ impl Engine {
         for t in 0..TRACKS {
             let Some(slot) = &self.slots[t] else { continue };
             let Ok(mut c) = slot.lock() else { continue };
-            // Parameter locks take effect at the block start (≤ 2.7 ms early
-            // at 128 frames). Sample-accurate locks are a TODO.
-            for p in self.events.params.iter().filter(|p| p.track as usize == t) {
+            // Parameter locks that fall at the block start are set now; the ones that fall later in the block are set at their own
+            // frame, where the block is cut (see below).
+            for p in self.events.params.iter().filter(|p| p.track as usize == t && p.sample_offset == 0) {
                 let v = p
                     .value
                     .unwrap_or(self.base_params[t][p.index as usize % PARAMS_PER_SLOT]);
@@ -611,7 +614,28 @@ impl Engine {
                     .count() as u32,
             );
             let (l, r) = (&mut self.track_l[..n], &mut self.track_r[..n]);
-            c.process(l, r, evs);
+            if self.events.params.iter().any(|p| p.track as usize == t && p.sample_offset > 0 && (p.sample_offset as usize) < n) {
+                // a lock lands inside this block: the instrument is run in pieces, each starting at the frame where a lock lands
+                let mut start = 0usize;
+                loop {
+                    let next = self.events.params.iter().filter(|p| p.track as usize == t).map(|p| p.sample_offset as usize).filter(|&o| o > start && o < n).min().unwrap_or(n);
+                    self.seg_notes.clear();
+                    for e in evs.iter().filter(|e| (e.sample_offset as usize) >= start && (e.sample_offset as usize) < next) {
+                        self.seg_notes.push(octachrome_cartridge::NoteEvent { sample_offset: e.sample_offset - start as u32, ..*e });
+                    }
+                    c.process(&mut l[start..next], &mut r[start..next], self.seg_notes.as_slice());
+                    if next >= n {
+                        break;
+                    }
+                    for p in self.events.params.iter().filter(|p| p.track as usize == t && p.sample_offset as usize == next) {
+                        let v = p.value.unwrap_or(self.base_params[t][p.index as usize % PARAMS_PER_SLOT]);
+                        c.set_parameter(p.index as usize, v);
+                    }
+                    start = next;
+                }
+            } else {
+                c.process(l, r, evs);
+            }
             drop(c);
             self.track_fx[t].process(&self.seq.project.tracks[t].fx, l, r);
             // the mix: the level of the track, and a balance (the centre is unity, the far side fades to nothing at the edge)
@@ -1118,6 +1142,48 @@ mod tests {
             vec![]
         }
         fn load_state(&mut self, _: &[u8]) {}
+    }
+
+    /// A cartridge that notes the frame, counted from the start, at which each of its knobs was set.
+    struct FrameProbe {
+        frames: u64,
+        seen: Arc<Mutex<Vec<(u64, usize, f32)>>>,
+    }
+    impl InstrumentCartridge for FrameProbe {
+        fn info(&self) -> octachrome_cartridge::InstrumentInfo {
+            octachrome_cartridge::InstrumentInfo::new("probe", "test")
+        }
+        fn process(&mut self, l: &mut [f32], r: &mut [f32], _: &[octachrome_cartridge::NoteEvent]) {
+            l.fill(0.0);
+            r.fill(0.0);
+            self.frames += l.len() as u64;
+        }
+        fn parameters(&self) -> &[octachrome_cartridge::ParamDescriptor; 4] {
+            &PROBE_PARAMS
+        }
+        fn set_parameter(&mut self, index: usize, v: f32) {
+            self.seen.lock().unwrap().push((self.frames, index, v));
+        }
+        fn draw_ui(&self, _: &mut octachrome_cartridge::FrameBuffer480x272, _: octachrome_cartridge::Rgb565) {}
+        fn save_state(&self) -> Vec<u8> {
+            vec![]
+        }
+        fn load_state(&mut self, _: &[u8]) {}
+    }
+
+    // F-A34: a parameter lock lands on the frame of its step, not at the start of the block it falls in: the instrument is run in pieces.
+    #[test]
+    fn a_parameter_lock_lands_on_its_own_frame() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut slots: [Option<SharedCartridge>; TRACKS] = Default::default();
+        slots[0] = shared(FrameProbe { frames: 0, seen: seen.clone() });
+        let (mut e, mut h) = Engine::new(Project::default(), slots);
+        let step = Step::on(36).with(octachrome_seq::StepComponent::ParamLock { index: 0, value: 229 }); // 229 / 255 = 0.898
+        h.seq(Command::SetStep { track: 0, step: 1, value: step });
+        h.send(EngineCommand::Play);
+        render(&mut e, 9_000);
+        let locked: Vec<u64> = seen.lock().unwrap().iter().filter(|s| s.1 == 0 && (s.2 - 0.898).abs() < 0.01).map(|s| s.0).collect();
+        assert_eq!(locked, vec![6_000], "the second sixteenth of 120 bpm is the frame 6000, and 6000 is not a multiple of the block (128)");
     }
 
     // F-A15: an LFO swings a knob of the instrument around where the player left it, and puts it back when it is turned off.
