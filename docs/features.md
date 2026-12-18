@@ -49,6 +49,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S23 | SHIFT + REC, stopped or paused, counts three beats of the tempo (a click on each, the number on the left screen), then arms REC and plays; REC, PLAY, STOP, RESTART or leaving composing cancels; while playing it only arms; REC is strong while it counts | `ui().rec_count`, `ui().rec`, `status().playing`, the REC LED | ✓ |
 | F-S24 | SHIFT + RESTART repeats the step of the song that plays and again lets the song go on; RESTART is strong while it repeats; STOP ends it; with no song it does nothing | `ui().section_held`, `status().song_step` | ✓ |
 | F-S25 | DUPLICATE held: a step, a group or (in PATTERN) a pattern touched and then another one copies the first over the second (a track copies its steps, length, division, kit and players; the instrument and the mix stay); the selected track does not change; letting go of DUPLICATE forgets the source; DUPLICATE is faint while composing | the steps, `tracks[t]`, `pattern()`, `ui.track`, the DUPLICATE LED | ✓ |
+| F-S26 | SHIFT + ERASE turns replace on and off without erasing anything; with REC armed and replace on, a note played over a step takes its place (components and other sounds go; notes struck within 300 ms still add up); ERASE is strong while replace is on; the top bar says `rpl` | `ui.replace`, `Controller::record`, the ERASE LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

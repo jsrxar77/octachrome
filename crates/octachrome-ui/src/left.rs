@@ -222,6 +222,9 @@ fn top_bar(
             tag.push_str(" rep");
         }
     }
+    if ui.replace && ui.rec {
+        tag.push_str(" rpl");
+    }
     text_v(fb, &tag, end + 44, HEADER_CY as i32, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
     // Brain chord, centred; brightens when it changes
     let chord = if playing {

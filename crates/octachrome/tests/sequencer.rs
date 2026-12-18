@@ -333,3 +333,50 @@ fn f_s25_duplicate_copies_a_step_a_track_and_a_pattern() {
     b.button_up(Button::Duplicate);
     assert!(b.project().tracks[2].steps[4].note == 40, "nothing was pasted");
 }
+
+// F-S26: SHIFT + ERASE turns replace on or off (it does not erase anything); with REC armed, a note played over a step
+// takes the step's place instead of adding to it (the components it had go); ERASE is strong while replace is on.
+#[test]
+fn f_s26_shift_erase_replaces_what_rec_writes() {
+    use octachrome_seq::{step::StepComponent, Command};
+    let mut b = Bench::empty();
+    let ratchets = |b: &Bench| b.project().tracks[6].steps.iter().filter(|s| !s.components.is_empty()).count();
+    let fill = |b: &mut Bench| {
+        for i in 0..16u8 {
+            let mut s = octachrome_seq::step::Step { active: true, ..Default::default() };
+            s.components.push(StepComponent::Ratchet(2));
+            b.app.handle.seq(Command::SetStep { track: 6, step: i, value: s });
+        }
+    };
+    b.press(Button::Group(6));
+    b.press(Button::Keyboard);
+    b.press(Button::Rec);
+    let faint = b.leds().slots[button_slot(Button::Erase).unwrap()];
+    // without replace the note adds to the step, whose ratchet stays
+    fill(&mut b);
+    b.press(Button::Play);
+    b.run_ms(300);
+    b.strike(0);
+    b.release(0);
+    b.run_ms(100);
+    assert_eq!(ratchets(&b), 16, "layered: no step lost its component");
+    b.press(Button::Stop);
+    // SHIFT + ERASE: replace on, nothing erased
+    b.button_down(Button::Shift);
+    b.press(Button::Erase);
+    b.button_up(Button::Shift);
+    assert!(b.ui().replace);
+    assert!(b.project().tracks[6].steps.iter().all(|s| s.active), "nothing was erased");
+    assert_ne!(b.leds().slots[button_slot(Button::Erase).unwrap()], faint, "ERASE is strong while replace is on");
+    b.press(Button::Play);
+    b.run_ms(300);
+    b.strike(0);
+    b.release(0);
+    b.run_ms(100);
+    assert_eq!(ratchets(&b), 15, "replaced: the step that was played lost its component");
+    b.press(Button::Stop);
+    b.button_down(Button::Shift);
+    b.press(Button::Erase);
+    b.button_up(Button::Shift);
+    assert!(!b.ui().replace, "the same again turns it off");
+}

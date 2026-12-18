@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 44 done, 4 partial and 8 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 45 done, 3 partial and 8 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -105,7 +105,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | :-- | :-- | :-- | :-- |
 | 1 | PLAY pauses: PLAY again carries on from where it stopped; STOP goes back to the start (F-T01 changes with it) | PLAY ◐ → ✓ | ✓ 2026-12-17 |
 | 2 | STOP pressed twice silences everything, the tails of the delay and the reverb included | STOP ◐ → ✓ | ✓ 2026-12-17 |
-| 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, stays for phase 11) | ERASE ◐ → ◐ | ✓ 2026-12-17 |
+| 3 | ERASE + a group empties that track (SHIFT + ERASE, replace, came in phase 11) | ERASE ◐ → ◐ | ✓ 2026-12-17 |
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ✓ 2026-12-17 |
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ✓ 2026-12-17 |
@@ -123,7 +123,7 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 - FOLLOW (SHIFT: grid): the quantisation of recording.
 - PAGE ◀ ▶: previous and next page of the mode (today the screen buttons choose the pages).
 - The Smart Strip with PITCH, MOD and NOTES (today it is a master filter).
-- SHIFT + PERFORM (choose the effects of the pads) and SHIFT + ERASE (replace).
+- SHIFT + PERFORM (choose the effects of the pads).
 
 ## Phase 12 — Sound, instruments and engine
 
