@@ -85,6 +85,15 @@ pub enum LeftPage {
 }
 
 /// How REC rounds what is played by hand to a step (knob 4 of the bar page).
+/// The rates of NOTE REPEAT: the label and how many times a beat.
+impl UiState {
+    /// The place of the rate of NOTE REPEAT in [`REPEAT_RATES`]: it starts at 1/16.
+    pub fn repeat_rate_index(&self) -> usize {
+        (self.repeat_rate + 2) % REPEAT_RATES.len()
+    }
+}
+
+pub const REPEAT_RATES: [(&str, u32); 4] = [("1/4", 1), ("1/8", 2), ("1/16", 4), ("1/32", 8)];
 pub const QUANTIZE: [&str; 3] = ["nearest", "down", "up"];
 
 /// What the 4D encoder is turning while its button is held.
@@ -203,6 +212,10 @@ pub struct UiState {
     pub replace: bool,
     /// FOLLOW: the pattern shown is the one that plays, also when it was asked for from PATTERN and starts later.
     pub follow: bool,
+    /// NOTE REPEAT: a pad held in PAD MODE or KEYBOARD sounds again and again (several held: one after the other).
+    pub repeat: bool,
+    /// SHIFT + NOTE REPEAT: the rate, counted from 1/16 (0) round the four of [`REPEAT_RATES`]; see [`UiState::repeat_rate_index`].
+    pub repeat_rate: usize,
     /// SHIFT + RESTART: the step of the song that plays is repeating.
     pub section_held: bool,
     /// KEYBOARD octave offset from C3 (pad 1 is C3 at 0).

@@ -20,7 +20,7 @@
    [["AUTO","n","Hold and turn a knob to record automation"],["MACRO","n","Brain, effect sends and inputs/outputs"]]]
     .forEach((row, r) => row.forEach((b, c) => add(b[0], R(c ? 165 : 90, [321, 361, 408, 455, 485, 518][r], 67, [22, 38, 40, 23, 24, 25][r]), b[1], b[2])));
   // volume / swing / tempo block, beside the 4D encoder
-  [["VOLUME",239,625,68,24,"y","Master volume"],["NOTE REPEAT",316,625,67,54,"n","Repeat the held note (planned; today it opens PERFORM)"],["SWING",239,656,68,23,"y","Global swing"],["TEMPO",239,689,68,24,"y","Tempo"],["LOCK",316,689,67,24,"n","Snapshot of all the knobs"]]
+  [["VOLUME",239,625,68,24,"y","Master volume"],["NOTE REPEAT",316,625,67,54,"y","A held pad sounds again and again, several held make an arpeggio; SHIFT: the rate"],["SWING",239,656,68,23,"y","Global swing"],["TEMPO",239,689,68,24,"y","Tempo"],["LOCK",316,689,67,24,"n","Snapshot of all the knobs"]]
     .forEach(b => add(b[0], R(b[1], b[2], b[3], b[4]), b[5], b[6]));
   // pad modes, above the pads
   [["FIXED VEL",434,66,"y","Fixed velocity"],["PAD MODE",519,89,"y","The pads play the instrument: a kit's eight sounds, or the scale"],["KEYBOARD",616,89,"y","Chromatic keyboard; the 4D encoder ◀ ▶ moves the octave"],["CHORDS",714,89,"y","Brain: pads are chord degrees"],["STEP",812,89,"y","Pads are the 16 steps"]]

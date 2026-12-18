@@ -73,7 +73,8 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         // The pad-mode buttons all work from settings too (they go back to composing).
         Step => state(composing && ui.mode == Mode::Step),
         Chords => state(composing && ui.mode == Mode::Brain),
-        Perform | NoteRepeat => state(composing && ui.mode == Mode::Punch),
+        Perform => state(composing && ui.mode == Mode::Punch),
+        NoteRepeat => if composing { state(ui.repeat) } else { Light::Off },
         PadMode => state(composing && ui.mode == Mode::Pads),
         Keyboard => state(composing && ui.mode == Mode::Keys),
         // Only while composing: nothing happens in settings
