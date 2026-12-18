@@ -172,7 +172,12 @@ pub struct UiState {
     /// The selected track's players, effect and LFO, copied from the project every frame for the screens.
     pub players: octachrome_seq::Players,
     pub track_fx: octachrome_seq::TrackFx,
+    /// The LFO the `mod` page shows: the first of the track, or the second (`lfo_two`).
     pub lfo: octachrome_seq::Lfo,
+    /// Button 8 pressed again on the `mod` page: it shows the second LFO of the track.
+    pub lfo_two: bool,
+    /// The tempo, for an LFO that follows it.
+    pub bpm: f32,
     /// What the LFO moves, in words (the name of the instrument's knob, or "volume").
     pub lfo_target: String,
     /// The selected track is a drum kit (its players are off).
@@ -312,7 +317,7 @@ pub fn screen_buttons(ui: &UiState) -> [Option<(&'static str, bool)>; 8] {
         b[5] = Some(("shape", page == 1));
     }
     b[6] = Some(("fx", page == 2));
-    b[7] = Some(("mod", page == 3));
+    b[7] = Some((if ui.lfo_two { "mod 2" } else { "mod" }, page == 3));
     b
 }
 

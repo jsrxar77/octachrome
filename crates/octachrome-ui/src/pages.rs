@@ -63,7 +63,7 @@ pub fn fx_footer(ui: &UiState) -> [FooterCell; 4] {
             FooterCell::new(names[i], format!("{:.0}%", k[i] * 100.0), Some(k[i]))
         }
     };
-    [FooterCell::new("type", fx.kind.label(), Some(kind as f32 / 5.0)), cell(0), cell(1), cell(2)]
+    [FooterCell::new("type", fx.kind.label(), Some(kind as f32 / 7.0)), cell(0), cell(1), cell(2)]
 }
 
 /// Knobs 5–8 on the mod page.
@@ -71,9 +71,13 @@ pub fn lfo_footer(ui: &UiState) -> [FooterCell; 4] {
     let l = &ui.lfo;
     let shape = LfoShape::ALL.iter().position(|x| *x == l.shape).unwrap_or(0);
     let hz = l.hz();
+    let rate = match octachrome_seq::LFO_SYNC.get((l.sync as usize).wrapping_sub(1)) {
+        Some((_, name)) => FooterCell::new("rate", format!("{name} (tempo)"), Some(1.0 - (l.sync - 1) as f32 / 7.0)),
+        None => FooterCell::new("rate", if hz < 1.0 { format!("{hz:.2}Hz") } else { format!("{hz:.1}Hz") }, Some(l.rate as f32 / 255.0)),
+    };
     [
         FooterCell::new("shape", l.shape.label(), Some(shape as f32 / 4.0)),
-        FooterCell::new("rate", if hz < 1.0 { format!("{hz:.2}Hz") } else { format!("{hz:.1}Hz") }, Some(l.rate as f32 / 255.0)),
+        rate,
         FooterCell::new("depth", format!("{:.0}%", l.depth_f() * 100.0), Some(l.depth_f())),
         FooterCell::new("moves", ui.lfo_target.clone(), Some(l.target as f32 / (octachrome_seq::LFO_TARGETS - 1) as f32)),
     ]
@@ -271,6 +275,34 @@ pub fn fx_view(fb: &mut FrameBuffer480x272, ui: &UiState) {
             let sweep = (frame * 0.03).sin() * 0.5 + 0.5;
             fill_circle(fb, AX + AW * sweep, AY + AH - 8.0, 3.0, t.dim);
         }
+        FxKind::Crush => {
+            // a wave turned into steps: the bits are how tall the steps are, the rate how long each is held
+            let steps = 3.0 + (1.0 - a) * 21.0;
+            let hold = 1.0 + b * b * 14.0;
+            let pts: Vec<(f32, f32)> = (0..=160)
+                .map(|i| {
+                    let f = i as f32 / 160.0;
+                    let held = (f * 160.0 / hold).floor() * hold / 160.0;
+                    let v = ((held + frame * 0.002) * TAU * 3.0).sin();
+                    (AX + AW * f, mid - (v * steps).round() / steps * 52.0)
+                })
+                .collect();
+            path(fb, &pts, 2.5, false, knob(5).scale(0.4 + 0.6 * c));
+        }
+        FxKind::Phaser => {
+            // a response with notches that sway: the rate is how fast they move, the depth how far
+            let sway = (frame * (0.01 + a * 0.12)).sin() * 0.5 + 0.5;
+            let pts: Vec<(f32, f32)> = (0..=120)
+                .map(|i| {
+                    let f = i as f32 / 120.0;
+                    let n1 = 0.2 + sway * b * 0.35;
+                    let n2 = n1 + 0.25;
+                    let dip = (-((f - n1) * 14.0).powi(2)).exp() + (-((f - n2) * 14.0).powi(2)).exp();
+                    (AX + AW * f, AY + AH - 30.0 - (1.0 - 0.8 * c * dip) * 70.0)
+                })
+                .collect();
+            path(fb, &pts, 3.0, false, knob(5));
+        }
         FxKind::Drive => {
             // the curve that bends a wave: the harder it is driven, the flatter its tops
             let gain = 1.0 + a * 24.0;
@@ -324,7 +356,7 @@ pub fn lfo_view(fb: &mut FrameBuffer480x272, ui: &UiState) {
         .collect();
     path(fb, &pts, 2.5, false, knob(5).scale(if l.target == 0 { 0.3 } else { 1.0 }));
     // the dot runs along at the rate of the LFO
-    let ph = (ui.anim.frame as f32 * l.hz() / 60.0).fract();
+    let ph = (ui.anim.frame as f32 * l.hz_at(ui.bpm) / 60.0).fract();
     let v = match l.shape {
         LfoShape::Random => 0.0,
         s => s.at(ph),

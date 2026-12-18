@@ -327,9 +327,9 @@ function brainApply(b, note, chord) {
 const PLAY_MODES = ["off", "chord", "up", "down", "up-down", "random"];
 const CHORD_TYPES = [["major", [0, 4, 7]], ["minor", [0, 3, 7]], ["7th", [0, 4, 7, 10]], ["m7", [0, 3, 7, 10]], ["sus2", [0, 2, 7]], ["sus4", [0, 5, 7]], ["power", [0, 7, 12]], ["brain", [0, 4, 7]]];
 const ARP_NOTES = [2, 3, 4, 6, 8];
-const FX_KINDS = ["off", "delay", "reverb", "chorus", "filter", "drive"];
-const FX_KNOBS = [["", "", ""], ["time", "feedback", "mix"], ["size", "tone", "mix"], ["rate", "depth", "mix"], ["sweep", "resonance", "mix"], ["drive", "tone", "mix"]];
-const FX_DEFAULTS = [[128, 110, 90], [178, 110, 100], [150, 150, 90], [70, 140, 128], [80, 60, 255], [100, 170, 200]];
+const FX_KINDS = ["off", "delay", "reverb", "chorus", "filter", "drive", "crush", "phaser"];
+const FX_KNOBS = [["", "", ""], ["time", "feedback", "mix"], ["size", "tone", "mix"], ["rate", "depth", "mix"], ["sweep", "resonance", "mix"], ["drive", "tone", "mix"], ["bits", "rate", "mix"], ["rate", "depth", "mix"]];
+const FX_DEFAULTS = [[128, 110, 90], [178, 110, 100], [150, 150, 90], [70, 140, 128], [80, 60, 255], [100, 170, 200], [110, 90, 200], [60, 170, 150]];
 const LFO_SHAPES = ["sine", "triangle", "square", "saw", "random"];
 const LFO_TARGETS = 10; // 0 nothing, 1 volume, 2..9 the instrument's knobs 1-8
 const QUANT = ["nearest", "down", "up"];
@@ -354,7 +354,8 @@ function patPick(t, i, now) { // the same as the unit's: shown at once, and it p
 function ensureTrack(tr) {
   tr.pl = tr.pl || { mode: 0, chord: 0, speed: 2, oct: 1 };
   tr.fx = tr.fx || { kind: 0, a: 128, b: 110, c: 90 };
-  tr.lfo = tr.lfo || { shape: 0, rate: 110, depth: 128, target: 0 };
+  tr.lfo = tr.lfo || { shape: 0, rate: 110, depth: 128, target: 0 }; tr.lfo.sync = tr.lfo.sync || 0;
+  tr.lfo2 = tr.lfo2 || { shape: 0, rate: 110, depth: 128, target: 0, sync: 0 }; // the second LFO (Track::lfo2)
   if (tr.level == null) tr.level = 102; // the mix (Track::level, Track::pan): 0..127, the pan 64 in the centre
   if (tr.pan == null) tr.pan = 64;
   if (tr.sendA == null) tr.sendA = 0; // the sends (Track::send_a and send_b): how much goes to the delay and to the reverb, 0..127
@@ -363,7 +364,8 @@ function ensureTrack(tr) {
   if (tr.cur == null) tr.cur = 0;
   return tr;
 }
-const lfoHz = l => 0.05 * Math.pow(400, l.rate / 255);
+const LFO_SYNC = [[16, "4 bars"], [8, "2 bars"], [4, "1 bar"], [2, "2 beats"], [1, "1 beat"], [0.5, "1/8"], [0.25, "1/16"], [0.125, "1/32"]]; // beats of a cycle (Lfo::hz_at)
+const lfoHz = l => l.sync ? P.bpm / 60 / LFO_SYNC[l.sync - 1][0] : 0.05 * Math.pow(400, l.rate / 255);
 function lfoWave(l, phase) {
   const f = phase - Math.floor(phase);
   if (l.shape === 0) return Math.sin(f * Math.PI * 2);
@@ -372,7 +374,7 @@ function lfoWave(l, phase) {
   if (l.shape === 3) return 1 - 2 * f;
   const c = Math.floor(phase) * 2654435761 >>> 0; return ((c >>> 8) % 200) / 100 - 1; // a held random value per cycle
 }
-const lfoNow = (t, ms) => { const l = P.tracks[t].lfo; return lfoWave(l, ms / 1000 * lfoHz(l)); };
+const lfoNow = (l, ms) => lfoWave(l, ms / 1000 * lfoHz(l));
 
 // ---- the mixer: four channels on the left, the compressor of the master on the right (crates/octachrome-ui/src/mixer.rs, crates/octachrome-engine/src/comp.rs).
 // The six settings are 0..255 of their own range and go with the project. The sound is WebAudio's own compressor, which is an approximation:
@@ -629,6 +631,11 @@ function fxApply(t, rebuild) {
       const f = mk("createBiquadFilter"), wet = mk("createGain"), dry = mk("createGain"); tf.in.disconnect(); tf.in.connect(dry).connect(tf.out); tf.in.connect(f).connect(wet).connect(tf.out); Object.assign(tf.params, { f, wet, dry });
     } else if (fx.kind === 5) {
       const ws = mk("createWaveShaper"), lp = mk("createBiquadFilter"), wet = mk("createGain"), dry = mk("createGain"); lp.type = "lowpass"; tf.in.disconnect(); tf.in.connect(dry).connect(tf.out); tf.in.connect(ws).connect(lp).connect(wet).connect(tf.out); Object.assign(tf.params, { ws, lp, wet, dry });
+    } else if (fx.kind === 6) { // crush: a wave shaper that quantises (the held samples are not reproduced: WebAudio has no sample-and-hold)
+      const ws = mk("createWaveShaper"), wet = mk("createGain"), dry = mk("createGain"); tf.in.disconnect(); tf.in.connect(dry).connect(tf.out); tf.in.connect(ws).connect(wet).connect(tf.out); Object.assign(tf.params, { ws, wet, dry });
+    } else if (fx.kind === 7) { // phaser: four all-pass filters whose corner sways, mixed with the dry sound
+      const aps = [0, 1, 2, 3].map(() => { const f = mk("createBiquadFilter"); f.type = "allpass"; f.frequency.value = 800; return f; }), o = mk("createOscillator"), depth = mk("createGain"), wet = mk("createGain"), dry = mk("createGain");
+      tf.in.disconnect(); tf.in.connect(dry).connect(tf.out); tf.in.connect(aps[0]); aps.forEach((f, k) => { if (k) aps[k - 1].connect(f); depth.connect(f.frequency); }); aps[3].connect(wet).connect(tf.out); o.connect(depth); o.start(); Object.assign(tf.params, { o, depth, wet, dry });
     }
   }
   const q = tf.params;
@@ -642,6 +649,11 @@ function fxApply(t, rebuild) {
   } else if (fx.kind === 5) {
     const gain = 1 + a * 24, n = 1024, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.tanh(x * gain) / Math.tanh(gain) * 0.8; } q.ws.curve = cv;
     set(q.lp.frequency, 600 + b * 12000); set(q.wet.gain, c); set(q.dry.gain, 1 - c);
+  } else if (fx.kind === 6) {
+    const levels = Math.pow(2, 16 - a * 14 - 1), n = 2048, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.round(x * levels) / levels; } q.ws.curve = cv;
+    set(q.wet.gain, c); set(q.dry.gain, 1 - c);
+  } else if (fx.kind === 7) {
+    set(q.o.frequency, 0.05 * Math.pow(100, a)); set(q.depth.gain, 900 * (0.15 + 0.85 * b)); set(q.wet.gain, c * 0.6); set(q.dry.gain, 1);
   }
 }
 function driveCurve(amount) {
@@ -1029,10 +1041,12 @@ function onTick(time) {
 // One note on a (non-kit) instrument. The LFO is sampled as the note starts: a knob it moves is shifted for this note only
 // (in the unit it moves continuously, once per block), and the volume dips from full.
 function voice(t, at, note, vel, gate) {
-  const l = P.tracks[t].lfo, p = PARAMS[t];
-  let saved = null, v = vel;
-  if (l.target >= 2 && l.depth > 0 && p && l.target - 2 < p.length) { const i = l.target - 2; saved = [i, p[i]]; p[i] = clamp(p[i] + lfoNow(t, at * 1000) * l.depth / 255 * 0.5, 0, 1); }
-  else if (l.target === 1 && l.depth > 0) v = vel * (1 - l.depth / 255 * (0.5 - 0.5 * lfoNow(t, at * 1000)));
+  const p = PARAMS[t], saved = [];
+  let v = vel;
+  for (const l of [P.tracks[t].lfo, P.tracks[t].lfo2]) { // both LFOs: what they ask of one knob adds up, the volume dips by both
+    if (l.target >= 2 && l.depth > 0 && p && l.target - 2 < p.length) { const i = l.target - 2; saved.push([i, p[i]]); p[i] = clamp(p[i] + lfoNow(l, at * 1000) * l.depth / 255 * 0.5, 0, 1); }
+    else if (l.target === 1 && l.depth > 0) v *= 1 - l.depth / 255 * (0.5 - 0.5 * lfoNow(l, at * 1000));
+  }
   if (SLOTS[t] === "sampler") playSampler(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "granular") playGranular(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "resonator") playResonator(t, at, note, v);
@@ -1041,7 +1055,7 @@ function voice(t, at, note, vel, gate) {
   else if (SLOTS[t] === "macro") playMacro(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "drums") playDrums(t, at, note, v);
   else playMidiPreview(t, at, note, v, Math.max(0.02, gate));
-  if (saved) p[saved[0]] = saved[1];
+  for (let k = saved.length - 1; k >= 0; k--) p[saved[k][0]] = saved[k][1];
 }
 function scheduler() {
   if (!S.playing || !actx) return;
@@ -1117,7 +1131,7 @@ function setStrip(x) {
 }
 
 // ======================= controller (mirrors octachrome Controller) =======================
-const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, stripMode: "mod", punchChoose: false, stripNote: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, auto: false, lockSnap: Array(8).fill(null), focus: { k: "track", i: 0 }, grabbed: false };
+const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, stripMode: "mod", punchChoose: false, lfoTwo: false, stripNote: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, auto: false, lockSnap: Array(8).fill(null), focus: { k: "track", i: 0 }, grabbed: false };
 const padDownAt = Array(16).fill(null); let inspectorPad = null; const knobAccum = Array(8).fill(0);
 const padToStep = pad => (3 - Math.floor(pad / 4)) * 4 + pad % 4; // bottom-left numbering -> reading order
 const DETENT = 40, SWEEP = 800;
@@ -1314,9 +1328,11 @@ function fxKnob(k, delta) {
   else if (k === 5) fx.a = nudge8(k, fx.a, delta); else if (k === 6) fx.b = nudge8(k, fx.b, delta); else fx.c = nudge8(k, fx.c, delta);
   fxApply(UI.track); hearKnob();
 }
+const lfoOf = t => UI.lfoTwo ? P.tracks[t].lfo2 : P.tracks[t].lfo; // the LFO the `mod` page shows (button 8 again: the second)
 function lfoKnob(k, delta) {
-  const l = P.tracks[UI.track].lfo;
+  const l = lfoOf(UI.track);
   if (k === 4) l.shape = clamp(l.shape + detents(k, delta), 0, 4);
+  else if (k === 5 && (l.sync > 0 || UI.shift)) l.sync = clamp(l.sync + detents(k, delta), 0, LFO_SYNC.length); // a length that follows the tempo (SHIFT turns between it and hertz)
   else if (k === 5) l.rate = nudge8(k, l.rate, delta); else if (k === 6) l.depth = nudge8(k, l.depth, delta);
   else l.target = clamp(l.target + detents(k, delta), 0, LFO_TARGETS - 1);
   hearKnob();
@@ -2610,7 +2626,7 @@ function drawRight(g) {
   const cart = CARTS[slot], p = PARAMS[t];
   txt(g, cart.name.toLowerCase(), 30, 6 + HDR, "mid", FG);
   const pages = cart.params.length > 4 ? 2 : 1, rp = UI.page === 1 && pages < 2 ? 0 : UI.page;
-  buttonStrip(g, [["sound", rp === 0], [pages > 1 ? "shape" : "", rp === 1], ["fx", rp === 2], ["mod", rp === 3]]);
+  buttonStrip(g, [["sound", rp === 0], [pages > 1 ? "shape" : "", rp === 1], ["fx", rp === 2], [UI.lfoTwo ? "mod 2" : "mod", rp === 3]]);
   { const list = pages > 1 ? [0, 1, 2, 3] : [0, 2, 3]; list.forEach((pg, i) => dot(g, 456 - (list.length - 1 - i) * 12, 15 + HDR, 3, pg === rp ? FG : FAINT)); }
   if (rp === 2) fxView(g, t);
   else if (rp === 3) lfoView(g, t);
@@ -2633,15 +2649,15 @@ function drawRight(g) {
 function fxFooter(t) {
   const fx = P.tracks[t].fx, nm = FX_KNOBS[fx.kind], v = [fx.a, fx.b, fx.c].map(x => x / 255);
   const cell = i => fx.kind === 0 ? ["", "", 0] : [nm[i], Math.round(v[i] * 100) + "%", v[i]];
-  return [["type", FX_KINDS[fx.kind], fx.kind / 5], cell(0), cell(1), cell(2)];
+  return [["type", FX_KINDS[fx.kind], fx.kind / 7], cell(0), cell(1), cell(2)];
 }
 function lfoTargetName(t) {
-  const l = P.tracks[t].lfo; if (l.target === 0) return "nothing"; if (l.target === 1) return "volume";
+  const l = lfoOf(t); if (l.target === 0) return "nothing"; if (l.target === 1) return "volume";
   const d = SLOTS[t] && CARTS[SLOTS[t]].params[l.target - 2]; return d ? d[0].toLowerCase() : "knob " + (l.target - 1);
 }
 function lfoFooter(t) {
-  const l = P.tracks[t].lfo, hz = lfoHz(l);
-  return [["shape", LFO_SHAPES[l.shape], l.shape / 4], ["rate", (hz < 1 ? hz.toFixed(2) : hz.toFixed(1)) + "Hz", l.rate / 255], ["depth", Math.round(l.depth / 2.55) + "%", l.depth / 255], ["moves", lfoTargetName(t), l.target / (LFO_TARGETS - 1)]];
+  const l = lfoOf(t), hz = lfoHz(l);
+  return [["shape", LFO_SHAPES[l.shape], l.shape / 4], ["rate", l.sync ? LFO_SYNC[l.sync - 1][1] + " (tempo)" : (hz < 1 ? hz.toFixed(2) : hz.toFixed(1)) + "Hz", l.sync ? 1 - (l.sync - 1) / 7 : l.rate / 255], ["depth", Math.round(l.depth / 2.55) + "%", l.depth / 255], ["moves", lfoTargetName(t), l.target / (LFO_TARGETS - 1)]];
 }
 const AX = 40, AW = 400, AY = 66, AH = 140;
 function fxView(g, t) {
@@ -2663,6 +2679,12 @@ function fxView(g, t) {
     g.strokeStyle = mix(KC[5], 0.4 + 0.6 * c); g.lineWidth = 3; g.beginPath();
     for (let i = 0; i <= 120; i++) { const f = i / 120, d = (f - cut) * 9, slope = 1 / (1 + Math.pow(Math.max(0, low ? d : -d), 2)), peak = b * 0.6 * Math.exp(-d * d * 2); const y = AY + AH - 14 - Math.min(1.5, slope + peak) * 80; i ? g.lineTo(AX + AW * f, y) : g.moveTo(AX + AW * f, y); }
     g.stroke(); line(g, AX + AW * cut, AY + 10, AX + AW * cut, AY + AH, FAINT, 1); dot(g, AX + AW * (Math.sin(fr * 0.03) * 0.5 + 0.5), AY + AH - 8, 3, DIM);
+  } else if (fx.kind === 6) { // a wave turned into steps: the bits are how tall the steps are, the rate how long each is held
+    const steps = 3 + (1 - a) * 21, hold = 1 + b * b * 14; g.strokeStyle = mix(KC[5], 0.4 + 0.6 * c); g.lineWidth = 2.5; g.beginPath();
+    for (let i = 0; i <= 160; i++) { const held = Math.floor(i / hold) * hold / 160, v = Math.sin((held + fr * 0.002) * Math.PI * 2 * 3), y = mid - Math.round(v * steps) / steps * 52; i ? g.lineTo(AX + AW * i / 160, y) : g.moveTo(AX + AW * i / 160, y); } g.stroke();
+  } else if (fx.kind === 7) { // a response with notches that sway: the rate is how fast they move, the depth how far
+    const sway = Math.sin(fr * (0.01 + a * 0.12)) * 0.5 + 0.5; g.strokeStyle = KC[5]; g.lineWidth = 3; g.beginPath();
+    for (let i = 0; i <= 120; i++) { const f = i / 120, n1 = 0.2 + sway * b * 0.35, n2 = n1 + 0.25, dip = Math.exp(-Math.pow((f - n1) * 14, 2)) + Math.exp(-Math.pow((f - n2) * 14, 2)), y = AY + AH - 30 - (1 - 0.8 * c * dip) * 70; i ? g.lineTo(AX + AW * f, y) : g.moveTo(AX + AW * f, y); } g.stroke();
   } else { // drive: the curve that flattens a wave, and a dot riding it
     const gain = 1 + a * 24; g.strokeStyle = FAINT; g.lineWidth = 2; g.beginPath();
     for (let i = 0; i <= 80; i++) { const x = i / 80 * 2 - 1, y = Math.tanh(x * gain) / Math.tanh(gain); i ? g.lineTo(240 + x * 60, mid - y * 60) : g.moveTo(240 + x * 60, mid - y * 60); } g.stroke();
@@ -2672,7 +2694,7 @@ function fxView(g, t) {
   }
 }
 function lfoView(g, t) {
-  const l = P.tracks[t].lfo, mid = AY + AH / 2 - 4, amp = 8 + l.depth / 255 * 50, fr = performance.now() / 16.7;
+  const l = lfoOf(t), mid = AY + AH / 2 - 4, amp = 8 + l.depth / 255 * 50, fr = performance.now() / 16.7;
   txt(g, "moves " + lfoTargetName(t), 240, 50, "mid", DIM, "center", "middle");
   line(g, AX, mid, AX + AW, mid, FAINT, 1);
   g.strokeStyle = l.target === 0 ? mix(KC[5], 0.3) : KC[5]; g.lineWidth = 2.5; g.beginPath();
@@ -2985,7 +3007,7 @@ $("sb4").addEventListener("click", () => { if (UI.main === "mixer") MIX.send = M
 $("sb5").addEventListener("click", () => { if (UI.main === "instrument") UI.page = 0; else if (UI.main === "mixer") mixPage(0); });
 $("sb6").addEventListener("click", () => { if (UI.main === "instrument") UI.page = 1; else if (UI.main === "mixer") mixPage(1); });
 $("sb7").addEventListener("click", () => { if (UI.main === "instrument") UI.page = 2; else if (UI.main === "mixer") mixPage(2); });
-$("sb8").addEventListener("click", () => { if (UI.main === "instrument") UI.page = 3; else if (UI.main === "mixer") mixPage(MIX.page === 3 ? 4 : 3); }); // `sends` again is its second page, `taps`, and again the first
+$("sb8").addEventListener("click", () => { if (UI.main === "instrument") { if (UI.page === 3) UI.lfoTwo = !UI.lfoTwo; UI.page = 3; } else if (UI.main === "mixer") mixPage(MIX.page === 3 ? 4 : 3); }); // `sends` again is its second page, `taps`, and again the first
 $("jogL").addEventListener("click", () => jog(-1));
 $("jogR").addEventListener("click", () => jog(1));
 $("jogU").addEventListener("click", () => { if (UI.main === "name") nameMove(-1); else if (navOn()) navMove(0, -1); });

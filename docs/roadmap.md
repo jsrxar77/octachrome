@@ -119,7 +119,7 @@ All the buttons of the unit work: nothing is left of this phase.
 ## Phase 12 — Sound, instruments and engine
 
 - Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
-- Effects: more track effects and more on the sends (check the CPU on the Pi first), an LFO that follows the tempo, a second LFO.
+- Effects: more on the sends (open question for Javi: which ones).
 - Samples: stereo or longer recordings; naming a sound that was copied in as a file.
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
 - Parameter locks with sample accuracy (today they apply at the start of the block, up to 2.7 ms early).

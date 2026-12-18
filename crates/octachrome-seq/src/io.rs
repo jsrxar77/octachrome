@@ -14,8 +14,9 @@ use crate::{
 /// Version 3 adds the level and the pan of each track; an older file still opens (the tracks are then at the default level, centred).
 /// Version 4 adds the master compressor after the tracks; an older file still opens (it is then at its defaults, which do nothing).
 /// Version 5 adds the master EQ after the compressor; an older file still opens (it is then flat).
+/// Version 12 adds, at the very end, the tempo sync of the LFO and the second LFO of each track; an older file still opens (they are then off).
 /// Version 6 adds the two sends of each track and the settings of the sends' effects after the EQ; an older file still opens (nothing is sent).
-pub const VERSION: u8 = 11;
+pub const VERSION: u8 = 12;
 
 /// How many compressor and sends settings versions 4 to 6 wrote: later ones are appended at the end, so those files still open.
 const COMP_V4: usize = 6;
@@ -246,6 +247,15 @@ pub fn encode(p: &Project) -> Vec<u8> {
         w.u8(s.scene);
         w.u8(s.bars);
     }
+    // version 12: the sync of the first LFO and the whole second one, for each track
+    for t in &p.tracks {
+        w.u8(t.lfo.sync);
+        w.u8(LfoShape::ALL.iter().position(|k| *k == t.lfo2.shape).unwrap_or(0) as u8);
+        w.u8(t.lfo2.rate);
+        w.u8(t.lfo2.depth);
+        w.u8(t.lfo2.target);
+        w.u8(t.lfo2.sync);
+    }
     w.0
 }
 
@@ -318,6 +328,7 @@ pub fn decode(data: &[u8]) -> Option<Project> {
                 rate: r.u8()?,
                 depth: r.u8()?,
                 target: r.u8()?.min(LFO_TARGETS - 1),
+                sync: 0,
             };
         }
         if version >= 3 {
@@ -411,6 +422,18 @@ pub fn decode(data: &[u8]) -> Option<Project> {
             s.bars = r.u8()?.clamp(1, 16);
         }
     }
+    if version >= 12 {
+        for t in p.tracks.iter_mut() {
+            t.lfo.sync = r.u8()?.min(crate::rack::LFO_SYNC.len() as u8);
+            t.lfo2 = Lfo {
+                shape: *LfoShape::ALL.get(r.u8()? as usize)?,
+                rate: r.u8()?,
+                depth: r.u8()?,
+                target: r.u8()?.min(LFO_TARGETS - 1),
+                sync: r.u8()?.min(crate::rack::LFO_SYNC.len() as u8),
+            };
+        }
+    }
     Some(p)
 }
 
@@ -429,9 +452,18 @@ mod tests {
     /// What version 10 adds after that, for a project with no song: whether it is followed and how many steps.
     const V10_BYTES: usize = 2;
 
+    /// What version 12 adds at the very end: six bytes for each track.
+    const V12_BYTES: usize = 6 * TRACKS;
+    /// A current file without its last part (the one of version 12), the start of every older file.
+    fn encode_before_12(p: &Project) -> Vec<u8> {
+        let mut v = encode(p);
+        v.truncate(v.len() - V12_BYTES);
+        v
+    }
+
     /// The bytes of a version 3 file for `p`: the current ones without the compressor at the end.
     fn as_version_3(p: &Project) -> Vec<u8> {
-        let mut v = encode(p);
+        let mut v = encode_before_12(p);
         v.truncate(v.len() - COMP_V4 - crate::EQ_PARAMS - SENDS_BYTES - V7_BYTES - V8_BYTES - V9_BYTES - V10_BYTES);
         v[0] = 3;
         v
@@ -457,7 +489,7 @@ mod tests {
         p.tracks[5].steps[0] = Step::on(61).with(StepComponent::Octave(-1));
         p.tracks[1].players = Players { mode: PlayMode::UpDown, chord: ChordType::MinorSeventh, speed: 3, octaves: 2 };
         p.tracks[1].fx = TrackFx { kind: FxKind::Delay, a: 10, b: 200, c: 77 };
-        p.tracks[1].lfo = Lfo { shape: LfoShape::Saw, rate: 33, depth: 250, target: 4 };
+        p.tracks[1].lfo = Lfo { shape: LfoShape::Saw, rate: 33, depth: 250, target: 4, sync: 0 };
         p.tracks[2].level = 31;
         p.tracks[2].pan = 120;
         p.comp = crate::MasterComp { threshold: 90, ratio: 200, attack: 10, release: 250, makeup: 77, mix: 128, side: 150 };
@@ -494,7 +526,7 @@ mod tests {
     fn a_version_2_file_still_opens_with_the_mix_at_its_defaults() {
         let mut p = Project::default();
         p.tracks[3].steps[2] = Step::on(50);
-        p.tracks[4].lfo = Lfo { shape: LfoShape::Saw, rate: 33, depth: 250, target: 4 };
+        p.tracks[4].lfo = Lfo { shape: LfoShape::Saw, rate: 33, depth: 250, target: 4, sync: 0 };
         let v3 = as_version_3(&p);
         let per_track = 3 + 14 + MAX_STEPS * 6;
         let head = v3.len() - TRACKS * per_track;
@@ -523,7 +555,7 @@ mod tests {
     fn a_version_4_file_still_opens_with_the_eq_flat() {
         let mut p = Project::default();
         p.comp.threshold = 70;
-        let mut v = encode(&p);
+        let mut v = encode_before_12(&p);
         v.truncate(v.len() - crate::EQ_PARAMS - SENDS_BYTES - V7_BYTES - V8_BYTES - V9_BYTES - V10_BYTES);
         v[0] = 4;
         let q = decode(&v).expect("a version 4 file opens");
@@ -536,7 +568,7 @@ mod tests {
     fn a_version_5_file_still_opens_with_nothing_sent() {
         let mut p = Project::default();
         p.eq.low = 30;
-        let mut v = encode(&p);
+        let mut v = encode_before_12(&p);
         v.truncate(v.len() - SENDS_BYTES - V7_BYTES - V8_BYTES - V9_BYTES - V10_BYTES);
         v[0] = 5;
         let q = decode(&v).expect("a version 5 file opens");
@@ -549,7 +581,7 @@ mod tests {
     fn a_version_6_file_still_opens_with_no_side_chain_and_the_sends_after_the_fader() {
         let mut p = Project::default();
         p.sends.time = 3;
-        let mut v = encode(&p);
+        let mut v = encode_before_12(&p);
         v.truncate(v.len() - V7_BYTES - V8_BYTES - V9_BYTES - V10_BYTES);
         v[0] = 6;
         let q = decode(&v).expect("a version 6 file opens");
@@ -562,7 +594,7 @@ mod tests {
     fn a_version_7_file_still_opens_with_one_pattern_in_each_track() {
         let mut p = Project::default();
         p.tracks[1].steps[2] = Step::on(50);
-        let mut v = encode(&p);
+        let mut v = encode_before_12(&p);
         v.truncate(v.len() - V8_BYTES - V9_BYTES - V10_BYTES);
         v[0] = 7;
         let q = decode(&v).expect("a version 7 file opens");
@@ -596,7 +628,7 @@ mod tests {
     fn a_version_8_file_still_opens_without_scenes() {
         let mut p = Project::default();
         p.tracks[1].steps[2] = Step::on(50);
-        let mut v = encode(&p);
+        let mut v = encode_before_12(&p);
         v.truncate(v.len() - V9_BYTES - V10_BYTES);
         v[0] = 8;
         let q = decode(&v).expect("a version 8 file opens");
@@ -609,7 +641,7 @@ mod tests {
 
     /// A version 10 file with scene 2 stored (and nothing else in the scenes, nor a song): the harmony taken out of the scene.
     fn v10_with_scene_2(p: &Project) -> Vec<u8> {
-        let mut v = encode(p);
+        let mut v = encode_before_12(p);
         // after scene 2: the 13 flags of the scenes 3 to 15, then the song (two bytes)
         let end = v.len() - V10_BYTES - 13;
         v.drain(end - BRAIN_BYTES..end);
@@ -653,6 +685,24 @@ mod tests {
         let q = decode(&encode(&p)).unwrap();
         assert_eq!((q.scenes[1].brain.key, q.scenes[1].brain.scale), (9, Scale::Dorian));
         assert_eq!(q.brain.key, 3, "and the project keeps its own");
+    }
+
+    // F-F01
+    #[test]
+    fn the_second_lfo_and_the_sync_round_trip_and_a_version_11_file_opens_without_them() {
+        let mut p = Project::default();
+        p.tracks[2].lfo = Lfo { shape: LfoShape::Saw, rate: 90, depth: 200, target: 4, sync: 3 };
+        p.tracks[2].lfo2 = Lfo { shape: LfoShape::Square, rate: 12, depth: 99, target: 1, sync: 7 };
+        p.tracks[5].fx = TrackFx { kind: FxKind::Phaser, a: 1, b: 2, c: 3 };
+        let q = decode(&encode(&p)).unwrap();
+        assert_eq!((q.tracks[2].lfo, q.tracks[2].lfo2), (p.tracks[2].lfo, p.tracks[2].lfo2));
+        assert_eq!(q.tracks[5].fx.kind, FxKind::Phaser);
+        // a file from version 11 has neither: the sync is off and the second LFO moves nothing
+        let mut v = encode_before_12(&p);
+        v[0] = 11;
+        let q = decode(&v).expect("a version 11 file opens");
+        assert_eq!((q.tracks[2].lfo.sync, q.tracks[2].lfo2.target), (0, 0));
+        assert_eq!(q.tracks[2].lfo.depth, 200, "the rest of the first LFO is as it was");
     }
 
     // F-F01

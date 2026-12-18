@@ -119,30 +119,40 @@ struct Audition {
     left: i32,
 }
 
-/// The state of the LFO of one track.
+/// The state of one LFO of one track (a track has two).
 #[derive(Clone, Copy)]
 struct LfoState {
     phase: f32,
     /// The value a Random LFO holds, -1..=1.
     held: f32,
     rng: u32,
-    /// The knob it moved last block, so that it can be put back when the LFO moves elsewhere or stops.
-    driving: Option<usize>,
-    /// What it last wrote to that knob.
-    written: f32,
 }
 
 impl Default for LfoState {
     fn default() -> Self {
-        Self { phase: 0.0, held: 0.0, rng: 0x1234_5679, driving: None, written: -1.0 }
+        Self { phase: 0.0, held: 0.0, rng: 0x1234_5679 }
+    }
+}
+
+/// What the LFOs of a track did to the knobs of its instrument: the knobs they moved last block (to put back when they stop) and
+/// what was written to each, so that a value that did not change is not sent again.
+#[derive(Clone, Copy)]
+struct LfoDrive {
+    driving: u8,
+    written: [f32; PARAMS_PER_SLOT],
+}
+
+impl Default for LfoDrive {
+    fn default() -> Self {
+        Self { driving: 0, written: [-1.0; PARAMS_PER_SLOT] }
     }
 }
 
 impl LfoState {
-    /// Move on by `samples`; the LFO's value now, -1..=1.
-    fn advance(&mut self, lfo: &octachrome_seq::Lfo, samples: usize) -> f32 {
+    /// Move on by `samples`; the LFO's value now, -1..=1. `bpm` is for an LFO that follows the tempo.
+    fn advance(&mut self, lfo: &octachrome_seq::Lfo, bpm: f32, samples: usize) -> f32 {
         let before = self.phase;
-        self.phase = (self.phase + lfo.hz() * samples as f32 / SAMPLE_RATE).fract();
+        self.phase = (self.phase + lfo.hz_at(bpm) * samples as f32 / SAMPLE_RATE).fract();
         if self.phase < before {
             self.rng ^= self.rng << 13;
             self.rng ^= self.rng >> 17;
@@ -159,7 +169,8 @@ impl LfoState {
 /// Lives on the audio thread.
 pub struct Engine {
     track_fx: Vec<TrackFxProc>,
-    lfo: [LfoState; TRACKS],
+    lfo: [[LfoState; 2]; TRACKS],
+    lfo_drive: [LfoDrive; TRACKS],
     master: f32,
     metronome: bool,
     /// The click that is sounding: samples left, its phase and its frequency.
@@ -258,6 +269,7 @@ impl Engine {
         let engine = Engine {
             track_fx: (0..TRACKS).map(|_| TrackFxProc::new()).collect(),
             lfo: Default::default(),
+            lfo_drive: Default::default(),
             master: 1.0,
             metronome: false,
             click_left: 0,
@@ -536,30 +548,41 @@ impl Engine {
                     .unwrap_or(self.base_params[t][p.index as usize % PARAMS_PER_SLOT]);
                 c.set_parameter(p.index as usize, v);
             }
-            // The LFO moves a knob of the instrument (or the volume) around where the player left it.
-            let lfo = self.seq.project.tracks[t].lfo;
+            // The LFOs (two) move knobs of the instrument (or the volume) around where the player left them: what they ask of one knob
+            // adds up, and a knob nobody moves any more goes back to where the player left it.
+            let lfos = [self.seq.project.tracks[t].lfo, self.seq.project.tracks[t].lfo2];
+            let bpm = self.seq.project.bpm;
             let mut vol_scale = 1.0;
-            let state = &mut self.lfo[t];
-            let value = if lfo.is_on() { state.advance(&lfo, n) } else { 0.0 };
-            let want = if lfo.is_on() { lfo.param() } else { None };
-            if state.driving != want {
-                if let Some(old) = state.driving {
-                    c.set_parameter(old, self.base_params[t][old]);
+            let mut delta = [0.0f32; PARAMS_PER_SLOT];
+            let mut moved = 0u8;
+            for (k, lfo) in lfos.iter().enumerate() {
+                if !lfo.is_on() {
+                    continue;
                 }
-                state.driving = want;
-                state.written = -1.0;
-            }
-            if let Some(i) = want {
-                let v = (self.base_params[t][i] + value * lfo.depth_f() * 0.5).clamp(0.0, 1.0);
-                if (v - state.written).abs() > 1e-4 {
-                    c.set_parameter(i, v);
-                    state.written = v;
+                let value = self.lfo[t][k].advance(lfo, bpm, n);
+                if let Some(i) = lfo.param() {
+                    delta[i] += value * lfo.depth_f() * 0.5;
+                    moved |= 1 << i;
+                } else if lfo.moves_volume() {
+                    // a tremolo: it dips from full volume, never above it
+                    vol_scale *= 1.0 - lfo.depth_f() * (0.5 - 0.5 * value);
                 }
             }
-            if lfo.is_on() && lfo.moves_volume() {
-                // a tremolo: it dips from full volume, never above it
-                vol_scale = 1.0 - lfo.depth_f() * (0.5 - 0.5 * value);
+            let drive = &mut self.lfo_drive[t];
+            for i in 0..PARAMS_PER_SLOT {
+                let bit = 1u8 << i;
+                if moved & bit != 0 {
+                    let v = (self.base_params[t][i] + delta[i]).clamp(0.0, 1.0);
+                    if drive.driving & bit == 0 || (v - drive.written[i]).abs() > 1e-4 {
+                        c.set_parameter(i, v);
+                        drive.written[i] = v;
+                    }
+                } else if drive.driving & bit != 0 {
+                    c.set_parameter(i, self.base_params[t][i]);
+                    drive.written[i] = -1.0;
+                }
             }
+            drive.driving = moved;
             // Notes played by hand come first in this block, in the order they were played.
             for i in 0..self.live[t].as_slice().len() {
                 let ev = self.live[t].as_slice()[i];
@@ -1106,7 +1129,7 @@ mod tests {
         let (mut e, mut h) = Engine::new(Project::default(), slots);
         h.seq(Command::SetLfo {
             track: 0,
-            lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 200, depth: 255, target: 3 }, // knob 2
+            lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 200, depth: 255, target: 3, sync: 0 }, // knob 2
         });
         render(&mut e, 48_000);
         let writes: Vec<f32> = seen.lock().unwrap().iter().filter(|(i, _)| *i == 1).map(|(_, v)| *v).collect();
@@ -1120,6 +1143,32 @@ mod tests {
         let n = seen.lock().unwrap().len();
         render(&mut e, 4_800);
         assert_eq!(seen.lock().unwrap().len(), n, "and nothing is written any more");
+    }
+
+    // F-A32: a track has two LFOs, each moving its own knob, and one that follows the tempo makes a cycle of the length it says.
+    #[test]
+    fn two_lfos_move_two_knobs_and_one_follows_the_tempo() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut slots: [Option<SharedCartridge>; TRACKS] = Default::default();
+        slots[0] = shared(Probe { seen: seen.clone() });
+        let mut p = Project::default();
+        p.bpm = 120.0;
+        let (mut e, mut h) = Engine::new(p, slots);
+        // the first: knob 2, one beat to a cycle (half a second at 120 BPM); the second: knob 3, free
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { depth: 255, target: 3, sync: 5, ..Default::default() } });
+        h.seq(Command::SetLfo2 { track: 0, lfo: octachrome_seq::Lfo { rate: 200, depth: 255, target: 4, ..Default::default() } });
+        render(&mut e, 48_000);
+        let seen_now = seen.lock().unwrap().clone();
+        assert!(seen_now.iter().any(|(i, _)| *i == 1) && seen_now.iter().any(|(i, _)| *i == 2), "each moves its own knob");
+        // the synced one crosses the middle upwards once every half second: two cycles in a second (24 000 samples each)
+        let up = seen_now.iter().filter(|(i, _)| *i == 1).map(|(_, v)| *v).collect::<Vec<_>>().windows(2).filter(|w| w[0] < 0.5 && w[1] >= 0.5).count();
+        assert!((1..=3).contains(&up), "two cycles in a second, not {up}");
+        // both turned off: both knobs go back
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { target: 0, ..Default::default() } });
+        h.seq(Command::SetLfo2 { track: 0, lfo: octachrome_seq::Lfo { target: 0, ..Default::default() } });
+        render(&mut e, 1_024);
+        let tail: Vec<_> = seen.lock().unwrap().iter().rev().take(2).copied().collect();
+        assert!(tail.contains(&(1, 0.5)) && tail.contains(&(2, 0.5)), "{tail:?}");
     }
 
     // F-A15: an LFO on the volume dips the track from full volume and never raises it.
@@ -1136,7 +1185,7 @@ mod tests {
         for s in 0..16 {
             h.seq(Command::SetStep { track: 0, step: s, value: Step::on(36) });
         }
-        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 120, depth: 255, target: 1 } });
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 120, depth: 255, target: 1, sync: 0 } });
         h.send(EngineCommand::Play);
         let out = render(&mut e, 96_000);
         let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
