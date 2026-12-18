@@ -101,8 +101,8 @@ pub enum RecSource {
     Resample,
 }
 
-/// The longest recording: ten seconds, like the longest sample.
-pub const MAX_RECORD: usize = SAMPLE_RATE as usize * 10;
+/// The longest recording: thirty seconds, like the longest sample.
+pub const MAX_RECORD: usize = SAMPLE_RATE as usize * 30;
 /// How much before the sound that starts an armed recording is kept: 10 ms.
 const PREROLL: usize = 480;
 
@@ -1273,7 +1273,7 @@ mod tests {
         assert!(h.status.rec_peak() <= 0.5);
     }
 
-    // F-A17: ten seconds is the most it keeps, and it stops by itself there.
+    // F-A17: thirty seconds is the most it keeps, and it stops by itself there.
     #[test]
     fn it_stops_at_ten_seconds() {
         let (mut e, mut h) = rig();

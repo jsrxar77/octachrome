@@ -204,3 +204,27 @@ fn f_n18_a_recording_is_named_on_the_unit() {
     assert!(!d.join("rec-3.name").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// F-N19: a WAV the player copied into the samples folder (whatever its name) takes a free place, shows as kept there, and SELECT + its pad
+// names it: the name goes next to that file, not next to a `rec-N.wav` that is not there.
+#[test]
+fn f_n19_a_sound_copied_in_as_a_file_is_named() {
+    let d = dir("copied");
+    std::fs::create_dir_all(&d).unwrap();
+    let wav = octachrome_cartridges::wav::encode_16(&vec![0.3f32; 4800], 48_000);
+    std::fs::write(d.join("my kick.wav"), &wav).unwrap();
+    let mut b = Bench::demo();
+    b.set_samples_dir(d.clone());
+    b.press(Button::Sampling);
+    b.run_ms(100);
+    select_tap(&mut b, pad_of(0)); // the first free place has the copied file
+    assert_eq!(b.ui().main, Main::Name, "{}", b.ui().smp.note);
+    for c in ['h', 'a', 't'] {
+        letter(&mut b, c);
+        b.press(Button::JogRight);
+    }
+    b.press(Button::JogPush);
+    assert_eq!(b.ui().smp.names[0], "hat");
+    assert_eq!(std::fs::read_to_string(d.join("my kick.name")).unwrap().trim(), "hat");
+    let _ = std::fs::remove_dir_all(&d);
+}

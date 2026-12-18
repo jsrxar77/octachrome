@@ -20,7 +20,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 **Instruments and sound**
 - The eight factory instruments, from the most guttural to the most refined: drums (8 sounds in 8 lanes), KickSyn, FmBass, resonator (from Rings), sampler, granular (from the grain scheduler of Clouds), macro (24 engines from the Plaits code, MIT) and the MIDI out. PLUG-IN puts any of them on a track.
 - The sampler: eight sounds of its own made on a C (F-A31), the player's WAV files, slices (equal parts or `hits`, F-A26), `tune` of ± 24 semitones.
-- SAMPLING: records what Octachrome plays or the audio input, up to ten seconds, mono; armed recording (SHIFT + REC), count-in (TAP), a cut that moves while it plays, named recordings (F-A23, F-K20, F-A25, F-N18).
+- SAMPLING: records what Octachrome plays or the audio input, up to thirty seconds, mono; armed recording (SHIFT + REC), count-in (TAP), a cut that moves while it plays, named recordings (F-A23, F-K20, F-A25, F-N18).
 - BROWSER: 8 presets that come with each instrument and 8 of the player's, saved, named and erased on the unit (presets checked by measurement, not yet by ear).
 - An effect per track (button 7: delay, reverb, chorus, filter, drive) and an LFO per track (button 8).
 
@@ -120,7 +120,7 @@ All the buttons of the unit work: nothing is left of this phase.
 
 - Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform).
 - Effects: more on the sends (open question for Javi: which ones).
-- Samples: stereo or longer recordings; naming a sound that was copied in as a file.
+- Samples: stereo recordings (the sampler plays mono; longer, thirty seconds, and naming a copied-in file are done).
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
 - Parameter locks with sample accuracy (today they apply at the start of the block, up to 2.7 ms early).
 - A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
