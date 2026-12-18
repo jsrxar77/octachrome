@@ -48,6 +48,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S22 | SELECT + a pad or a group chooses it without sounding it: a step is not toggled and becomes the last one touched (EVENTS opens it), a kit sound of PAD MODE is chosen, nothing plays or is recorded, a group selects its track; SELECT is faint while composing | the steps, `ui.inspect_step`, `ui.lane`, `ui.track`, the note counts, the SELECT LED | ✓ |
 | F-S23 | SHIFT + REC, stopped or paused, counts three beats of the tempo (a click on each, the number on the left screen), then arms REC and plays; REC, PLAY, STOP, RESTART or leaving composing cancels; while playing it only arms; REC is strong while it counts | `ui().rec_count`, `ui().rec`, `status().playing`, the REC LED | ✓ |
 | F-S24 | SHIFT + RESTART repeats the step of the song that plays and again lets the song go on; RESTART is strong while it repeats; STOP ends it; with no song it does nothing | `ui().section_held`, `status().song_step` | ✓ |
+| F-S25 | DUPLICATE held: a step, a group or (in PATTERN) a pattern touched and then another one copies the first over the second (a track copies its steps, length, division, kit and players; the instrument and the mix stay); the selected track does not change; letting go of DUPLICATE forgets the source; DUPLICATE is faint while composing | the steps, `tracks[t]`, `pattern()`, `ui.track`, the DUPLICATE LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

@@ -47,6 +47,14 @@ pub fn default_presets_dir() -> Option<std::path::PathBuf> {
 pub const HOLD_MS: u64 = 300;
 /// The velocity a pad plays and REC writes while FIXED VEL is on.
 const FIXED_VELOCITY: u8 = 100;
+/// What DUPLICATE copies: a step (track, step), a whole track, or a pattern (track, slot).
+#[derive(Clone, Copy, PartialEq)]
+enum Dup {
+    Step(u8, u8),
+    Track(u8),
+    Pattern(u8, u8),
+}
+
 /// SAMPLING: the beats the count-in counts before a recording.
 const COUNT_IN_BEATS: u8 = 3;
 
@@ -169,6 +177,8 @@ pub struct Controller {
     countin: Option<CountIn>,
     /// SHIFT + REC while composing: when the count-in began and how many clicks have sounded.
     rec_countin: Option<(u64, u8)>,
+    /// DUPLICATE: what was touched first and is copied by the next touch.
+    dup_src: Option<Dup>,
     /// When the last taps of TAP were, to work out a tempo.
     taps: Vec<u64>,
     /// The time of the event being handled (ms).
@@ -254,6 +264,8 @@ struct Held {
     erase: bool,
     /// SOLO is down: a group solos that track (again lets it go).
     solo: bool,
+    /// DUPLICATE is down: the first step, group or pattern touched is the source, the next one the destination.
+    duplicate: bool,
     /// SELECT is down: a pad of FILE, BROWSER or SAMPLING names its place; while composing a pad or a group is chosen without
     /// sounding.
     select: bool,
@@ -370,6 +382,12 @@ impl Controller {
             Button::Erase => self.held.erase = pressed,
             Button::Solo => self.held.solo = pressed,
             Button::Select => self.held.select = pressed,
+            Button::Duplicate => {
+                self.held.duplicate = pressed;
+                if !pressed {
+                    self.dup_src = None;
+                }
+            }
             _ if !pressed => {}
             Button::Group(_) if self.ui.main != Main::Instrument => {}
             Button::Group(g) => {
@@ -389,6 +407,14 @@ impl Controller {
                     // one again lets them all sound
                     let s = (h.solo != Some(g)).then_some(g);
                     h.send(EngineCommand::Solo(s));
+                } else if self.held.duplicate {
+                    // DUPLICATE + a group, then another: the music of the first over the second (the selected track stays)
+                    match self.dup_src {
+                        Some(Dup::Track(s)) if s != g => {
+                            h.seq(Command::CopyTrack { from: s, to: g });
+                        }
+                        _ => self.dup_src = Some(Dup::Track(g)),
+                    };
                 } else if self.held.erase {
                     // ERASE + a group empties that track: every step of the pattern it shows (its instrument, length and
                     // sound stay)
@@ -1194,7 +1220,18 @@ impl Controller {
                     return;
                 }
                 self.pad_down_at[pad as usize] = Some(0);
-                if self.held.erase {
+                if self.held.duplicate {
+                    match self.dup_src {
+                        Some(Dup::Pattern(t, from)) if t == track && from != slot => {
+                            h.seq(Command::CopyPattern { track, from, to: slot });
+                            self.ui.pattern_note = format!("pattern {} copied over {}", from + 1, slot + 1);
+                        }
+                        _ => {
+                            self.dup_src = Some(Dup::Pattern(track, slot));
+                            self.ui.pattern_note = format!("pattern {}: tap where to copy it", slot + 1);
+                        }
+                    }
+                } else if self.held.erase {
                     h.seq(Command::ClearPattern { track, index: slot });
                     self.ui.pattern_note = format!("pattern {} is empty", slot + 1);
                 } else if let Some((first, _)) = self.pattern_held.filter(|(first, _)| *first != pad) {
@@ -1872,6 +1909,18 @@ impl Controller {
                     // SELECT + a step only chooses it (EVENTS opens it): the press is forgotten, so letting go changes nothing
                     if self.held.select {
                         self.pad_down_at[p] = None;
+                        return;
+                    }
+                    // DUPLICATE + a step, then another: the first step over the second
+                    if self.held.duplicate {
+                        self.pad_down_at[p] = None;
+                        match self.dup_src {
+                            Some(Dup::Step(t, s)) if (t, s) != (track, step) => {
+                                let value = h.project.tracks[t as usize].steps[s as usize];
+                                h.seq(Command::SetStep { track, step, value });
+                            }
+                            _ => self.dup_src = Some(Dup::Step(track, step)),
+                        }
                         return;
                     }
                     if self.held.erase {
