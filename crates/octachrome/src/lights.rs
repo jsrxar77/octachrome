@@ -31,6 +31,27 @@ pub struct Context<'a> {
     pub down: &'a HashSet<Button>,
 }
 
+/// The pages PAGE ◀ ▶ goes through in the place the unit is in: the right-screen pages that exist (the shape page only where the
+/// instrument has a second one), the four pages of settings, or the five of the mixer. Empty where there are none.
+pub fn pages(ui: &UiState) -> Vec<usize> {
+    match ui.main {
+        Main::Instrument => (0..4).filter(|&p| p != 1 || ui.has_second).collect(),
+        Main::Settings => (0..4).collect(),
+        Main::Mixer => (0..5).collect(),
+        _ => vec![],
+    }
+}
+
+/// The page the unit shows now (a value of [`pages`]).
+pub fn page_now(ui: &UiState) -> usize {
+    match ui.main {
+        Main::Instrument => octachrome_ui::right_page(ui),
+        Main::Settings => ui.settings.page as usize,
+        Main::Mixer => ui.mixer.page as usize,
+        _ => 0,
+    }
+}
+
 /// Which of the places MACRO goes to the unit is in: 0 the Brain, 1 the sends of the mixer, 2 the inputs and outputs of the settings.
 pub fn macro_at(ui: &UiState) -> Option<u8> {
     match ui.main {
@@ -45,7 +66,7 @@ pub fn macro_at(ui: &UiState) -> Option<u8> {
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Macro, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Macro, ArrowLeft, ArrowRight, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -93,6 +114,9 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open
         // DUPLICATE copies steps, tracks and patterns, where there are some
+        // PAGE ◀ ▶ are lit where there is a page that way
+        ArrowLeft => if pages(ui).iter().any(|&p| p < page_now(ui)) { Light::Dim } else { Light::Off },
+        ArrowRight => if pages(ui).iter().any(|&p| p > page_now(ui)) { Light::Dim } else { Light::Off },
         // MACRO has a place to go from everywhere; it is strong while it is in one of its places
         Macro => state(macro_at(ui).is_some()),
         Lock => if ui.main == Main::Instrument { state(ui.locked) } else { Light::Off },

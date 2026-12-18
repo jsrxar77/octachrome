@@ -645,3 +645,42 @@ fn f_s33_rec_writes_the_chord_of_a_pad_into_the_progression() {
     b.release(4);
     assert_eq!(b.project().brain.progression, now, "stopped: nothing written");
 }
+
+// F-S34: PAGE ◀ ▶ go to the previous and the next page of what the unit shows (the right screen, settings, the mixer), and stop at the
+// ends; each is lit only where there is a page that way, and dark where there are no pages.
+#[test]
+fn f_s34_page_buttons_turn_the_pages() {
+    let mut b = Bench::empty();
+    let led = |b: &Bench, x: Button| b.leds().slots[button_slot(x).unwrap()];
+    b.tick();
+    assert_eq!(b.ui().right_page, 0);
+    assert_eq!(led(&b, Button::ArrowLeft), 0, "no page before the first");
+    assert_ne!(led(&b, Button::ArrowRight), 0, "one after");
+    b.press(Button::ArrowRight);
+    assert!(b.ui().right_page >= 1, "the next page");
+    for _ in 0..6 {
+        b.press(Button::ArrowRight);
+    }
+    assert_eq!(b.ui().right_page, 3, "it stops at the last");
+    b.tick();
+    assert_eq!(led(&b, Button::ArrowRight), 0, "dark at the end");
+    assert_ne!(led(&b, Button::ArrowLeft), 0);
+    for _ in 0..6 {
+        b.press(Button::ArrowLeft);
+    }
+    assert_eq!(b.ui().right_page, 0);
+    b.press(Button::Settings);
+    b.press(Button::ArrowRight);
+    assert_eq!(b.ui().settings.page, 1);
+    b.press(Button::ArrowLeft);
+    b.press(Button::ArrowLeft);
+    assert_eq!(b.ui().settings.page, 0);
+    b.press(Button::Mixer);
+    for _ in 0..9 {
+        b.press(Button::ArrowRight);
+    }
+    assert_eq!(b.ui().mixer.page, 4, "the mixer has five");
+    b.press(Button::File);
+    b.tick();
+    assert_eq!((led(&b, Button::ArrowLeft), led(&b, Button::ArrowRight)), (0, 0), "no pages in FILE");
+}

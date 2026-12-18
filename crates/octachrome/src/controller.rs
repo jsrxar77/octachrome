@@ -649,6 +649,19 @@ impl Controller {
                     self.set_mode(Mode::Step, h);
                 }
             },
+            // PAGE ◀ ▶: the previous and the next page of what the unit is showing (the right screen's, settings' or the mixer's)
+            Button::ArrowLeft | Button::ArrowRight => {
+                let pages = crate::lights::pages(&self.ui);
+                let now = crate::lights::page_now(&self.ui);
+                let to = if b == Button::ArrowLeft { pages.iter().rev().find(|&&p| p < now) } else { pages.iter().find(|&&p| p > now) };
+                if let Some(&p) = to {
+                    match self.ui.main {
+                        Main::Instrument => self.ui.right_page = p,
+                        Main::Settings => self.set_settings_page(p as u8),
+                        _ => self.ui.mixer.page = p as u8,
+                    }
+                }
+            }
             Button::Events if self.ui.main == Main::Instrument => {
                 if self.ui.inspect_step.is_some() {
                     self.ui.inspect_step = None;
