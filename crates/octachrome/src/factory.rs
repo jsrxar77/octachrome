@@ -312,7 +312,7 @@ fn techno_song(p: &mut Project) {
     let every = |n: u8| C::Every { n, of: 2 };
     // ---- who plays what ----
     p.tracks[CC].brain_link = true;
-    p.tracks[CC].lfo = Lfo { shape: LfoShape::Triangle, rate: 40, depth: 70, target: 3 }; // the bass's tone moves slowly (INDEX)
+    p.tracks[CC].lfo = Lfo { shape: LfoShape::Triangle, rate: 40, depth: 70, target: 3, sync: 0 }; // the bass's tone moves slowly (INDEX)
     p.tracks[D].brain_link = true;
     p.tracks[D].fx = TrackFx { kind: FxKind::Delay, a: 170, b: 120, c: 110 };
     let pad = &mut p.tracks[SAMP];
@@ -601,7 +601,7 @@ fn dnb_song(p: &mut Project) {
     let every = |n: u8| C::Every { n, of: 2 };
     let bass = &mut p.tracks[CC];
     bass.brain_link = true;
-    bass.lfo = Lfo { shape: LfoShape::Triangle, rate: 70, depth: 110, target: 3 };
+    bass.lfo = Lfo { shape: LfoShape::Triangle, rate: 70, depth: 110, target: 3, sync: 0 };
     p.tracks[D].brain_link = true;
     p.tracks[D].fx = TrackFx { kind: FxKind::Delay, a: 170, b: 130, c: 120 };
     p.tracks[SAMP].brain_link = true;
@@ -820,7 +820,7 @@ fn ambient_song(p: &mut Project) {
     p.tracks[SAMP].fx = TrackFx { kind: FxKind::Reverb, a: 220, b: 180, c: 120 };
     let cloud = &mut p.tracks[F];
     cloud.brain_link = true;
-    cloud.lfo = Lfo { shape: LfoShape::Sine, rate: 30, depth: 120, target: 3 };
+    cloud.lfo = Lfo { shape: LfoShape::Sine, rate: 30, depth: 120, target: 3, sync: 0 };
     cloud.fx = TrackFx { kind: FxKind::Reverb, a: 230, b: 190, c: 130 };
     let pad = &mut p.tracks[G];
     pad.brain_link = true;

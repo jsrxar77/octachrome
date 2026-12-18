@@ -64,6 +64,8 @@ pub struct Track {
     pub fx: TrackFx,
     /// The track's LFO.
     pub lfo: Lfo,
+    /// The second LFO of the track.
+    pub lfo2: Lfo,
     /// The track's level in the mix, 0..=127 (the engine plays it as level / 127, never above 1).
     pub level: u8,
     /// Where the track sits between the speakers, 0..=127: 0 hard left, 64 centre, 127 hard right.
@@ -91,6 +93,7 @@ impl Default for Track {
             players: Players::default(),
             fx: TrackFx::default(),
             lfo: Lfo::default(),
+            lfo2: Lfo::default(),
             level: DEFAULT_LEVEL,
             pan: PAN_CENTRE,
             send_a: 0,
@@ -450,6 +453,10 @@ pub enum Command {
         track: u8,
         lfo: Lfo,
     },
+    SetLfo2 {
+        track: u8,
+        lfo: Lfo,
+    },
     SetLevel {
         track: u8,
         level: u8,
@@ -793,7 +800,12 @@ impl Project {
             }
             SetLfo { track, lfo } => {
                 if let Some(t) = self.tracks.get_mut(track as usize) {
-                    t.lfo = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), ..lfo };
+                    t.lfo = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), sync: lfo.sync.min(crate::rack::LFO_SYNC.len() as u8), ..lfo };
+                }
+            }
+            SetLfo2 { track, lfo } => {
+                if let Some(t) = self.tracks.get_mut(track as usize) {
+                    t.lfo2 = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), sync: lfo.sync.min(crate::rack::LFO_SYNC.len() as u8), ..lfo };
                 }
             }
             SetMasterComp { index, value } => self.comp.set(index as usize, value),

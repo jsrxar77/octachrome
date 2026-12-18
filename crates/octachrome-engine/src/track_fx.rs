@@ -79,6 +79,12 @@ pub struct TrackFxProc {
     phase: f32,
     svf: Svf,
     tone: [f32; 2],
+    /// Crush: the sample being held and how many more times it is held.
+    held: [f32; 2],
+    hold_left: u32,
+    /// Phaser: the state of the four all-pass stages of each side and the last output (for the feedback).
+    ap: [[f32; 4]; 2],
+    ap_last: [f32; 2],
 }
 
 impl TrackFxProc {
@@ -97,6 +103,10 @@ impl TrackFxProc {
             phase: 0.0,
             svf: Svf::default(),
             tone: [0.0; 2],
+            held: [0.0; 2],
+            hold_left: 0,
+            ap: [[0.0; 4]; 2],
+            ap_last: [0.0; 2],
         }
     }
 
@@ -116,6 +126,10 @@ impl TrackFxProc {
         }
         self.svf = Svf::default();
         self.tone = [0.0; 2];
+        self.held = [0.0; 2];
+        self.hold_left = 0;
+        self.ap = [[0.0; 4]; 2];
+        self.ap_last = [0.0; 2];
     }
 
     /// Run the effect over a block (both channels, in place).
@@ -141,6 +155,8 @@ impl TrackFxProc {
             FxKind::Chorus => self.chorus_block(a, b, c, l, r),
             FxKind::Filter => self.filter_block(a, b, c, l, r),
             FxKind::Drive => self.drive_block(a, b, c, l, r),
+            FxKind::Crush => self.crush_block(a, b, c, l, r),
+            FxKind::Phaser => self.phaser_block(a, b, c, l, r),
         }
     }
 
@@ -229,6 +245,51 @@ impl TrackFxProc {
         }
     }
 
+    /// Fewer bits (the knob goes from 16 bits down to 1 bit and a sign) and a sample held for longer (up to 32 samples).
+    fn crush_block(&mut self, bits: f32, rate: f32, mix: f32, l: &mut [f32], r: &mut [f32]) {
+        let levels = 2f32.powf(16.0 - bits * 14.0 - 1.0);
+        let hold = 1 + (rate * rate * 31.0) as u32;
+        for i in 0..l.len() {
+            if self.hold_left == 0 {
+                self.hold_left = hold;
+                self.held = [(l[i] * levels).round() / levels, (r[i] * levels).round() / levels];
+            }
+            self.hold_left -= 1;
+            l[i] = l[i] * (1.0 - mix) + self.held[0] * mix;
+            r[i] = r[i] * (1.0 - mix) + self.held[1] * mix;
+        }
+    }
+
+    /// Four all-pass stages whose corner sways with a slow wave, a quarter turn apart on the two sides, mixed with the dry sound.
+    fn phaser_block(&mut self, rate: f32, depth: f32, mix: f32, l: &mut [f32], r: &mut [f32]) {
+        let step = 0.05 * 100f32.powf(rate) / SAMPLE_RATE;
+        for i in 0..l.len() {
+            let x = [l[i], r[i]];
+            let mut y = [0.0f32; 2];
+            for side in 0..2 {
+                let ph = (self.phase + side as f32 * 0.25).fract();
+                let wave = 0.5 + 0.5 * (ph * std::f32::consts::TAU).sin();
+                let f = 250.0 * (4_000.0f32 / 250.0).powf(wave * (0.15 + 0.85 * depth));
+                let t = (std::f32::consts::PI * f / SAMPLE_RATE).tan();
+                let coef = (t - 1.0) / (t + 1.0);
+                let mut s = x[side] + self.ap_last[side] * 0.5;
+                for z in self.ap[side].iter_mut() {
+                    // a first-order all-pass: out = coef * in + z, z = in - coef * out
+                    let out = coef * s + *z;
+                    *z = s - coef * out;
+                    s = out;
+                }
+                self.ap_last[side] = s;
+                y[side] = s;
+            }
+            // the dry sound and the shifted one: where they are opposite the sound has a notch (at most 60 % deep, so it never goes silent)
+            let norm = 1.0 / (1.0 + 0.3 * mix);
+            l[i] = (x[0] + y[0] * mix * 0.6) * norm;
+            r[i] = (x[1] + y[1] * mix * 0.6) * norm;
+            self.phase = (self.phase + step).fract();
+        }
+    }
+
     /// Soft saturation, then a tone control.
     fn drive_block(&mut self, drive: f32, tone: f32, mix: f32, l: &mut [f32], r: &mut [f32]) {
         let gain = 1.0 + drive * 24.0;
@@ -314,6 +375,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    // F-A33
+    #[test]
+    fn crush_quantises_and_holds_and_the_phaser_notches() {
+        let wave = |n: usize| -> Vec<f32> { (0..256).map(|i| ((n * 256 + i) as f32 * 0.07).sin() * 0.8).collect() };
+        // crush at the extreme: only a few distinct values, held in runs
+        let mut p = TrackFxProc::new();
+        let fx = TrackFx { kind: FxKind::Crush, a: 255, b: 200, c: 255 };
+        let (mut l, mut r) = (wave(0), wave(0));
+        for _ in 0..4 {
+            (l, r) = (wave(1), wave(1));
+            p.process(&fx, &mut l, &mut r);
+        }
+        let mut distinct: Vec<i32> = l.iter().map(|x| (x * 1000.0).round() as i32).collect();
+        distinct.sort();
+        distinct.dedup();
+        assert!(distinct.len() <= 6, "few levels: {}", distinct.len());
+        assert!(l.windows(2).filter(|w| w[0] == w[1]).count() > 128, "held for several samples");
+        // crush with no mix and the phaser with no mix leave the sound (nearly) alone
+        let mut p = TrackFxProc::new();
+        let (mut l, mut r) = (wave(2), wave(2));
+        let dry = l.clone();
+        p.process(&TrackFx { kind: FxKind::Crush, a: 255, b: 255, c: 0 }, &mut l, &mut r);
+        assert_eq!(l, dry, "no mix, no crush");
+        // the phaser changes the sound (a notch moves through it) but keeps its level in range
+        let mut p = TrackFxProc::new();
+        let fx = TrackFx { kind: FxKind::Phaser, a: 120, b: 200, c: 255 };
+        let mut energy = 0.0;
+        let mut dry_energy = 0.0;
+        for n in 0..40 {
+            let (mut l, mut r) = (wave(n), wave(n));
+            dry_energy += l.iter().map(|x| x * x).sum::<f32>();
+            p.process(&fx, &mut l, &mut r);
+            energy += l.iter().map(|x| x * x).sum::<f32>();
+        }
+        assert!(energy > dry_energy * 0.05 && energy < dry_energy * 2.0, "{energy} vs {dry_energy}");
     }
 
     // F-A14

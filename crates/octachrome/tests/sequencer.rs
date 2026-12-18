@@ -752,3 +752,25 @@ fn f_s36_shift_perform_chooses_the_effects_of_the_pads() {
     b.press(Button::Perform);
     assert_eq!(b.ui().mode, octachrome_ui::Mode::Step);
 }
+
+// F-S39: `mod` (button 8) pressed again while the page is open shows the second LFO of the track, and the first again after that; the knobs
+// then set that one; SHIFT + the rate knob (and the rate knob once it is on) sets a length that follows the tempo instead of hertz.
+#[test]
+fn f_s39_the_second_lfo_and_the_tempo_sync() {
+    let mut b = Bench::empty();
+    b.press(Button::Screen(8));
+    assert_eq!((b.ui().right_page, b.ui().lfo_two), (3, false));
+    b.press(Button::Screen(8));
+    assert!(b.ui().lfo_two, "again: the second");
+    b.knob(7, 200); // what it moves
+    b.tick();
+    assert!(b.project().tracks[0].lfo2.target > 0 && b.project().tracks[0].lfo.target == 0, "the second was set, not the first");
+    b.button_down(Button::Shift);
+    b.knob(5, 200); // the rate, with SHIFT: a length that follows the tempo
+    b.button_up(Button::Shift);
+    b.tick();
+    assert!(b.project().tracks[0].lfo2.sync > 0, "synced to the tempo");
+    b.press(Button::Screen(8));
+    assert!(!b.ui().lfo_two, "and the first again");
+    assert_eq!(b.project().tracks[0].lfo.sync, 0);
+}

@@ -666,7 +666,13 @@ impl Controller {
             Button::Screen(3) if self.ui.main == Main::Instrument => self.open_left(LeftPage::Players, h),
             Button::Screen(4) if self.ui.main == Main::Instrument => self.open_left(LeftPage::Bar, h),
             Button::Screen(7) if self.ui.main == Main::Instrument => self.ui.right_page = 2,
-            Button::Screen(8) if self.ui.main == Main::Instrument => self.ui.right_page = 3,
+            // `mod`: the LFO of the track; pressed again while it is open, the second LFO (and then the first again)
+            Button::Screen(8) if self.ui.main == Main::Instrument => {
+                if octachrome_ui::right_page(&self.ui) == 3 {
+                    self.ui.lfo_two = !self.ui.lfo_two;
+                }
+                self.ui.right_page = 3;
+            }
             Button::Screen(2) if self.ui.main == Main::Instrument => self.open_components(h),
             // EVENTS: the components of the last step touched, like button 2; pressed again, it closes them
             // VARIATION: a little random variation of the selected track (velocity and chance)
@@ -2362,6 +2368,8 @@ impl Controller {
             FxKind::Chorus => (70, 140, 128),
             FxKind::Filter => (80, 60, 255),
             FxKind::Drive => (100, 170, 200),
+            FxKind::Crush => (110, 90, 200),
+            FxKind::Phaser => (60, 170, 150),
         };
         TrackFx { kind, a, b, c }
     }
@@ -2395,12 +2403,18 @@ impl Controller {
     /// Button 8, knobs 5–8: the LFO of the track.
     fn lfo_knob(&mut self, k: usize, delta: i32, h: &mut EngineHandle) {
         let track = self.ui.track as u8;
-        let mut lfo = h.project.tracks[self.ui.track].lfo;
+        let two = self.ui.lfo_two;
+        let mut lfo = if two { h.project.tracks[self.ui.track].lfo2 } else { h.project.tracks[self.ui.track].lfo };
         match k {
             4 => {
                 let n = self.detents(k, delta);
                 let i = LfoShape::ALL.iter().position(|x| *x == lfo.shape).unwrap_or(0) as i32;
                 lfo.shape = LfoShape::ALL[(i + n).clamp(0, LfoShape::ALL.len() as i32 - 1) as usize];
+            }
+            // the rate: free in hertz, or a length that follows the tempo; SHIFT turns it between the two (and through the lengths)
+            5 if lfo.sync > 0 || self.held.shift => {
+                let n = self.detents(k, delta);
+                lfo.sync = (lfo.sync as i32 + n).clamp(0, octachrome_seq::LFO_SYNC.len() as i32) as u8;
             }
             5 => lfo.rate = self.nudge_u8(k, lfo.rate, delta),
             6 => lfo.depth = self.nudge_u8(k, lfo.depth, delta),
@@ -2409,7 +2423,7 @@ impl Controller {
                 lfo.target = (lfo.target as i32 + n).clamp(0, LFO_TARGETS as i32 - 1) as u8;
             }
         }
-        h.seq(Command::SetLfo { track, lfo });
+        h.seq(if two { Command::SetLfo2 { track, lfo } } else { Command::SetLfo { track, lfo } });
     }
 
     /// Buttons 3 and 4, knobs 1–4: the players, or the bar.
@@ -3013,10 +3027,12 @@ impl Controller {
         self.ui.section_held = h.status.song_hold.load(std::sync::atomic::Ordering::Relaxed);
         {
             let t = &h.project.tracks[self.ui.track];
-            (self.ui.players, self.ui.track_fx, self.ui.lfo, self.ui.kit) = (t.players, t.fx, t.lfo, t.kit);
-            if t.lfo.target != 1 {
+            let lfo = if self.ui.lfo_two { t.lfo2 } else { t.lfo };
+            (self.ui.players, self.ui.track_fx, self.ui.lfo, self.ui.kit) = (t.players, t.fx, lfo, t.kit);
+            self.ui.bpm = h.project.bpm;
+            if lfo.target != 1 {
                 // the name of the knob the LFO moves, from the instrument (the last name is kept if the audio thread holds it)
-                let i = t.lfo.param();
+                let i = lfo.param();
                 if let Some(c) = h.slots[self.ui.track].as_ref().and_then(|c| c.try_lock().ok()) {
                     self.ui.lfo_target = match i {
                         None => "nothing".into(),

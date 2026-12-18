@@ -176,7 +176,7 @@ fn f_a14_the_track_effect() {
     let moved = b.project().tracks[1].fx;
     assert!(moved.a > fx.a && moved.b > fx.b && moved.c > fx.c, "knobs 6–8 are the three knobs of the effect");
     b.knob(4, 10 * D);
-    assert_eq!(b.project().tracks[1].fx.kind, FxKind::Drive, "and the last of the list is where it stops");
+    assert_eq!(b.project().tracks[1].fx.kind, FxKind::Phaser, "and the last of the list is where it stops");
     b.knob(4, -10 * D);
     assert_eq!(b.project().tracks[1].fx.kind, FxKind::Off);
     b.knob(5, 300);

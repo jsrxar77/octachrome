@@ -36,8 +36,8 @@ They are the modules of the current mode, like M1–M4 on the OP-XY. Their name 
 | 4 | bar: length, division and shift of the track | bar | ✓ (knobs 1–4: `length`, `division`, `shift` (turns the steps round the bar) and `rec rounds` (nearest, down, up: which step REC writes to). The same button again goes back. The step view's own knobs 1–2 stay as they were) |
 | 5 | sound: page 1 of the cartridge (the one a track opens on, with what matters most) | M1 | ✓ |
 | 6 | shape: page 2 of the cartridge (envelopes) | M2 | ✓ |
-| 7 | fx: the track's effect | M3 | ✓ (knob 5 `type`: off, delay, reverb, chorus, filter, drive; knobs 6–8 are that effect's three knobs. One effect per track; it is saved with the project) |
-| 8 | mod: the track's LFO | M4 | ✓ (knobs 5–8: `shape` sine, triangle, square, saw, random; `rate` 0.05–20 Hz; `depth`; `moves` nothing, the track's volume, or one of the instrument's eight knobs. One LFO per track; saved with the project) |
+| 7 | fx: the track's effect | M3 | ✓ (knob 5 `type`: off, delay, reverb, chorus, filter, drive, **crush** (bits, rate, mix: fewer bits and a held sample) and **phaser** (rate, depth, mix: notches that sway) (2026-12-18); knobs 6–8 are that effect's three knobs. One effect per track; it is saved with the project) |
+| 8 | mod: the track's LFO | M4 | ✓ (knobs 5–8: `shape` sine, triangle, square, saw, random; `rate` 0.05–20 Hz, **or a length that follows the tempo** (SHIFT + knob 6, or knob 6 once it is synced: 4 bars, 2 bars, 1 bar, 2 beats, 1 beat, 1/8, 1/16, 1/32; down past the first goes back to hertz) (2026-12-18); `depth`; `moves` nothing, the track's volume, or one of the instrument's eight knobs. **Two LFOs per track**: screen button 8 pressed again while `mod` is open shows `mod 2`, the second (and again, the first); what they ask of one knob adds up. Saved with the project) |
 
 ## 3. Pads and their modes
 

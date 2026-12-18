@@ -190,10 +190,12 @@ pub enum FxKind {
     Chorus,
     Filter,
     Drive,
+    Crush,
+    Phaser,
 }
 
 impl FxKind {
-    pub const ALL: [FxKind; 6] = [FxKind::Off, FxKind::Delay, FxKind::Reverb, FxKind::Chorus, FxKind::Filter, FxKind::Drive];
+    pub const ALL: [FxKind; 8] = [FxKind::Off, FxKind::Delay, FxKind::Reverb, FxKind::Chorus, FxKind::Filter, FxKind::Drive, FxKind::Crush, FxKind::Phaser];
     pub const fn label(self) -> &'static str {
         match self {
             FxKind::Off => "off",
@@ -202,6 +204,8 @@ impl FxKind {
             FxKind::Chorus => "chorus",
             FxKind::Filter => "filter",
             FxKind::Drive => "drive",
+            FxKind::Crush => "crush",
+            FxKind::Phaser => "phaser",
         }
     }
     /// The names of the three knobs of this effect (knobs 6–8).
@@ -213,6 +217,8 @@ impl FxKind {
             FxKind::Chorus => ["rate", "depth", "mix"],
             FxKind::Filter => ["sweep", "resonance", "mix"],
             FxKind::Drive => ["drive", "tone", "mix"],
+            FxKind::Crush => ["bits", "rate", "mix"],
+            FxKind::Phaser => ["rate", "depth", "mix"],
         }
     }
 }
@@ -296,11 +302,16 @@ pub struct Lfo {
     pub depth: u8,
     /// See [`LFO_TARGETS`].
     pub target: u8,
+    /// 0 runs free at `rate`; 1..=8 follow the tempo, a cycle lasting the length of [`LFO_SYNC`] (and `rate` is not used).
+    pub sync: u8,
 }
+
+/// The tempo-locked cycles of an LFO: (beats, name). A beat is a quarter note.
+pub const LFO_SYNC: [(f32, &str); 8] = [(16.0, "4 bars"), (8.0, "2 bars"), (4.0, "1 bar"), (2.0, "2 beats"), (1.0, "1 beat"), (0.5, "1/8"), (0.25, "1/16"), (0.125, "1/32")];
 
 impl Default for Lfo {
     fn default() -> Self {
-        Self { shape: LfoShape::Sine, rate: 110, depth: 128, target: 0 }
+        Self { shape: LfoShape::Sine, rate: 110, depth: 128, target: 0, sync: 0 }
     }
 }
 
@@ -310,6 +321,13 @@ impl Lfo {
     }
     pub fn hz(&self) -> f32 {
         0.05 * 400f32.powf(self.rate as f32 / 255.0)
+    }
+    /// Cycles a second now: the free rate, or what the tempo (`bpm`) and the synced length make.
+    pub fn hz_at(&self, bpm: f32) -> f32 {
+        match LFO_SYNC.get((self.sync as usize).wrapping_sub(1)) {
+            Some((beats, _)) => bpm / 60.0 / beats,
+            None => self.hz(),
+        }
     }
     pub fn depth_f(&self) -> f32 {
         self.depth as f32 / 255.0
