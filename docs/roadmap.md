@@ -124,7 +124,6 @@ All the buttons of the unit work: nothing is left of this phase.
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
 - A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
 - Real-time priority for the audio thread on Linux (`audio_thread_priority`), and a latency measurement on the Pi 5.
-- MIDI out with timestamps (today it goes out as soon as the queue is drained, up to 1 ms plus one block; the MIDI clock out has the same limit).
 
 ## To try on the unit, all together
 

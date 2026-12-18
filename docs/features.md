@@ -142,6 +142,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-M08 | MIDI clock out across a pause (2026-12-17): PLAY while playing sends stop (`0xFC`) once and the clocks cease; PLAY after the pause sends continue (`0xFB`), not a new start, and the clocks go on; STOP and PLAY send start (`0xFA`) again | `Bench::sync_log` | ✓ |
 | F-M09 | The song position pointer goes out (`0xF2`, in sixteenths from the top) just before a continue (`0xFB`), with where the sequencer was paused; a start and a pause send none | `SyncKind::Position`, `Bench::spp_log` | ✓ |
 | F-M10 | The pressure of a finger on a held pad of the MIDI out's track goes out as channel aftertouch (`0xD0`), only when the value changes; on another instrument it is ignored | `Cartridge::set_pressure`, `EngineCommand::Pressure`, `Controller::pressure_sent` | ✓ |
+| F-M11 | MIDI out and MIDI clock leave at their sample time (a fixed 4 ms after their block was rendered), so the messages that the audio thread made in one block are not written all at once but at the gaps the sequencer made | `midi::Dejitter` | ✓ |
 
 ## A · Audio (`tests/audio.rs`)
 
