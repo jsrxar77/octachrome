@@ -57,6 +57,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S31 | SHIFT + LOCK saves the eight knobs of the selected track; LOCK puts them back, and does nothing where nothing was saved; each track has its own; LOCK is faint while composing and strong while the selected track has a snapshot | `lock_snap`, `EngineCommand::SetParam`, the LOCK LED | ✓ |
 | F-S32 | MACRO goes through the Brain, the sends of the mixer, the audio settings (inputs and outputs) and back to the steps of composing, one place for each press, and starts with the Brain from anywhere else; it is strong in those three places and faint elsewhere | `lights::macro_at`, `set_main`, `set_mode`, the MACRO LED | ✓ |
 | F-S33 | REC armed and playing, a pad of CHORDS writes its chord (degree and kind) into the slot of the progression that is sounding, keeping the slot's length; with REC off, or stopped, the progression stays | `Command::SetProgressionSlot`, `status.chord_slot`, `Controller::brain_pad` | ✓ |
+| F-S34 | PAGE ◀ and PAGE ▶ go to the previous and the next page of what is shown (the right screen, settings, the mixer) and stop at the ends; each is lit only where there is a page that way, dark where there are none | `lights::pages`, `lights::page_now`, `ui.right_page`, `settings.page`, `mixer.page`, the PAGE LEDs | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

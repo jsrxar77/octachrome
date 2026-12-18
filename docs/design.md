@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Page (2026-12-18):** PAGE ◀ and PAGE ▶ are the screen buttons one at a time: faint where there is a page that way, dark where there is none (at the first page ◀ goes dark, at the last ▶), so they are also how you see you are at the end.
+
 **Chords written by REC (2026-12-18):** with REC armed, a chord pad pressed while it plays goes into the progression; the circle of the slot that sounds (the progression on the right screen) changes at once, which is the only sign there is.
 
 **Macro (2026-12-18):** MACRO is never dark: faint where it would start the round, strong in each of its three places (the Brain, the sends, the audio settings); there is no screen of its own, it only takes the unit where each thing already lives.

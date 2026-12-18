@@ -15,7 +15,7 @@
   [[["CHANNEL","y","Back to composing"],["PLUG-IN","y","Choose the track's instrument: the 16 pads are the 16 places"]],
    [["ARRANGER","y","The song: a chain of scenes, each for some bars"],["MIXER","y","Level, pan and sends of the tracks, the compressor and the EQ of the master"]],
    [["BROWSER","y","Presets of the instrument: the 16 pads are the 16 presets"],["SAMPLING","y","Record a sound and put it in the sampler"]],
-   [["PAGE ◀","n","Previous page of the current mode"],["PAGE ▶","n","Next page of the current mode"]],
+   [["PAGE ◀","y","Previous page of the right screen, settings or the mixer"],["PAGE ▶","y","Next page"]],
    [["FILE","y","Open and save projects: the 16 pads are the 16 slots (factory top, yours bottom); SHIFT + a pad saves"],["SETTINGS","y","Both screens become settings: theme, audio, MIDI and light"]],
    [["AUTO","y","Hold and turn a knob while playing to record it; SHIFT: leave it on"],["MACRO","y","Brain, effect sends and inputs/outputs, one for each press"]]]
     .forEach((row, r) => row.forEach((b, c) => add(b[0], R(c ? 165 : 90, [321, 361, 408, 455, 485, 518][r], 67, [22, 38, 40, 23, 24, 25][r]), b[1], b[2])));
