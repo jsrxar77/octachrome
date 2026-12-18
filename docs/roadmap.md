@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 51 done, 3 partial and 2 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 52 done, 2 partial and 2 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -109,12 +109,11 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ✓ 2026-12-17 |
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ✓ 2026-12-17 |
-| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords stay for phase 11; the knobs came with AUTO) | ✓ 2026-12-17 |
+| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ✓ (the knobs came with AUTO, the chords in phase 11) | ✓ 2026-12-17 |
 | 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first: it is the song step; with no song there is nothing to repeat | RESTART ◐ → ✓ | ✓ 2026-12-17 |
 
 ## Phase 11 — The big buttons
 
-- REC recording the chords of CHORDS.
 - PAGE ◀ ▶: previous and next page of the mode (today the screen buttons choose the pages).
 - The Smart Strip with PITCH, MOD and NOTES (today it is a master filter).
 - SHIFT + PERFORM (choose the effects of the pads).
@@ -127,7 +126,6 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 - Samples: stereo or longer recordings; naming a sound that was copied in as a file.
 - Projects: saving a copy.
 - MIDI: a clock start that waits for the bar, the song position pointer out, aftertouch.
-- Writing chords into the Brain progression from the pads (today the pads only play *live* chords).
 - Parameter locks with sample accuracy (today they apply at the start of the block, up to 2.7 ms early).
 - A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
 - Real-time priority for the audio thread on Linux (`audio_thread_priority`), and a latency measurement on the Pi 5.

@@ -36,7 +36,7 @@
   // transport
   [["RESTART","y","Back to step 1 and keep playing; SHIFT: repeat the section of the song"],["ERASE","y","Hold + a pad to erase the step; + a group to empty the track (SHIFT: replace, planned)"],["TAP","y","Tap tempo; SHIFT + TAP is the metronome"],["FOLLOW","y","What is shown follows what plays; SHIFT: how REC rounds a note"]]
     .forEach((b, i) => add(b[0], R([77, 155, 235, 314][i], 988, 68, 26), b[1], b[2]));
-  [["PLAY","y","Play / pause: again carries on from there"],["REC","p","Record what you play (notes); SHIFT: count three beats, then record. Chords and automation: planned"],["STOP","y","Stop and back to step 1; twice silences everything"],["SHIFT","y","Secondary functions"]]
+  [["PLAY","y","Play / pause: again carries on from there"],["REC","y","Record what you play (notes, chords, knobs); SHIFT: count three beats, then record"],["STOP","y","Stop and back to step 1; twice silences everything"],["SHIFT","y","Secondary functions"]]
     .forEach((b, i) => add(b[0], R([77, 155, 235, 314][i], 1021, 68, 41), b[1], b[2]));
 
   const pads = [], knobs = [];

@@ -615,3 +615,33 @@ fn f_s32_macro_goes_through_the_auxiliary_places() {
     assert_eq!(b.ui().main, Main::Instrument, "from another place it starts with the Brain");
     assert_eq!(b.ui().mode, Mode::Brain);
 }
+
+// F-S33: REC armed and playing, a pad of CHORDS writes its chord into the slot of the progression that is sounding (the slot keeps its
+// length); with REC off, or stopped, the progression stays.
+#[test]
+fn f_s33_rec_writes_the_chord_of_a_pad_into_the_progression() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut b = Bench::empty();
+    b.press(Button::Chords);
+    let before = b.project().brain.progression;
+    b.press(Button::Play);
+    b.run_ms(100);
+    b.strike(2);
+    b.release(2);
+    assert_eq!(b.project().brain.progression, before, "REC off: nothing written");
+    b.press(Button::Rec);
+    b.run_ms(600);
+    let slot = b.status().chord_slot.load(Relaxed) as usize;
+    b.strike(9); // the seventh on the second degree
+    b.release(9);
+    b.run_ms(50);
+    let s = b.project().brain.progression[slot];
+    assert_eq!((s.degree, s.kind), (1, octachrome_seq::ChordKind::Seventh), "the chord is in the slot that sounded");
+    assert_eq!(s.length, before[slot].length, "its length stays");
+    b.press(Button::Stop);
+    b.press(Button::Stop);
+    let now = b.project().brain.progression;
+    b.strike(4);
+    b.release(4);
+    assert_eq!(b.project().brain.progression, now, "stopped: nothing written");
+}

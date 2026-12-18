@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- REC writes the chords of CHORDS: a chord pad pressed while it plays goes into the slot of the progression that sounds.
 - MACRO: the auxiliary places on one button (the Brain, the sends of the mixer, the inputs and outputs), one for each press.
 - LOCK: SHIFT + LOCK saves the eight knobs of the track, LOCK puts them back.
 - AUTO: hold it (or SHIFT + AUTO to leave it on, or arm REC) and turn an instrument knob while playing: the movement is written into the steps as parameter locks.

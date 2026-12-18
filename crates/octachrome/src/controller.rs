@@ -2106,15 +2106,23 @@ impl Controller {
 
     fn brain_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let b = h.project.brain;
-        let chord = match pad {
-            0..=6 => Chord::diatonic(b.key, b.scale, pad, ChordKind::Triad),
-            7 => Chord::diatonic(b.key, b.scale, 0, ChordKind::Sus4),
-            8..=14 => Chord::diatonic(b.key, b.scale, pad - 8, ChordKind::Seventh),
-            _ => Chord::diatonic(b.key, b.scale, 4, ChordKind::Sus2),
+        let (degree, kind) = match pad {
+            0..=6 => (pad, ChordKind::Triad),
+            7 => (0, ChordKind::Sus4),
+            8..=14 => (pad - 8, ChordKind::Seventh),
+            _ => (4, ChordKind::Sus2),
         };
+        let chord = Chord::diatonic(b.key, b.scale, degree, kind);
         match ev {
             PadEvent::Press | PadEvent::Strike(_) => {
                 if self.ui.live_chord_pad != Some(pad) {
+                    // REC armed and playing: the chord is written into the slot of the progression that is sounding (its length stays)
+                    if self.ui.rec && h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+                        let index = h.status.chord_slot.load(std::sync::atomic::Ordering::Relaxed);
+                        if let Some(old) = h.project.brain.progression.get(index as usize) {
+                            h.seq(Command::SetProgressionSlot { index, slot: octachrome_seq::ChordSlot { degree, kind, length: old.length } });
+                        }
+                    }
                     self.release_chord(h);
                     self.ui.live_chord_pad = Some(pad);
                     h.seq(Command::SetLiveChord(Some(chord)));
