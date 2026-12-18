@@ -634,7 +634,20 @@ impl Sequencer {
                 step_samples * r.gate_steps as f64
             };
             let players = track.players;
-            if track.kit || players.mode == crate::PlayMode::Off {
+            if track.kit && players.mode.is_arp() {
+                // a roll: each lane that is on hits as many times as an arpeggio plays notes, evenly over the step, with a velocity that
+                // swells (up), fades (down), does both (up-down) or is uneven (random)
+                let count = players.arp_count();
+                let each = step_samples / count as f64;
+                let hold = (each * (r.gate_steps as f64).clamp(0.1, 1.0)).floor() as u64;
+                for k in 0..count {
+                    let vel = (r.velocity * players.roll_gain(k, count, &mut self.rng[tr])).clamp(0.0, 1.0);
+                    let on = (start + k as f64 * each).floor() as u64;
+                    for lane in (0..8u8).filter(|l| step.lanes & (1 << l) != 0) {
+                        self.schedule_note(tr as u8, crate::step::KIT_BASE_NOTE + lane, vel, on, on + hold.max(1));
+                    }
+                }
+            } else if track.kit || players.mode == crate::PlayMode::Off {
                 for k in 0..r.ratchet.max(1) {
                     let on = (start + k as f64 * sub).floor() as u64;
                     let off = on + (gate.floor() as u64).max(1);
@@ -650,7 +663,17 @@ impl Sequencer {
             } else {
                 // the players: a chord on the note, or an arpeggio over it
                 let mut notes = [0u8; crate::rack::MAX_PLAYED];
-                let n = players.chord_notes(note, &mut notes);
+                let n = if players.chord == crate::ChordType::Brain {
+                    players.brain_notes(note, self.chord_at(eff).mask, &mut notes)
+                } else {
+                    players.chord_notes(note, &mut notes)
+                };
+                let n = if n == 0 {
+                    notes[0] = note; // a chord with nothing in it (or a note above the top) plays the note itself
+                    1
+                } else {
+                    n
+                };
                 if players.mode == crate::PlayMode::Chord {
                     let strum = step_samples * players.speed as f64 / 32.0;
                     for (i, &nt) in notes[..n].iter().enumerate() {
@@ -1084,6 +1107,47 @@ mod tests {
         seq.play();
         let n = notes_of(&run(&mut seq, 1_000, 64), 0);
         assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [60, 61]);
+    }
+
+    // F-S37: an arpeggio with the `brain` chord plays the notes of the chord the Brain has now, from the note of the step upwards.
+    #[test]
+    fn an_arpeggio_takes_its_notes_from_the_brain() {
+        use crate::{Chord, ChordType, PlayMode, Players};
+        let mut p = Project::default();
+        p.tracks[0].steps[0] = Step::on(60);
+        p.tracks[0].players = Players { mode: PlayMode::Up, chord: ChordType::Brain, speed: 1, octaves: 1 };
+        p.brain.live = Some(Chord::from_intervals(9, &[0, 3, 7])); // A minor: A, C, E
+        let mut seq = Sequencer::new(p.clone(), SR);
+        seq.play();
+        let n = notes_of(&run(&mut seq, 5_000, 64), 0);
+        assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [60, 64, 69], "C, E and A above the C of the step");
+        p.brain.live = Some(Chord::from_intervals(7, &[0, 4, 7])); // G major
+        let mut seq = Sequencer::new(p, SR);
+        seq.play();
+        let n = notes_of(&run(&mut seq, 5_000, 64), 0);
+        assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [62, 67, 71], "and it follows the chord that sounds");
+    }
+
+    // F-S38: on a drum kit an arpeggio mode is a roll: each lane that is on hits several times in the step, swelling (up), fading (down).
+    #[test]
+    fn players_on_a_kit_are_a_roll() {
+        use crate::{PlayMode, Players};
+        let mut p = Project::default();
+        p.tracks[0].kit = true;
+        p.tracks[0].steps[0] = Step::kit(0b1);
+        p.tracks[0].players = Players { mode: PlayMode::Up, speed: 1, ..Default::default() }; // three hits
+        let vels = |p: &Project| {
+            let mut seq = Sequencer::new(p.clone(), SR);
+            seq.play();
+            run(&mut seq, 5_000, 64).iter().filter(|(_, tr, e)| *tr == 0 && e.kind == NoteKind::On).map(|(t, _, e)| (*t, e.velocity)).collect::<Vec<_>>()
+        };
+        let up = vels(&p);
+        assert_eq!(up.len(), 3);
+        assert!(up[0].1 < up[1].1 && up[1].1 < up[2].1, "up swells: {up:?}");
+        assert_eq!(up[1].0 - up[0].0, 2_000, "evenly over a 6000-sample step");
+        p.tracks[0].players.mode = PlayMode::Down;
+        let down = vels(&p);
+        assert!(down[0].1 > down[1].1 && down[1].1 > down[2].1, "down fades: {down:?}");
     }
 
     // F-S12: shifting a track turns its steps round inside its length.

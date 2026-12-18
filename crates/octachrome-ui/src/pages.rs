@@ -16,7 +16,11 @@ use std::f32::consts::TAU;
 pub fn players_footer(ui: &UiState) -> [FooterCell; 4] {
     let p = &ui.players;
     if ui.kit {
-        return [FooterCell::new("play", "off", None), FooterCell::empty(), FooterCell::empty(), FooterCell::empty()];
+        let rolls = [PlayMode::Off, PlayMode::Up, PlayMode::Down, PlayMode::UpDown, PlayMode::Random];
+        let at = rolls.iter().position(|m| *m == p.mode).unwrap_or(0);
+        let hits = if p.mode.is_arp() { FooterCell::new("hits", format!("{}/step", p.arp_count()), Some(p.speed as f32 / 4.0)) } else { FooterCell::empty() };
+        let name = if p.mode == PlayMode::Off { "off".to_string() } else { format!("roll {}", p.mode.label()) };
+        return [FooterCell::new("play", name, Some(at as f32 / 4.0)), FooterCell::empty(), hits, FooterCell::empty()];
     }
     let mode = PlayMode::ALL.iter().position(|m| *m == p.mode).unwrap_or(0);
     let chord = octachrome_seq::ChordType::ALL.iter().position(|c| *c == p.chord).unwrap_or(0);
@@ -29,7 +33,7 @@ pub fn players_footer(ui: &UiState) -> [FooterCell; 4] {
     };
     [
         FooterCell::new("play", p.mode.label(), Some(mode as f32 / 5.0)),
-        FooterCell::new("chord", p.chord.label(), Some(chord as f32 / 6.0)),
+        FooterCell::new("chord", p.chord.label(), Some(chord as f32 / 7.0)),
         speed,
         FooterCell::new("octaves", p.octaves.to_string(), Some((p.octaves as f32 - 1.0) / 2.0)),
     ]
@@ -104,7 +108,7 @@ pub fn players_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, acce
     let pl = &ui.players;
     let root = track.steps.iter().take(track.len()).find(|s| s.active).map_or(48, |s| s.note);
     let what = if ui.kit {
-        "a drum kit plays its lanes".to_string()
+        if pl.mode.is_arp() { format!("a roll: {}, {} hits a step", pl.mode.label(), pl.arp_count()) } else { "a drum kit plays its lanes".to_string() }
     } else if pl.mode == PlayMode::Off {
         "off: each step plays its note".to_string()
     } else {
