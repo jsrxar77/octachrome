@@ -684,3 +684,35 @@ fn f_s34_page_buttons_turn_the_pages() {
     b.tick();
     assert_eq!((led(&b, Button::ArrowLeft), led(&b, Button::ArrowRight)), (0, 0), "no pages in FILE");
 }
+
+// F-S35: PITCH, MOD and NOTES choose what the Smart Strip does (MOD, the filter, is where it starts; pressing PITCH or NOTES again goes
+// back to it); each is lit, the chosen one strongly; in NOTES, with REC armed and playing, a touch writes the note under the finger.
+#[test]
+fn f_s35_the_smart_strip_changes_what_it_does() {
+    use octachrome_ui::StripMode;
+    let mut b = Bench::empty();
+    let led = |b: &Bench, x: Button| b.leds().slots[button_slot(x).unwrap()];
+    b.tick();
+    assert_eq!(b.ui().strip_mode, StripMode::Mod);
+    assert!(led(&b, Button::Mod) > led(&b, Button::Pitch) && led(&b, Button::Pitch) > 0, "MOD strong, the others faint");
+    b.press(Button::Pitch);
+    b.tick();
+    assert_eq!(b.ui().strip_mode, StripMode::Pitch);
+    assert!(led(&b, Button::Pitch) > led(&b, Button::Mod));
+    b.press(Button::Pitch);
+    assert_eq!(b.ui().strip_mode, StripMode::Mod, "again: back to the filter");
+    b.press(Button::Notes);
+    assert_eq!(b.ui().strip_mode, StripMode::Notes);
+    let before = b.project().tracks[0].steps.iter().filter(|s| s.active).count();
+    b.press(Button::Play);
+    b.press(Button::Rec);
+    b.run_ms(300);
+    b.strip(Some(0.5));
+    b.run_ms(50);
+    b.strip(None);
+    b.run_ms(50);
+    let after = b.project().tracks[0].steps.iter().filter(|s| s.active).count();
+    assert!(after > before, "the touch wrote a note");
+    b.press(Button::Mod);
+    assert_eq!(b.ui().strip_mode, StripMode::Mod);
+}

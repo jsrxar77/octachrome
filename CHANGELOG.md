@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- PITCH, MOD and NOTES: the Smart Strip bends the pitch, sweeps the filter (where it starts) or plays the notes of the scale.
 - PAGE ◀ ▶: the previous and the next page of the right screen, settings or the mixer.
 - REC writes the chords of CHORDS: a chord pad pressed while it plays goes into the slot of the progression that sounds.
 - MACRO: the auxiliary places on one button (the Brain, the sends of the mixer, the inputs and outputs), one for each press.
