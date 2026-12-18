@@ -96,6 +96,11 @@ pub enum LeftPage {
 /// How REC rounds what is played by hand to a step (knob 4 of the bar page).
 /// The rates of NOTE REPEAT: the label and how many times a beat.
 impl UiState {
+    /// The effect (an index of `PUNCH_SLOTS`) that pad `pad` of PERFORM has.
+    pub fn punch_effect(&self, pad: usize) -> usize {
+        self.punch_perm.map_or(pad, |p| p[pad % 16] as usize)
+    }
+
     /// The place of the rate of NOTE REPEAT in [`REPEAT_RATES`]: it starts at 1/16.
     pub fn repeat_rate_index(&self) -> usize {
         (self.repeat_rate + 2) % REPEAT_RATES.len()
@@ -227,6 +232,10 @@ pub struct UiState {
     pub auto: bool,
     /// The selected track has a snapshot of its knobs kept by SHIFT + LOCK.
     pub locked: bool,
+    /// SHIFT + PERFORM: the pads choose their effects (a pad press gives that pad the next effect instead of sounding it).
+    pub punch_choose: bool,
+    /// Which of the sixteen effects each pad of PERFORM has; `None` is the order they come in (pad `n` has effect `n`).
+    pub punch_perm: Option<[u8; 16]>,
     /// PITCH, MOD or NOTES: what the Smart Strip does.
     pub strip_mode: StripMode,
     /// SHIFT + NOTE REPEAT: the rate, counted from 1/16 (0) round the four of [`REPEAT_RATES`]; see [`UiState::repeat_rate_index`].

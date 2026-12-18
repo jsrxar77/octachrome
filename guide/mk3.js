@@ -29,7 +29,7 @@
   [["SCENE",224,"y","16 scenes on the pads: tap one to bring it back, SHIFT + tap to store"],["PATTERN",245,"y","16 patterns of the track on the pads: tap to play one, hold and tap to copy"],["EVENTS",275,"y","Components of the last step touched; again closes them"],["VARIATION",299,"y","A press varies the track a little: velocities and some chances"],["DUPLICATE",324,"y","Hold + a source, then a destination: copy a step, a track or a pattern"],["SELECT",346,"y","Hold + a pad or group: choose it without hearing it; on your own place in FILE or BROWSER: name it"],["SOLO",369,"y","Hold + a group: only that track sounds; again: all of them"],["MUTE",392,"y","Hold + a group to mute the track"]]
     .forEach((b, i) => add(b[0], R(436, [667, 717, 768, 818, 868, 919, 969, 1020][i], 66, 41), b[2], b[3]));
   // PITCH / MOD / PERFORM / NOTES
-  [["PITCH","y","Smart Strip bends pitch"],["MOD","y","Smart Strip sweeps the master filter"],["PERFORM","p","Punch-in FX: pressure is the amount (SHIFT: choose, planned)"],["NOTES","y","Smart Strip plays the notes of the scale"]]
+  [["PITCH","y","Smart Strip bends pitch"],["MOD","y","Smart Strip sweeps the master filter"],["PERFORM","y","Punch-in FX: pressure is the amount (SHIFT: choose the effects)"],["NOTES","y","Smart Strip plays the notes of the scale"]]
     .forEach((b, i) => add(b[0], R([81, 158, 239, 316][i], 746, 69, 24), b[1], b[2]));
   // groups A–H: two rows of four
   "ABCDEFGH".split("").forEach((g, i) => add(g, R([77, 155, 235, 314][i % 4], 861 + 51 * Math.floor(i / 4), 70, 39), "y", "Group " + g + ": choose track " + g + ". Shift joins it to the Brain."));

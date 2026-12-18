@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- SHIFT + PERFORM: choose the effect of each pad of PERFORM.
 - PITCH, MOD and NOTES: the Smart Strip bends the pitch, sweeps the filter (where it starts) or plays the notes of the scale.
 - PAGE ◀ ▶: the previous and the next page of the right screen, settings or the mixer.
 - REC writes the chords of CHORDS: a chord pad pressed while it plays goes into the slot of the progression that sounds.

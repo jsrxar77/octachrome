@@ -716,3 +716,39 @@ fn f_s35_the_smart_strip_changes_what_it_does() {
     b.press(Button::Mod);
     assert_eq!(b.ui().strip_mode, StripMode::Mod);
 }
+
+// F-S36: SHIFT + PERFORM opens PERFORM in "choose": a pad press gives that pad the next effect (SHIFT: the one before), swapping with the pad
+// that had it so the sixteen stay, and sounds nothing; PERFORM alone goes back to STEP and the choice is kept for playing.
+#[test]
+fn f_s36_shift_perform_chooses_the_effects_of_the_pads() {
+    let mut b = Bench::empty();
+    b.button_down(Button::Shift);
+    b.press(Button::Perform);
+    b.button_up(Button::Shift);
+    assert!(b.ui().punch_choose && b.ui().mode == octachrome_ui::Mode::Punch);
+    assert_eq!(b.ui().punch_effect(0), 0);
+    b.strike(0);
+    b.release(0);
+    assert_eq!(b.ui().punch_effect(0), 1, "pad 0 has the next effect");
+    assert_eq!(b.ui().punch_effect(1), 0, "and pad 1 has the one it had");
+    assert!(b.ui().punch.is_none(), "nothing sounded");
+    b.button_down(Button::Shift);
+    b.strike(0);
+    b.release(0);
+    b.button_up(Button::Shift);
+    assert_eq!(b.ui().punch_effect(0), 0, "SHIFT: the one before");
+    b.strike(5);
+    b.release(5);
+    let mut all: Vec<usize> = (0..16).map(|p| b.ui().punch_effect(p)).collect();
+    all.sort();
+    assert_eq!(all, (0..16).collect::<Vec<_>>(), "all sixteen are still there");
+    b.button_down(Button::Shift);
+    b.press(Button::Perform);
+    b.button_up(Button::Shift);
+    assert!(!b.ui().punch_choose, "SHIFT + PERFORM again: back to playing");
+    b.strike(5);
+    assert!(b.ui().punch.is_some(), "now a pad sounds its effect");
+    b.release(5);
+    b.press(Button::Perform);
+    assert_eq!(b.ui().mode, octachrome_ui::Mode::Step);
+}

@@ -1060,10 +1060,18 @@ function updateVisual() {
 const PUNCH = [["LPF","lpf"],["HPF","hpf"],["CRUSH","crush"],["DOWNSMP","down"],["GATE16","gate16"],["GATE8","gate8"],["TAPESTOP","tape"],["KILL","kill"],
   ["RPT 1/4",96],["RPT 1/8",48],["RPT 1/16",24],["RPT 1/32",12],["RPT 1/16T",16],["STUT 1/16",6],["STUT 1/32",3],["ECHO","echo"]];
 const punchState = { slot: null, amount: 0, base: 0 };
+// SHIFT + PERFORM: the pads choose their effects; `punchPerm` is which effect each pad has (null: in order). Same rule as Controller::punch_pad
+let punchPerm = null;
+const pe = pad => punchPerm ? punchPerm[pad] : pad;
+function punchChoose(slot) {
+  if (punchState.slot != null) return;
+  const perm = punchPerm || [...Array(16).keys()], to = (perm[slot] + (UI.shift ? 15 : 1)) % 16, other = perm.indexOf(to);
+  [perm[slot], perm[other]] = [perm[other], perm[slot]]; punchPerm = perm; UI.shift = false;
+}
 function setPunch(slot, amount) {
   punchState.slot = slot; punchState.amount = amount;
   if (!actx) return;
-  const now = actx.currentTime, kind = slot == null ? null : PUNCH[slot][1];
+  const now = actx.currentTime, kind = slot == null ? null : PUNCH[pe(slot)][1];
   if (typeof kind === "number") { S.repeatReq = kind; } else { S.repeat = null; S.repeatReq = null; }
   fx.punch.type = kind === "hpf" ? "highpass" : "lowpass";
   const it = amount;
@@ -1103,7 +1111,7 @@ function setStrip(x) {
 }
 
 // ======================= controller (mirrors octachrome Controller) =======================
-const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, stripMode: "mod", stripNote: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, auto: false, lockSnap: Array(8).fill(null), focus: { k: "track", i: 0 }, grabbed: false };
+const UI = { leftPage: "steps", quant: 0, held: null, metro: false, fixed: false, rec: false, octave: 0, down: Array(16).fill(false), main: "instrument", mode: "step", track: 0, inspect: null, compCursor: 0, touch: Array(8).fill(false), page: 0, live: null, strip: null, stripMode: "mod", punchChoose: false, stripNote: null, activity: Array(8).fill(0), lastCount: Array(8).fill(0), shift: false, mute: false, erase: false, replace: false, follow: false, repeat: false, repRate: 0, auto: false, lockSnap: Array(8).fill(null), focus: { k: "track", i: 0 }, grabbed: false };
 const padDownAt = Array(16).fill(null); let inspectorPad = null; const knobAccum = Array(8).fill(0);
 const padToStep = pad => (3 - Math.floor(pad / 4)) * 4 + pad % 4; // bottom-left numbering -> reading order
 const DETENT = 40, SWEEP = 800;
@@ -1113,7 +1121,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function setMode(m) {
   if (UI.mode === "punch" && punchState.slot != null) setPunch(null, 0);
   if (UI.mode === "brain" && UI.live != null) { UI.live = null; P.brain.live = null; }
-  UI.mode = m; UI.inspect = null; inspectorPad = null; UI.leftPage = "steps";
+  UI.mode = m; UI.inspect = null; inspectorPad = null; UI.leftPage = "steps"; if (m !== "punch") UI.punchChoose = false;
   if (m === "punch" && UI.focus.k !== "grid") UI.focus = { k: "grid", i: 0 }; // PERFORM is played on its sixteen effects: the focus starts on one
   UI.main = "instrument"; // a pad mode button always goes back to composing
 }
@@ -1206,6 +1214,7 @@ function padDown(pad, vel0) {
     if (n != null) { UI.down[pad] = true; audition(UI.track, n, Math.max(0.1, vel), false); recordNote(n, Math.max(0.1, vel)); }
   } else {
     initAudio();
+    if (UI.punchChoose) { punchChoose(pad); return; }
     punchState.base = vel; setPunch(pad, vel);
   }
 }
@@ -1378,7 +1387,7 @@ function navPush() {
   else if (it.k === "strip") $("sb" + (it.i + 1)).click();
   else if (it.k === "track") groupPress(it.i);
   else if (it.k === "grid" && UI.shift && UI.mode === "step") { lastStep[UI.track] = it.i; UI.inspect = it.i; UI.compCursor = 0; UI.focus = { k: "comp", i: 0 }; UI.leftPage = "steps"; UI.shift = false; }
-  else if (it.k === "grid" && UI.mode === "punch") { const slot = padOf(it.i); if (punchState.slot === slot) setPunch(null, 0); else { punchState.base = .5; setPunch(slot, .5); } }
+  else if (it.k === "grid" && UI.mode === "punch") { const slot = padOf(it.i); if (punchState.slot === slot) setPunch(null, 0); else if (UI.punchChoose) punchChoose(slot); else { punchState.base = .5; setPunch(slot, .5); } }
   else if (it.k === "grid") { padDown(padOf(it.i), .8); padUp(padOf(it.i)); }
   else if (it.k === "cell" && UI.main === "arranger") { padDown(padOf(it.i), .8); padUp(padOf(it.i)); } // a push is a tap
   else padDown(padOf(it.i), .8);
@@ -2346,7 +2355,7 @@ function topBar(g, accent) {
   else fill(g, 10, 9 + HDR, 10, 10, DIM);
   txt(g, P.bpm.toFixed(0), 28, 3 + HDR, "mid", FG);
   if (UI.rec) dot(g, 100, 15 + HDR, 5, REC);
-  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}${S.songHold ? " rep" : ""}`; if (UI.replace && UI.rec) tag += " rpl"; if (UI.lockSnap[UI.track]) tag += " lock"; if (UI.auto) tag += " auto"; if (UI.repeat && (UI.mode === "pads" || UI.mode === "keys")) tag += " rpt" + REP[UI.repRate][0].slice(2); if (UI.rec && UI.quant) tag += UI.quant === 1 ? " qdn" : " qup"; txt(g, tag, 116, 8 + HDR, "s", DIM); }
+  { const shown = P.tracks[UI.track].cur + 1, now = S.play[UI.track] + 1; let tag = S.playing && now !== shown ? `p${shown}>${now}` : `p${shown}`; if (S.playing && S.songPos != null) tag += ` s${S.songPos + 1}${S.songHold ? " rep" : ""}`; if (UI.replace && UI.rec) tag += " rpl"; if (UI.punchChoose) tag += " pick"; if (UI.lockSnap[UI.track]) tag += " lock"; if (UI.auto) tag += " auto"; if (UI.repeat && (UI.mode === "pads" || UI.mode === "keys")) tag += " rpt" + REP[UI.repRate][0].slice(2); if (UI.rec && UI.quant) tag += UI.quant === 1 ? " qdn" : " qup"; txt(g, tag, 116, 8 + HDR, "s", DIM); }
   // tempo pulse: a dot that blinks on each beat
   const beat = S.playing ? (S.playhead[0] % 4 === 0 ? A.hit[0] : 0) : 0;
   dot(g, 72, 15 + HDR, 3, mix("#ffffff", 0.25 + 0.75 * beat));
@@ -2516,7 +2525,7 @@ function playView(g, accent) {
   txt(g, title, 30, 66, "huge", accent); txt(g, sub, 30, 140, "mid", DIM);
 }
 function punchView(g, accent) {
-  PUNCH.forEach(([name, kind], i) => {
+  PUNCH.forEach((_, i) => { const [name, kind] = PUNCH[pe(i)];
     const col = i % 4, row = 3 - Math.floor(i / 4), x = 12 + col * 116, y = 52 + row * 42, on = punchState.slot === i;
     const [fill, ink] = readable(accent, 0.35 + 0.65 * punchState.amount); // the fill grows with the intensity but never so bright that the ink stops reading
     if (on) rrect(g, x, y, 108, 36, 8, fill); else rrect(g, x + .5, y + .5, 107, 35, 8, FAINT, 1);
@@ -2545,7 +2554,7 @@ function leftFooter() {
       ["component", UI.compCursor >= s.comps.length ? "+" : compLabel(cur).toLowerCase(), pi / (COMPONENT_PRESETS.length - 1), cur ? (g, cx, cy, c) => compGlyph(g, cur, cx - 17, cy - 11, c) : null]];
   }
   if (UI.mode === "brain") return [["key", NOTE_NAMES[P.brain.key], P.brain.key / 11], ["scale", SCALES[P.brain.scale][0].toLowerCase(), P.brain.scale / 6], ["mode", BRAIN_MODES[P.brain.mode].toLowerCase(), P.brain.mode / 2], ["chords", String(P.brain.len), P.brain.len / 8]];
-  if (UI.mode === "punch") return [["fx", punchState.slot == null ? "-" : PUNCH[punchState.slot][0].toLowerCase(), null], ["amount", punchState.slot == null ? "-" : Math.round(punchState.amount * 100) + "%", punchState.slot == null ? 0 : punchState.amount],
+  if (UI.mode === "punch") return [["fx", punchState.slot == null ? "-" : PUNCH[pe(punchState.slot)][0].toLowerCase(), null], ["amount", punchState.slot == null ? "-" : Math.round(punchState.amount * 100) + "%", punchState.slot == null ? 0 : punchState.amount],
     ["strip", UI.strip == null ? "-" : Math.round(UI.strip * 100) + "%", UI.strip ?? 0.5], ["tempo", P.bpm.toFixed(1), (P.bpm - 20) / 280]];
   const lenGlyph = (g, cx, cy, c) => { ring(g, cx, cy, 13, FAINT, 1); for (let s = 0; s < tr.length; s++) { const a = -Math.PI / 2 + s / tr.length * Math.PI * 2; dot(g, cx + Math.cos(a) * 13, cy + Math.sin(a) * 13, 2, c); } };
   return [["length", String(tr.length), tr.length / 16, lenGlyph], ["division", DIVS[tr.div][0], tr.div / 4], ["swing", Math.round(P.swing * 100) + "%", (P.swing - 0.5) * 4], ["tempo", P.bpm.toFixed(1), (P.bpm - 20) / 280]];
@@ -2898,7 +2907,10 @@ $("bStop").addEventListener("click", () => { recCountStop(); stop(); });
 $("bRestart").addEventListener("click", () => { recCountStop(); if (UI.shift) { UI.shift = false; if (S.playing && S.songPos != null) S.songHold = !S.songHold; } else { S.songHold = false; play(); } });
 $("bStep").addEventListener("click", () => setMode("step"));
 $("bChords").addEventListener("click", () => setMode("brain"));
-$("bPerform").addEventListener("click", () => setMode("punch"));
+$("bPerform").addEventListener("click", () => { // same rule as Button::Perform: SHIFT + it chooses the effects of the pads, again plays them
+  if (UI.shift) { UI.shift = false; const was = UI.mode === "punch" && UI.main === "instrument" && UI.punchChoose; if (!(UI.mode === "punch" && UI.main === "instrument")) setMode("punch"); UI.punchChoose = !was; }
+  else setMode("punch");
+});
 $("bPads").addEventListener("click", () => setMode(UI.mode === "pads" ? "step" : "pads"));
 $("bKeys").addEventListener("click", () => setMode(UI.mode === "keys" ? "step" : "keys"));
 $("bChannel").addEventListener("click", () => setMain("instrument"));
