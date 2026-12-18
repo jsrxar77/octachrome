@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Variation (2026-12-18):** VARIATION is faint while composing and strong while it is pressed; it changes the track at once and says nothing else, because the steps' velocities and the chances show in the steps themselves.
+
 **Replace (2026-12-18):** SHIFT + ERASE turns it on and off; ERASE is strong while it is on, and the top bar adds `rpl` after the pattern (and the song step) while REC is armed too, so what the next note will do is never a surprise.
 
 **The count-in of REC (2026-12-17):** SHIFT + REC, stopped, puts a box over the middle of the left screen (160 × 140 px, `panel`, a 2 px outline in the REC colour) with `get ready` and the beat that is left, huge (3, 2, 1); REC is strong while it counts.

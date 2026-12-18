@@ -169,6 +169,7 @@ header.top p { margin: 0; color: var(--ink-dim); font-size: 13px; max-width: 62c
       <button class="btn" id="bPattern" title="PATTERN: the sixteen pads are the sixteen patterns of the track. Tap: shown, plays from the next loop; SHIFT + tap: at once; hold + tap another: copy; ERASE + tap: empty">PATTERN</button>
       <button class="btn" id="bDuplicate" title="DUPLICATE + a step, a group or a pattern, then another: copies the first over the second">DUPLICATE</button>
       <button class="btn" id="bSelect" title="SELECT + a pad or a group while composing chooses it without sounding it. SELECT + a pad of FILE or BROWSER: name that place (letters with the 4D, ◀ ▶ or ▲ ▼ move)">SELECT</button>
+      <button class="btn" id="bVariation" title="VARIATION: a little random variation of the track (velocity and chance)">VARIATION</button>
       <button class="btn" id="bEvents" title="EVENTS: the components of the last step touched (again: closes them)">EVENTS</button>
       <button class="btn" id="bSolo" title="SOLO + a group: only that track sounds; again lets them all sound">SOLO</button>
       <button class="btn" id="bMute">MUTE</button>
@@ -2833,7 +2834,7 @@ const BTN_IDS = {
   "1": "sb1", "2": "sb2", "3": "sb3", "4": "sb4", "5": "sb5", "6": "sb6", "7": "sb7", "8": "sb8",
   CHANNEL: "bChannel", "PLUG-IN": "bPlug", ARRANGER: "bArranger", MIXER: "bMixer", BROWSER: "bBrowser", SAMPLING: "bSampling", FILE: "bFile", SETTINGS: "bSettings",
   VOLUME: "bVolume", SWING: "bSwing", TEMPO: "bTempo", "FIXED VEL": "bFixed", "PAD MODE": "bPads", KEYBOARD: "bKeys", CHORDS: "bChords", STEP: "bStep",
-  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", DUPLICATE: "bDuplicate", EVENTS: "bEvents", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
+  SCENE: "bScene", PATTERN: "bPattern", SELECT: "bSelect", DUPLICATE: "bDuplicate", VARIATION: "bVariation", EVENTS: "bEvents", SOLO: "bSolo", MUTE: "bMute", PERFORM: "bPerform",
   RESTART: "bRestart", ERASE: "bErase", TAP: "bTap", PLAY: "bPlay", REC: "bRec", STOP: "bStop", SHIFT: "bShift",
 };
 function layoutUnit() {
@@ -2931,6 +2932,10 @@ for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bSolo", "solo
   $(id).addEventListener("click", () => { UI[key] = !UI[key]; if (key !== "erase" && key !== "select" && key !== "duplicate") { if (key === "shift") { UI.mute = false; UI.solo = false; } else if (key === "mute") { UI.shift = false; UI.solo = false; } else { UI.shift = false; UI.mute = false; } } });
 }
 $("bErase").addEventListener("click", () => { if (UI.shift) { UI.erase = false; UI.shift = false; UI.replace = !UI.replace; } }); // SHIFT + ERASE: replace on or off
+$("bVariation").addEventListener("click", () => { // same rule as Command::Vary
+  if (UI.main !== "instrument") return; const tr = P.tracks[UI.track];
+  for (let i = 0; i < tr.length; i++) { const s = tr.steps[i]; if (!s.active) continue; s.vel = Math.max(1, Math.min(127, s.vel + Math.floor(Math.random() * 25) - 12)); if (Math.random() < 0.25 && !s.comps.some(c => c.t === "chance") && s.comps.length < 6) s.comps.push(C("chance", 75)); }
+});
 $("bDuplicate").addEventListener("click", () => { if (!UI.duplicate) UI.dupSrc = null; }); // letting go forgets the source
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea")) return;
@@ -2979,7 +2984,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : 0,
+    bVariation: UI.main === "instrument" ? 1 : 0, bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: S.songHold ? 2 : 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,

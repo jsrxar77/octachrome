@@ -419,6 +419,12 @@ pub enum Command {
     ClearTrack {
         track: u8,
     },
+    /// VARIATION: every active step of the track changes its velocity a little (up to 12 either way) and one in four
+    /// that has no chance yet plays three times out of four; the same seed gives the same variation.
+    Vary {
+        track: u8,
+        seed: u64,
+    },
     SetLength {
         track: u8,
         length: u8,
@@ -742,6 +748,20 @@ impl Project {
             ClearTrack { track } => {
                 if let Some(t) = self.tracks.get_mut(track as usize) {
                     t.steps = [Step::default(); MAX_STEPS];
+                }
+            }
+            Vary { track, seed } => {
+                if let Some(t) = self.tracks.get_mut(track as usize) {
+                    let mut rng = crate::Rng::new(seed);
+                    let len = t.len();
+                    for s in t.steps.iter_mut().take(len).filter(|s| s.active) {
+                        let d = rng.below(25) as i32 - 12;
+                        s.velocity = (s.velocity as i32 + d).clamp(1, 127) as u8;
+                        let has_chance = s.components.iter().any(|c| matches!(c, StepComponent::Chance(_)));
+                        if rng.below(4) == 0 && !has_chance {
+                            s.components.push(StepComponent::Chance(75));
+                        }
+                    }
                 }
             }
             SetLength { track, length } => {

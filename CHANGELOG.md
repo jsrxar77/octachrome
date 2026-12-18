@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- VARIATION: a press varies the selected track a little (velocities, and a chance on some steps).
 - SHIFT + ERASE: replace on or off; with REC armed a note played over a step takes its place instead of adding to it.
 - DUPLICATE: hold it and touch a step, a group or a pattern (in PATTERN), then another, and the first is copied over the second.
 - SHIFT + RESTART repeats the section of the song that plays, and again lets the song go on.

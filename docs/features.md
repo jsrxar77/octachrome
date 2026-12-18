@@ -50,6 +50,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S24 | SHIFT + RESTART repeats the step of the song that plays and again lets the song go on; RESTART is strong while it repeats; STOP ends it; with no song it does nothing | `ui().section_held`, `status().song_step` | ✓ |
 | F-S25 | DUPLICATE held: a step, a group or (in PATTERN) a pattern touched and then another one copies the first over the second (a track copies its steps, length, division, kit and players; the instrument and the mix stay); the selected track does not change; letting go of DUPLICATE forgets the source; DUPLICATE is faint while composing | the steps, `tracks[t]`, `pattern()`, `ui.track`, the DUPLICATE LED | ✓ |
 | F-S26 | SHIFT + ERASE turns replace on and off without erasing anything; with REC armed and replace on, a note played over a step takes its place (components and other sounds go; notes struck within 300 ms still add up); ERASE is strong while replace is on; the top bar says `rpl` | `ui.replace`, `Controller::record`, the ERASE LED | ✓ |
+| F-S27 | VARIATION varies the selected track: each active step moves its velocity by up to 12 (within 1..127) and one in four without a chance gets CHANCE 75 %; steps that were off, and the other tracks, do not change; VARIATION is faint while composing | `Command::Vary`, `tracks[t].steps`, the VARIATION LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 
