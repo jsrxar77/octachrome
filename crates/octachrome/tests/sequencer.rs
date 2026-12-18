@@ -488,3 +488,69 @@ fn f_s29_note_repeat_sounds_the_held_pad_again() {
     b.press(Button::NoteRepeat);
     assert!(!b.ui().repeat, "again turns it off");
 }
+
+// F-S30: AUTO + an instrument knob, while the sequencer runs, writes the knob's value as the lock of that parameter on the steps it
+// passes (a lock it had is replaced, not added to); without AUTO nothing is written; SHIFT + AUTO leaves it on and AUTO again turns it
+// off; AUTO is faint while composing and strong while on.
+#[test]
+fn f_s30_auto_records_a_knob_into_the_steps() {
+    use octachrome_seq::{step::StepComponent, Command};
+    let mut b = Bench::empty();
+    for i in 0..16u8 {
+        b.app.handle.seq(Command::SetStep { track: 0, step: i, value: octachrome_seq::step::Step { active: true, ..Default::default() } });
+    }
+    let locks = |b: &Bench| -> Vec<(usize, u8)> {
+        let mut v = vec![];
+        for (i, s) in b.project().tracks[0].steps.iter().enumerate().take(16) {
+            for c in s.components.iter() {
+                if let StepComponent::ParamLock { index: 0, value } = *c {
+                    v.push((i, value));
+                }
+            }
+        }
+        v
+    };
+    b.tick();
+    let faint = b.leds().slots[button_slot(Button::Auto).unwrap()];
+    assert_ne!(faint, 0, "AUTO is lit while composing");
+    b.press(Button::Play);
+    b.run_ms(100);
+    b.knob(4, 5);
+    b.run_ms(300);
+    assert!(locks(&b).is_empty(), "no AUTO, nothing written");
+    b.button_down(Button::Auto);
+    for _ in 0..6 {
+        b.knob(4, 4);
+        b.run_ms(130);
+    }
+    b.button_up(Button::Auto);
+    let l = locks(&b);
+    assert!(l.len() >= 3, "a sweep leaves a lock on each step it passed: {l:?}");
+    assert!(l.windows(2).all(|w| w[1].1 >= w[0].1 || w[1].0 < w[0].0), "rising as the knob went up: {l:?}");
+    let n = l.len();
+    b.run_ms(150);
+    assert_eq!(locks(&b).len(), n, "letting go of AUTO stops writing");
+    // SHIFT + AUTO: on until it is pressed again
+    b.button_down(Button::Shift);
+    b.press(Button::Auto);
+    b.button_up(Button::Shift);
+    b.tick();
+    assert!(b.ui().auto);
+    assert_ne!(b.leds().slots[button_slot(Button::Auto).unwrap()], faint, "strong while on");
+    b.knob(4, 8);
+    b.run_ms(200);
+    assert!(locks(&b).len() >= n, "it writes without holding it");
+    b.press(Button::Auto);
+    assert!(!b.ui().auto, "AUTO again turns it off");
+    // REC armed also records the knobs
+    b.app.handle.seq(Command::ClearTrack { track: 0 });
+    for i in 0..16u8 {
+        b.app.handle.seq(Command::SetStep { track: 0, step: i, value: octachrome_seq::step::Step { active: true, ..Default::default() } });
+    }
+    b.press(Button::Rec);
+    for _ in 0..4 {
+        b.knob(4, 4);
+        b.run_ms(130);
+    }
+    assert!(!locks(&b).is_empty(), "with REC armed a knob is written too");
+}

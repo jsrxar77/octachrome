@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Auto (2026-12-18):** AUTO is faint while composing and strong while it is held or on; while on the top bar adds `auto`. Turning a knob writes at once and shows nothing more: the locks are components of the steps, so they are in EVENTS (`P1 51%`) like any other.
+
 **Note repeat (2026-12-18):** NOTE REPEAT is faint while composing and strong while on; the top bar adds `rpt16` (the rate: 16, 32, 4, 8) in PAD MODE and KEYBOARD while it is on, and the pads light as they are played, once for each repetition. It is not PERFORM: that has its own button.
 
 **Follow (2026-12-18):** FOLLOW is faint while composing and in PATTERN and strong while on; with it on, the pattern shown is always the one that plays (a tap in PATTERN is shown when it starts). SHIFT + FOLLOW is the grid: nothing lights, and the top bar adds `qdn` or `qup` while REC is armed (nearest adds nothing, as it is the usual one).

@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 48 done, 3 partial and 5 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 49 done, 3 partial and 4 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -109,12 +109,11 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 4 | SOLO + a group: only that track sounds; again lets it go | SOLO ○ → ✓ | ✓ 2026-12-17 |
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ✓ 2026-12-17 |
-| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords and knobs stay for phase 11) | ✓ 2026-12-17 |
+| 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ◐ (chords stay for phase 11; the knobs came with AUTO) | ✓ 2026-12-17 |
 | 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first: it is the song step; with no song there is nothing to repeat | RESTART ◐ → ✓ | ✓ 2026-12-17 |
 
 ## Phase 11 — The big buttons
 
-- AUTO (SHIFT: lock): automation per knob, and REC recording knob movements.
 - REC recording the chords of CHORDS.
 - MACRO: the auxiliary mode (the Brain, the sends and the inputs and outputs on their own button; the sends are already in MIXER).
 - LOCK (SHIFT: ext): save and recall the state of all the knobs.
