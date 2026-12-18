@@ -583,3 +583,35 @@ fn f_s31_lock_saves_and_recalls_the_knobs() {
     b.tick();
     assert_eq!(b.leds().slots[button_slot(Button::Lock).unwrap()], faint, "another track has none");
 }
+
+// F-S32: MACRO goes through the auxiliary places, one for each press: the Brain, the sends of the mixer, the inputs and outputs of
+// the settings, and back to composing on the steps; it is strong in those three places and faint elsewhere.
+#[test]
+fn f_s32_macro_goes_through_the_auxiliary_places() {
+    use octachrome_ui::{Main, Mode};
+    let mut b = Bench::empty();
+    let led = |b: &Bench| b.leds().slots[button_slot(Button::Macro).unwrap()];
+    b.tick();
+    let faint = led(&b);
+    assert_ne!(faint, 0, "MACRO is lit while composing");
+    b.press(Button::Macro);
+    b.tick();
+    assert_eq!((b.ui().main, b.ui().mode), (Main::Instrument, Mode::Brain), "the Brain");
+    assert_ne!(led(&b), faint, "strong there");
+    b.press(Button::Macro);
+    b.tick();
+    assert_eq!(b.ui().main, Main::Mixer, "the mixer");
+    assert!(b.ui().mixer.page >= 3, "on its sends");
+    assert_ne!(led(&b), faint);
+    b.press(Button::Macro);
+    b.tick();
+    assert_eq!((b.ui().main, b.ui().settings.page), (Main::Settings, 1), "the audio settings, inputs and outputs");
+    b.press(Button::Macro);
+    b.tick();
+    assert_eq!((b.ui().main, b.ui().mode), (Main::Instrument, Mode::Step), "and back to the steps");
+    assert_eq!(led(&b), faint, "faint again");
+    b.press(Button::File);
+    b.press(Button::Macro);
+    assert_eq!(b.ui().main, Main::Instrument, "from another place it starts with the Brain");
+    assert_eq!(b.ui().mode, Mode::Brain);
+}

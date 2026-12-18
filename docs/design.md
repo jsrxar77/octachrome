@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Macro (2026-12-18):** MACRO is never dark: faint where it would start the round, strong in each of its three places (the Brain, the sends, the audio settings); there is no screen of its own, it only takes the unit where each thing already lives.
+
 **Lock (2026-12-18):** LOCK is faint while composing and strong while the selected track has a snapshot of its knobs (the top bar says `lock`); recalling it is the knobs moving, which the dials show, so it says nothing more.
 
 **Auto (2026-12-18):** AUTO is faint while composing and strong while it is held or on; while on the top bar adds `auto`. Turning a knob writes at once and shows nothing more: the locks are components of the steps, so they are in EVENTS (`P1 51%`) like any other.

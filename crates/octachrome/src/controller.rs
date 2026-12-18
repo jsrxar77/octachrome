@@ -629,6 +629,26 @@ impl Controller {
                     }
                 }
             }
+            // MACRO: the auxiliary places one after the other: the Brain, the sends of the mixer, the inputs and outputs of the audio
+            // settings, and back to composing
+            Button::Macro => match crate::lights::macro_at(&self.ui) {
+                None => {
+                    self.set_main(Main::Instrument, h);
+                    self.set_mode(Mode::Brain, h);
+                }
+                Some(0) => {
+                    self.set_main(Main::Mixer, h);
+                    self.ui.mixer.page = 3;
+                }
+                Some(1) => {
+                    self.set_main(Main::Settings, h);
+                    self.set_settings_page(1);
+                }
+                Some(_) => {
+                    self.set_main(Main::Instrument, h);
+                    self.set_mode(Mode::Step, h);
+                }
+            },
             Button::Events if self.ui.main == Main::Instrument => {
                 if self.ui.inspect_step.is_some() {
                     self.ui.inspect_step = None;

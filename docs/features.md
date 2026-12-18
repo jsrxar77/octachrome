@@ -55,6 +55,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S29 | NOTE REPEAT (toggle) makes a pad held in PAD MODE or KEYBOARD sound again at the rate (1/16 at first; REC writes each one), several pads held sound one after the other, SHIFT + NOTE REPEAT changes the rate (1/16, 1/32, 1/4, 1/8) and leaves it on; it is strong while on and does not open PERFORM | `ui.repeat`, `ui.repeat_rate`, `Controller::repeat_tick`, the NOTE REPEAT LED | ✓ |
 | F-S30 | AUTO held (or on with SHIFT + AUTO, or REC armed) while the sequencer runs: an instrument knob turned is written as a lock of that parameter on the step the sequencer is at, replacing the lock it had; nothing is written without AUTO or REC, or when stopped; AUTO again turns it off; AUTO is faint while composing and strong while on | `Command::AddComponent` / `SetComponent` (`ParamLock`), `ui.auto`, the AUTO LED | ✓ |
 | F-S31 | SHIFT + LOCK saves the eight knobs of the selected track; LOCK puts them back, and does nothing where nothing was saved; each track has its own; LOCK is faint while composing and strong while the selected track has a snapshot | `lock_snap`, `EngineCommand::SetParam`, the LOCK LED | ✓ |
+| F-S32 | MACRO goes through the Brain, the sends of the mixer, the audio settings (inputs and outputs) and back to the steps of composing, one place for each press, and starts with the Brain from anywhere else; it is strong in those three places and faint elsewhere | `lights::macro_at`, `set_main`, `set_mode`, the MACRO LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

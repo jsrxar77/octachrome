@@ -31,11 +31,21 @@ pub struct Context<'a> {
     pub down: &'a HashSet<Button>,
 }
 
+/// Which of the places MACRO goes to the unit is in: 0 the Brain, 1 the sends of the mixer, 2 the inputs and outputs of the settings.
+pub fn macro_at(ui: &UiState) -> Option<u8> {
+    match ui.main {
+        Main::Instrument if ui.mode == Mode::Brain => Some(0),
+        Main::Mixer if ui.mixer.page >= 3 => Some(1),
+        Main::Settings if ui.settings.page == 1 => Some(2),
+        _ => None,
+    }
+}
+
 /// Every button that can have a function. Buttons not listed here have none yet, and stay dark.
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Macro, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -83,6 +93,8 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open
         // DUPLICATE copies steps, tracks and patterns, where there are some
+        // MACRO has a place to go from everywhere; it is strong while it is in one of its places
+        Macro => state(macro_at(ui).is_some()),
         Lock => if ui.main == Main::Instrument { state(ui.locked) } else { Light::Off },
         Auto => if ui.main == Main::Instrument { state(ui.auto) } else { Light::Off },
         Follow => if matches!(ui.main, Main::Instrument | Main::Pattern) { state(ui.follow) } else { Light::Off },
