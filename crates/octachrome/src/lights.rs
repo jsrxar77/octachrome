@@ -35,7 +35,7 @@ pub struct Context<'a> {
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -82,6 +82,7 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open
         // DUPLICATE copies steps, tracks and patterns, where there are some
+        Variation => if ui.main == Main::Instrument { Light::Dim } else { Light::Off },
         Duplicate => if composing || ui.main == Main::Pattern { Light::Dim } else { Light::Off },
         Events => if ui.main == Main::Instrument { state(ui.inspect_step.is_some()) } else { Light::Off },
         // The 4D encoder's sides: the theme in settings, the octave on the keyboard

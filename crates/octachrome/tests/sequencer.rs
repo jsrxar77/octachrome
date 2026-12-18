@@ -380,3 +380,26 @@ fn f_s26_shift_erase_replaces_what_rec_writes() {
     b.button_up(Button::Shift);
     assert!(!b.ui().replace, "the same again turns it off");
 }
+
+// F-S27: VARIATION varies the selected track a little: the velocities of its active steps move (never out of 1..127), some
+// get a chance, the steps that were off stay off, and the other tracks do not change; VARIATION is faint while composing.
+#[test]
+fn f_s27_variation_varies_the_track() {
+    use octachrome_seq::{step::StepComponent, Command};
+    let mut b = Bench::empty();
+    for i in 0..16u8 {
+        let s = octachrome_seq::step::Step { active: i % 2 == 0, velocity: 100, ..Default::default() };
+        b.app.handle.seq(Command::SetStep { track: 0, step: i, value: s });
+    }
+    let other = b.project().tracks[1].steps;
+    b.tick();
+    assert_ne!(b.leds().slots[button_slot(Button::Variation).unwrap()], 0, "VARIATION is lit while composing");
+    b.run_ms(7);
+    b.press(Button::Variation);
+    let t = &b.project().tracks[0];
+    assert!(t.steps.iter().take(16).any(|s| s.active && s.velocity != 100), "some velocity moved");
+    assert!(t.steps.iter().take(16).all(|s| (s.velocity as i32 - 100).abs() <= 12), "by at most 12");
+    assert!(t.steps.iter().take(16).enumerate().all(|(i, s)| s.active == (i % 2 == 0)), "no step switched on or off");
+    assert!(t.steps.iter().any(|s| s.components.iter().any(|c| matches!(c, StepComponent::Chance(75)))), "some step got a chance");
+    assert!(b.project().tracks[1].steps == other, "the other tracks stay");
+}

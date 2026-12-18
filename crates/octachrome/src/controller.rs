@@ -583,6 +583,10 @@ impl Controller {
             Button::Screen(8) if self.ui.main == Main::Instrument => self.ui.right_page = 3,
             Button::Screen(2) if self.ui.main == Main::Instrument => self.open_components(h),
             // EVENTS: the components of the last step touched, like button 2; pressed again, it closes them
+            // VARIATION: a little random variation of the selected track (velocity and chance)
+            Button::Variation if self.ui.main == Main::Instrument => {
+                h.seq(Command::Vary { track: self.ui.track as u8, seed: self.now });
+            }
             Button::Events if self.ui.main == Main::Instrument => {
                 if self.ui.inspect_step.is_some() {
                     self.ui.inspect_step = None;
