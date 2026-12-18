@@ -52,6 +52,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S26 | SHIFT + ERASE turns replace on and off without erasing anything; with REC armed and replace on, a note played over a step takes its place (components and other sounds go; notes struck within 300 ms still add up); ERASE is strong while replace is on; the top bar says `rpl` | `ui.replace`, `Controller::record`, the ERASE LED | ✓ |
 | F-S27 | VARIATION varies the selected track: each active step moves its velocity by up to 12 (within 1..127) and one in four without a chance gets CHANCE 75 %; steps that were off, and the other tracks, do not change; VARIATION is faint while composing | `Command::Vary`, `tracks[t].steps`, the VARIATION LED | ✓ |
 | F-S28 | FOLLOW (composing or PATTERN) turns on and off "what is shown follows what plays" (a pattern asked for is shown when it starts); SHIFT + FOLLOW cycles how REC rounds a note (nearest, down, up) and leaves FOLLOW as it was; FOLLOW is faint while composing and strong while on | `ui.follow`, `ui.quantize`, `Command::ShowPattern`, the FOLLOW LED | ✓ |
+| F-S29 | NOTE REPEAT (toggle) makes a pad held in PAD MODE or KEYBOARD sound again at the rate (1/16 at first; REC writes each one), several pads held sound one after the other, SHIFT + NOTE REPEAT changes the rate (1/16, 1/32, 1/4, 1/8) and leaves it on; it is strong while on and does not open PERFORM | `ui.repeat`, `ui.repeat_rate`, `Controller::repeat_tick`, the NOTE REPEAT LED | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

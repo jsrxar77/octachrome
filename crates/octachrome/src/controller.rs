@@ -179,6 +179,9 @@ pub struct Controller {
     rec_countin: Option<(u64, u8)>,
     /// Replace: the track, step and time of the last step REC wiped.
     rec_last: Option<(usize, usize, u64)>,
+    /// NOTE REPEAT: when the held pads sound next (0: not counting) and which of them.
+    rep_next: u64,
+    rep_idx: usize,
     /// DUPLICATE: what was touched first and is copied by the next touch.
     dup_src: Option<Dup>,
     /// When the last taps of TAP were, to work out a tempo.
@@ -471,7 +474,13 @@ impl Controller {
             Button::PadMode => self.toggle_mode(Mode::Pads, h),
             Button::Keyboard => self.toggle_mode(Mode::Keys, h),
             Button::Chords => self.toggle_mode(Mode::Brain, h),
-            Button::Perform | Button::NoteRepeat => self.toggle_mode(Mode::Punch, h),
+            Button::Perform => self.toggle_mode(Mode::Punch, h),
+            // NOTE REPEAT: a held pad sounds again and again, several held one after the other; SHIFT + it: the rate
+            Button::NoteRepeat if self.held.shift => self.ui.repeat_rate = (self.ui.repeat_rate + 1) % octachrome_ui::REPEAT_RATES.len(),
+            Button::NoteRepeat => {
+                self.ui.repeat = !self.ui.repeat;
+                self.rep_next = 0;
+            }
             // Main modes: SETTINGS toggles the settings view (both screens);
             // CHANNEL goes back to composing.
             Button::Settings => {
@@ -1619,6 +1628,41 @@ impl Controller {
         }
     }
 
+    /// NOTE REPEAT: while a pad is held in PAD MODE or KEYBOARD, its note sounds again every step of the rate (with several held,
+    /// one pad after the other, from the lowest: an arpeggio), and REC writes each one.
+    fn repeat_tick(&mut self, h: &mut EngineHandle) {
+        let held: Vec<usize> = (0..16).filter(|&p| self.held_notes[p].is_some()).collect();
+        if !self.ui.repeat || held.is_empty() || !matches!(self.ui.mode, Mode::Pads | Mode::Keys) || self.ui.main != Main::Instrument {
+            self.rep_next = 0;
+            self.rep_idx = 0;
+            return;
+        }
+        let per_beat = octachrome_ui::REPEAT_RATES[self.ui.repeat_rate_index()].1 as f32;
+        let interval = (60_000.0 / h.project.bpm.max(20.0) / per_beat) as u64;
+        if self.rep_next == 0 {
+            self.rep_next = self.now + interval;
+        }
+        if self.now < self.rep_next {
+            return;
+        }
+        self.rep_next += interval;
+        if self.rep_next <= self.now {
+            self.rep_next = self.now + interval;
+        }
+        let track = self.ui.track as u8;
+        for &p in &held {
+            if let Some(n) = self.held_notes[p] {
+                h.send(EngineCommand::LiveNote { track, note: n, velocity: 0.0, on: false });
+            }
+        }
+        self.rep_idx = (self.rep_idx + 1) % held.len();
+        if let Some(note) = self.held_notes[held[self.rep_idx]] {
+            let velocity = self.pad_velocity(0.8);
+            h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
+            self.record(h, note, velocity);
+        }
+    }
+
     /// REC: write a note played by hand into the selected track, at the step nearest to now. On a drum
     /// kit the sound's lane is switched on in that step (so several sounds can share it); anywhere
     /// else the step takes the note and the velocity, keeping its gate and components. Does nothing
@@ -2668,7 +2712,9 @@ impl Controller {
     }
 
     pub fn tick(&mut self, h: &mut EngineHandle, now_ms: u64) {
+        self.now = now_ms;
         self.ui.master = h.master;
+        self.repeat_tick(h);
         // What is shown follows what plays while the song goes: each track shows the pattern it is playing (it changes at the start of the
         // track's own loop, so the steps, PATTERN and the lights move by themselves, section after section).
         if Self::song_plays(h) || (self.ui.follow && h.status.playing.load(Relaxed)) {

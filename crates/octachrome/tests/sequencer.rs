@@ -444,3 +444,47 @@ fn f_s28_follow_shows_what_plays_and_shift_rounds() {
     }
     assert_eq!(b.ui().quantize, 0, "up, then nearest again");
 }
+
+// F-S29: NOTE REPEAT: a pad held in KEYBOARD sounds again at the rate (1/16 at first; REC writes every one), SHIFT + NOTE REPEAT
+// changes the rate and leaves it on, several pads held go one after the other, and it is strong while on.
+#[test]
+fn f_s29_note_repeat_sounds_the_held_pad_again() {
+    let mut b = Bench::empty();
+    b.press(Button::Group(6));
+    b.press(Button::Keyboard);
+    b.tick();
+    let faint = b.leds().slots[button_slot(Button::NoteRepeat).unwrap()];
+    b.press(Button::NoteRepeat);
+    b.tick();
+    assert!(b.ui().repeat);
+    assert_ne!(b.leds().slots[button_slot(Button::NoteRepeat).unwrap()], faint, "strong while on");
+    assert_eq!(b.ui().mode, octachrome_ui::Mode::Keys, "it does not open PERFORM any more");
+    b.press(Button::Rec);
+    b.press(Button::Play);
+    b.run_ms(100);
+    b.strike(0);
+    b.run_ms(1000);
+    b.release(0);
+    let active = |b: &Bench| b.project().tracks[6].steps.iter().filter(|s| s.active).count();
+    assert!(active(&b) >= 5, "held for a second, it was written again and again ({})", active(&b));
+    // one after the other: two pads held write two notes
+    b.press(Button::Stop);
+    b.press(Button::Stop);
+    b.app.handle.seq(octachrome_seq::Command::ClearTrack { track: 6 });
+    b.button_down(Button::Shift);
+    b.press(Button::NoteRepeat);
+    b.button_up(Button::Shift);
+    assert_eq!(b.ui().repeat_rate_index(), 3, "the rate went on to 1/32");
+    assert!(b.ui().repeat, "and it stays on");
+    b.press(Button::Play);
+    b.run_ms(100);
+    b.strike(0);
+    b.strike(4);
+    b.run_ms(1000);
+    b.release(0);
+    b.release(4);
+    let notes: std::collections::BTreeSet<u8> = b.project().tracks[6].steps.iter().filter(|s| s.active).map(|s| s.note).collect();
+    assert!(notes.contains(&48) && notes.contains(&52), "both notes were written: {notes:?}");
+    b.press(Button::NoteRepeat);
+    assert!(!b.ui().repeat, "again turns it off");
+}

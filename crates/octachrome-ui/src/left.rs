@@ -225,6 +225,9 @@ fn top_bar(
     if ui.replace && ui.rec {
         tag.push_str(" rpl");
     }
+    if ui.repeat && matches!(ui.mode, crate::Mode::Pads | crate::Mode::Keys) {
+        tag.push_str(&format!(" rpt{}", crate::REPEAT_RATES[ui.repeat_rate_index()].0.trim_start_matches("1/")));
+    }
     if ui.rec && ui.quantize != 0 {
         tag.push_str(if ui.quantize == 1 { " qdn" } else { " qup" });
     }
