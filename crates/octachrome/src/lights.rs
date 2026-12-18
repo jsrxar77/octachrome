@@ -6,7 +6,7 @@
 //! with the same three states.
 
 use octachrome_hw::Button;
-use octachrome_ui::{screen_buttons, Main, Mode, UiState};
+use octachrome_ui::{screen_buttons, Main, Mode, StripMode, UiState};
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub fn macro_at(ui: &UiState) -> Option<u8> {
 pub fn all() -> Vec<Button> {
     use Button::*;
     let mut v = vec![
-        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Macro, ArrowLeft, ArrowRight, Play, Stop, Restart, Select, JogLeft,
+        Shift, Rec, Tap, Tempo, Swing, Volume, FixedVel, Step, Chords, Perform, PadMode, Keyboard, NoteRepeat, ChannelMidi, Settings, File, PlugIn, Mixer, Browser, Sampling, Pattern, Scene, Arranger, Mute, Solo, Erase, Events, Duplicate, Variation, Follow, Auto, Lock, Macro, Pitch, Mod, Notes, ArrowLeft, ArrowRight, Play, Stop, Restart, Select, JogLeft,
         JogRight, JogUp, JogDown,
     ];
     v.extend((1..=8).map(Screen));
@@ -119,6 +119,9 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         ArrowRight => if pages(ui).iter().any(|&p| p > page_now(ui)) { Light::Dim } else { Light::Off },
         // MACRO has a place to go from everywhere; it is strong while it is in one of its places
         Macro => state(macro_at(ui).is_some()),
+        Pitch => state(ui.strip_mode == StripMode::Pitch),
+        Mod => state(ui.strip_mode == StripMode::Mod),
+        Notes => state(ui.strip_mode == StripMode::Notes),
         Lock => if ui.main == Main::Instrument { state(ui.locked) } else { Light::Off },
         Auto => if ui.main == Main::Instrument { state(ui.auto) } else { Light::Off },
         Follow => if matches!(ui.main, Main::Instrument | Main::Pattern) { state(ui.follow) } else { Light::Off },

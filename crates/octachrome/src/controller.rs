@@ -33,7 +33,7 @@ use octachrome_seq::{
     BrainMode, Chord, ChordKind, ChordType, Command, Division, FxKind, LfoShape, PlayMode, Scale, Step,
     StepComponent, TrackFx, LFO_TARGETS, MAX_COMPONENTS, TRACKS,
 };
-use octachrome_ui::{LeftPage, Main, Mode, NavKind, UiState, COMPONENT_PRESETS};
+use octachrome_ui::{LeftPage, Main, Mode, NavKind, StripMode, UiState, COMPONENT_PRESETS};
 use std::sync::atomic::Ordering::Relaxed;
 
 /// Where the player's presets are: next to the settings file, in `presets/`.
@@ -183,6 +183,8 @@ pub struct Controller {
     rep_next: u64,
     /// LOCK: the eight knobs of each track as SHIFT + LOCK left them (kept until the app closes).
     lock_snap: [Option<[f32; 8]>; TRACKS],
+    /// The note the Smart Strip is sounding in NOTES mode, and the track it sounds on.
+    strip_note: Option<(u8, u8)>,
     rep_idx: usize,
     /// DUPLICATE: what was touched first and is copied by the next touch.
     dup_src: Option<Dup>,
@@ -354,10 +356,54 @@ impl Controller {
             }
             ControlEvent::Strip { position } => {
                 self.ui.strip = position;
-                let v = position.map_or(0.0, |x| x * 2.0 - 1.0);
-                h.send(EngineCommand::MasterFilter(v));
+                self.strip_touch(position, h);
             }
         }
+    }
+
+    /// The Smart Strip under a finger (`None` = lifted): PITCH bends the track's pitch two semitones either way and springs back, MOD sweeps the
+    /// master filter (low-pass left, high-pass right), NOTES plays the notes of the scale along it, and REC writes them.
+    fn strip_touch(&mut self, position: Option<f32>, h: &mut EngineHandle) {
+        let track = self.ui.track as u8;
+        match self.ui.strip_mode {
+            StripMode::Mod => {
+                h.send(EngineCommand::MasterFilter(position.map_or(0.0, |x| x * 2.0 - 1.0)));
+            }
+            StripMode::Pitch => {
+                let semitones = position.map_or(0.0, |x| (x * 2.0 - 1.0) * 2.0);
+                h.send(EngineCommand::PitchBend { track, semitones });
+            }
+            StripMode::Notes => {
+                let want = position.map(|x| {
+                    let idx = (x.clamp(0.0, 1.0) * 14.0).round() as i32;
+                    let iv = h.project.brain.scale.intervals();
+                    (48 + h.project.brain.key as i32 + iv[(idx % 7) as usize] as i32 + 12 * (idx / 7)).clamp(0, 127) as u8
+                });
+                if want == self.strip_note.map(|(n, _)| n) {
+                    return;
+                }
+                if let Some((note, t)) = self.strip_note.take() {
+                    h.send(EngineCommand::LiveNote { track: t, note, velocity: 0.0, on: false });
+                }
+                if let Some(note) = want {
+                    let velocity = self.pad_velocity(0.8);
+                    h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
+                    self.strip_note = Some((note, track));
+                    self.record(h, note, velocity);
+                }
+            }
+        }
+    }
+
+    /// PITCH, MOD or NOTES: the strip changes what it does, so what the old mode was holding is let go first.
+    fn set_strip_mode(&mut self, m: StripMode, h: &mut EngineHandle) {
+        if m == self.ui.strip_mode {
+            return;
+        }
+        self.strip_touch(None, h);
+        h.send(EngineCommand::MasterFilter(0.0));
+        h.send(EngineCommand::PitchBend { track: self.ui.track as u8, semitones: 0.0 });
+        self.ui.strip_mode = m;
     }
 
     fn inspected<'a>(&self, h: &'a EngineHandle) -> Option<&'a Step> {
@@ -631,6 +677,9 @@ impl Controller {
             }
             // MACRO: the auxiliary places one after the other: the Brain, the sends of the mixer, the inputs and outputs of the audio
             // settings, and back to composing
+            Button::Pitch => self.set_strip_mode(if self.ui.strip_mode == StripMode::Pitch { StripMode::Mod } else { StripMode::Pitch }, h),
+            Button::Mod => self.set_strip_mode(StripMode::Mod, h),
+            Button::Notes => self.set_strip_mode(if self.ui.strip_mode == StripMode::Notes { StripMode::Mod } else { StripMode::Notes }, h),
             Button::Macro => match crate::lights::macro_at(&self.ui) {
                 None => {
                     self.set_main(Main::Instrument, h);
