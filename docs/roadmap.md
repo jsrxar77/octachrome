@@ -122,7 +122,7 @@ All the buttons of the unit work: nothing is left of this phase.
 - Effects: more on the sends (open question for Javi: which ones).
 - Samples: stereo recordings (the sampler plays mono; longer, thirty seconds, and naming a copied-in file are done).
 - MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
-- A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
+- A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio. Measured on the Mac (2026-12-18): a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums), against a block of 2.7 ms; the UI only `try_lock`s, so the audio thread waits at most one drawing. Tried and dropped: copying the whole instrument for the UI (`Clone`) overflows the stack, because the macro voice is several MB. What would work is that each of the seven instruments publishes the little state its drawing reads (the knobs, the scope, the playing notes) into a triple buffer: a change in every instrument, to be done with the Pi's measurement at hand (the cost on the Pi is not known).
 - Real-time priority for the audio thread on Linux (`audio_thread_priority`), and a latency measurement on the Pi 5.
 
 ## To try on the unit, all together
