@@ -125,6 +125,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
+**Choosing effects (2026-12-18):** SHIFT + PERFORM turns the sixteen pads of PERFORM into a chooser: the top bar says `pick`, a press changes the effect on the pad and the screen shows its new name and glyph at once; nothing sounds, so nothing can be left ringing. Every effect stays on some pad (a press swaps two), so the set is never smaller than sixteen.
+
 **Strip (2026-12-18):** the Smart Strip does one thing at a time, and the three buttons above it say which: MOD (the filter, where it starts), PITCH (a bend that springs back when the finger lifts) and NOTES (the scale laid along it). The chosen one is strong, the others faint; pressing PITCH or NOTES again goes back to MOD, so the strip is never left on something you cannot see.
 
 **Page (2026-12-18):** PAGE ◀ and PAGE ▶ are the screen buttons one at a time: faint where there is a page that way, dark where there is none (at the first page ◀ goes dark, at the last ▶), so they are also how you see you are at the end.

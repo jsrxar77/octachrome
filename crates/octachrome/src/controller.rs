@@ -534,6 +534,19 @@ impl Controller {
             Button::PadMode => self.toggle_mode(Mode::Pads, h),
             Button::Keyboard => self.toggle_mode(Mode::Keys, h),
             Button::Chords => self.toggle_mode(Mode::Brain, h),
+            Button::Perform if self.held.shift => {
+                // SHIFT + PERFORM: choose the effects of the pads (opens PERFORM if it is not open); again, back to playing them
+                if pressed {
+                    if self.ui.main == Main::Instrument && self.ui.mode == Mode::Punch && self.ui.punch_choose {
+                        self.ui.punch_choose = false;
+                    } else {
+                        if !(self.ui.main == Main::Instrument && self.ui.mode == Mode::Punch) {
+                            self.set_mode(Mode::Punch, h);
+                        }
+                        self.ui.punch_choose = true;
+                    }
+                }
+            }
             Button::Perform => self.toggle_mode(Mode::Punch, h),
             // NOTE REPEAT: a held pad sounds again and again, several held one after the other; SHIFT + it: the rate
             Button::NoteRepeat if self.held.shift => self.ui.repeat_rate = (self.ui.repeat_rate + 1) % octachrome_ui::REPEAT_RATES.len(),
@@ -868,6 +881,10 @@ impl Controller {
                         return;
                     }
                     // an effect of PERFORM is engaged and kept (the wheel is then its intensity); a second push lets it go
+                    if self.ui.mode == Mode::Punch && self.ui.punch_choose {
+                        self.punch_pad(octachrome_ui::nav_punch_slot(c as usize) as u8, PadEvent::Press, h);
+                        return;
+                    }
                     if self.ui.mode == Mode::Punch {
                         let slot = octachrome_ui::nav_punch_slot(c as usize);
                         if self.ui.punch.map(|(s, _)| s) == Some(slot) {
@@ -875,7 +892,7 @@ impl Controller {
                             h.send(EngineCommand::Punch(None, 0.0));
                         } else {
                             self.ui.punch = Some((slot, 0.5));
-                            h.send(EngineCommand::Punch(Some(PUNCH_SLOTS[slot].0), 0.5));
+                            h.send(EngineCommand::Punch(Some(PUNCH_SLOTS[self.ui.punch_effect(slot)].0), 0.5));
                         }
                         return;
                     }
@@ -1894,6 +1911,9 @@ impl Controller {
     /// A pad mode button: choose the pad mode, and go back to composing.
     fn set_mode(&mut self, m: Mode, h: &mut EngineHandle) {
         self.release_pads(h);
+        if m != Mode::Punch {
+            self.ui.punch_choose = false;
+        }
         self.ui.main = Main::Instrument;
         self.ui.left_page = LeftPage::Steps;
         self.ui.mode = m;
@@ -2219,7 +2239,19 @@ impl Controller {
 
     fn punch_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let slot = pad as usize;
-        let fx = PUNCH_SLOTS[slot].0;
+        if self.ui.punch_choose {
+            // choosing: a press gives the pad the next effect (SHIFT: the one before), swapping with the pad that had it, so the sixteen stay
+            if matches!(ev, PadEvent::Press | PadEvent::Strike(_)) && self.ui.punch.is_none() {
+                let mut perm = self.ui.punch_perm.unwrap_or(std::array::from_fn(|i| i as u8));
+                let to = if self.held.shift { (perm[slot] + 15) % 16 } else { (perm[slot] + 1) % 16 };
+                let other = perm.iter().position(|&e| e == to).unwrap_or(slot);
+                perm.swap(slot, other);
+                self.ui.punch_perm = Some(perm);
+                // a short sound of the new effect would need the strip; the name on the pad is the answer
+            }
+            return;
+        }
+        let fx = PUNCH_SLOTS[self.ui.punch_effect(slot)].0;
         match ev {
             PadEvent::Press => {
                 if self.ui.punch.map(|(s, _)| s) != Some(slot) {

@@ -225,6 +225,9 @@ fn top_bar(
     if ui.replace && ui.rec {
         tag.push_str(" rpl");
     }
+    if ui.punch_choose {
+        tag.push_str(" pick");
+    }
     if ui.locked {
         tag.push_str(" lock");
     }
@@ -840,7 +843,8 @@ fn fx_glyph(
 
 fn punch_view(fb: &mut FrameBuffer480x272, ui: &UiState, accent: Rgb565) {
     let t = theme();
-    for (i, &(fx, name)) in PUNCH_SLOTS.iter().enumerate() {
+    for i in 0..PUNCH_SLOTS.len() {
+        let (fx, name) = PUNCH_SLOTS[ui.punch_effect(i)];
         // pads laid out like the hardware: pad 0 bottom-left
         let (col, row) = ((i % 4) as f32, (3 - i / 4) as f32);
         let (x, y) = (12.0 + col * 116.0, 52.0 + row * 42.0);
@@ -990,7 +994,7 @@ pub fn left_footer(ui: &UiState, p: &Project) -> [FooterCell; 4] {
             FooterCell::new(
                 "fx",
                 ui.punch
-                    .map_or("-".into(), |(s, _)| PUNCH_SLOTS[s].1.to_lowercase()),
+                    .map_or("-".into(), |(s, _)| PUNCH_SLOTS[ui.punch_effect(s)].1.to_lowercase()),
                 None,
             ),
             FooterCell::new(

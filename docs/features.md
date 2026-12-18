@@ -59,6 +59,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-S33 | REC armed and playing, a pad of CHORDS writes its chord (degree and kind) into the slot of the progression that is sounding, keeping the slot's length; with REC off, or stopped, the progression stays | `Command::SetProgressionSlot`, `status.chord_slot`, `Controller::brain_pad` | ✓ |
 | F-S34 | PAGE ◀ and PAGE ▶ go to the previous and the next page of what is shown (the right screen, settings, the mixer) and stop at the ends; each is lit only where there is a page that way, dark where there are none | `lights::pages`, `lights::page_now`, `ui.right_page`, `settings.page`, `mixer.page`, the PAGE LEDs | ✓ |
 | F-S35 | PITCH, MOD and NOTES choose what the Smart Strip does (MOD, the filter, is where it starts; PITCH or NOTES again goes back to it); each is lit, the chosen one strongly; in NOTES, with REC armed and playing, a touch writes the note under the finger | `UiState.strip_mode`, `Controller::strip_touch`, `set_strip_mode`, the three LEDs | ✓ |
+| F-S36 | SHIFT + PERFORM opens PERFORM in choose: a pad press gives the pad the next effect (SHIFT: the one before), swapping so the sixteen stay, and sounds nothing; SHIFT + PERFORM again plays them, PERFORM alone goes back to STEP | `UiState.punch_choose`, `punch_perm`, `punch_effect`, `Controller::punch_pad`, top bar `pick` | ✓ |
 
 ## B · Brain (`tests/brain.rs`)
 

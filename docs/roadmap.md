@@ -6,7 +6,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## Done
 
-**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 55 done, 1 partial and 0 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
+**Buttons** (2026-12-17, [buttons.md](buttons.md)): of 56 rows, 56 done, 0 partial and 0 to do. Phase 10 finished the partial ones that were in use; phase 11 builds the rest.
 
 **Sequencer and structure**
 - Engine and sequencer with polymeter, Step Components, the Brain (key, scale, chords; tracks linked to it follow the chord) and Punch-in FX (PERFORM, also with the 4D).
@@ -112,9 +112,9 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ✓ (the knobs came with AUTO, the chords in phase 11) | ✓ 2026-12-17 |
 | 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first: it is the song step; with no song there is nothing to repeat | RESTART ◐ → ✓ | ✓ 2026-12-17 |
 
-## Phase 11 — The big buttons
+## Phase 11 — The big buttons ✓ 2026-12-18
 
-- SHIFT + PERFORM (choose the effects of the pads).
+All the buttons of the unit work: nothing is left of this phase.
 
 ## Phase 12 — Sound, instruments and engine
 
