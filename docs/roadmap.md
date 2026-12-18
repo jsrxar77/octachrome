@@ -122,7 +122,7 @@ All the buttons of the unit work: nothing is left of this phase.
 - Players: an arpeggio that takes its notes from the Brain's chord, and players on a drum kit (a roll).
 - Effects: more track effects and more on the sends (check the CPU on the Pi first), an LFO that follows the tempo, a second LFO.
 - Samples: stereo or longer recordings; naming a sound that was copied in as a file.
-- MIDI: a clock start that waits for the bar, the song position pointer out, aftertouch.
+- MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
 - Parameter locks with sample accuracy (today they apply at the start of the block, up to 2.7 ms early).
 - A triple-buffer snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio.
 - Real-time priority for the audio thread on Linux (`audio_thread_priority`), and a latency measurement on the Pi 5.

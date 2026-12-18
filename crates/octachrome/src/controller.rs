@@ -187,6 +187,8 @@ pub struct Controller {
     lock_snap: [Option<[f32; 8]>; TRACKS],
     /// The note the Smart Strip is sounding in NOTES mode, and the track it sounds on.
     strip_note: Option<(u8, u8)>,
+    /// The last aftertouch (0..=127) sent for each pad, so that only a change goes out.
+    pressure_sent: [u8; 16],
     rep_idx: usize,
     /// DUPLICATE: what was touched first and is copied by the next touch.
     dup_src: Option<Dup>,
@@ -1792,6 +1794,7 @@ impl Controller {
                 let velocity = self.pad_velocity(if let PadEvent::Strike(v) = ev { v } else { 0.8 });
                 h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
                 self.held_notes[p] = Some(note);
+                self.pressure_sent[p] = u8::MAX;
                 self.ui.pads_down[p] = true;
                 self.record(h, note, velocity);
             }
@@ -1800,6 +1803,14 @@ impl Controller {
                     h.send(EngineCommand::LiveNote { track, note, velocity: 0.0, on: false });
                 }
                 self.ui.pads_down[p] = false;
+            }
+            // the finger pressing harder on a held pad: channel aftertouch to the instrument (only the MIDI out sends it)
+            PadEvent::Pressure(v) if self.held_notes[p].is_some() => {
+                let value = (v.clamp(0.0, 1.0) * 127.0).round() as u8;
+                if value != self.pressure_sent[p] {
+                    self.pressure_sent[p] = value;
+                    h.send(EngineCommand::Pressure { track, value: v });
+                }
             }
             _ => {}
         }

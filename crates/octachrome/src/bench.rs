@@ -37,6 +37,8 @@ pub struct Bench {
     pub midi_log: Vec<(u64, Vec<u8>)>,
     /// Every MIDI real-time message (0xF8 clock, 0xFA start, 0xFC stop): (sample time, byte).
     pub sync_log: Vec<(u64, u8)>,
+    /// Every song position pointer (`0xF2`) that went out, in sixteenths.
+    pub spp_log: Vec<u16>,
 }
 
 impl Bench {
@@ -56,6 +58,7 @@ impl Bench {
             audio_r: Vec::new(),
             midi_log: Vec::new(),
             sync_log: Vec::new(),
+            spp_log: Vec::new(),
         }
     }
 
@@ -101,6 +104,9 @@ impl Bench {
         }
         while let Some(m) = self.sync.as_mut().and_then(|s| s.pop().ok()) {
             self.sync_log.push((m.sample_time, m.byte));
+            if m.byte == 0xF2 {
+                self.spp_log.push(m.data[0] as u16 | (m.data[1] as u16) << 7);
+            }
         }
     }
 
