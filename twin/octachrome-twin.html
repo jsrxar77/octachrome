@@ -525,6 +525,9 @@ const CARTS = {
   voice: { name: "VOICE", cat: "SYNTH",
     params: [["VOWEL",0,v=>"aeiou"[Math.min(4,Math.round(v*4))]],["SIZE",.5,v=>Math.round(v*100)+"%"],["BREATH",.1,v=>Math.round(v*100)+"%"],["VIBRATO",.35,v=>Math.round(v*100)+"%"],
              ["ATTACK",.4,v=>expMap(v,5,2000).toFixed(0)+"ms"],["RELEASE",.4,v=>expMap(v,20,3000).toFixed(0)+"ms"],["CHOIR",.4,v=>Math.round(v*100)+"%"],["LEVEL",.7,v=>Math.round(v*100)+"%"]] },
+  riser: { name: "RISER", cat: "FX",
+    params: [["DIR",0,v=>v<.5?"rise":"fall"],["TIME",.5,v=>expMap(v,100,8000).toFixed(0)+"ms"],["FROM",.3,v=>expMap(v,80,4000).toFixed(0)+"Hz"],["TO",.8,v=>expMap(v,800,16000).toFixed(0)+"Hz"],
+             ["RESO",.5,v=>Math.round(v*100)+"%"],["TONE",.2,v=>Math.round(v*100)+"%"],["IMPACT",.5,v=>Math.round(v*100)+"%"],["LEVEL",.7,v=>Math.round(v*100)+"%"]] },
   macro: { name: "MACRO", cat: "SYNTH",
     params: [["ENGINE",8.5/24,v=>MACRO_ENGINES[macroEngine(v)]],["HARMONICS",.5,v=>Math.round(v*100)+"%"],["TIMBRE",.5,v=>Math.round(v*100)+"%"],["MORPH",.5,v=>Math.round(v*100)+"%"],
              ["DECAY",.5,v=>Math.round(v*100)+"%"],["COLOR",.5,v=>Math.round(v*100)+"%"],["VARIANT",0,v=>Math.round(v*100)+"%"],["LEVEL",.8,v=>Math.round(v*100)+"%"]] },
@@ -729,6 +732,7 @@ function audition(t, note, vel, throttle) {
   else if (SLOTS[t] === "fm") playFm(t, at, note + BEND[t], vel, 0.25);
   else if (SLOTS[t] === "macro") playMacro(t, at, note + BEND[t], vel, 0.25);
   else if (SLOTS[t] === "pad") playPad(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "riser") playRiser(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "voice") playVoice(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "keys") playKeys(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "acid") playAcid(t, at, note + BEND[t], vel, 0.4);
@@ -960,6 +964,27 @@ function playVoice(t, time, note, vel, dur) {
   }
   if (p[2] > 0 && fx.noise) { const n = actx.createBufferSource(), g = actx.createGain(); n.buffer = fx.noise; n.loop = true; g.gain.value = p[2] * 0.9 * 0.5; n.connect(g).connect(mix); n.start(time); n.stop(end); }
 }
+// riser (crates/octachrome-cartridges/src/riser.rs): noise (and a little saw) through a band-pass that travels from FROM to TO, a one-shot that the note-off does not stop; IMPACT is a sub boom and a noise burst at the end of a rise or the start of a fall.
+function riserBoom(t, time, impact, level) {
+  const out = trackOut[t], o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.setValueAtTime(85, time); o.frequency.exponentialRampToValueAtTime(40, time + 0.3);
+  g.gain.setValueAtTime(impact * level * 1.2, time); g.gain.setTargetAtTime(0, time, 0.14); o.connect(g).connect(out); o.start(time); o.stop(time + 0.7);
+  if (fx.noise) { const n = actx.createBufferSource(), ng = actx.createGain(); n.buffer = fx.noise; ng.gain.setValueAtTime(impact * level * 0.6, time); ng.gain.setTargetAtTime(0, time, 0.05); n.connect(ng).connect(out); n.start(time); n.stop(time + 0.4); }
+}
+function playRiser(t, time, note, vel, dur) {
+  const p = PARAMS[t], out = trackOut[t], rising = p[0] < .5, T = expMap(p[1], 100, 8000) / 1000, from = expMap(p[2], 80, 4000), to = expMap(p[3], 800, 16000), level = p[7] * 0.4 * (0.5 + 0.5 * vel);
+  const bp = actx.createBiquadFilter(), amp = actx.createGain(), mix = actx.createGain(), end = time + T + 0.1;
+  bp.type = "bandpass"; bp.Q.value = 0.7 + p[4] * 14;
+  const f0 = rising ? from : to, f1 = rising ? to : from;
+  bp.frequency.setValueAtTime(f0, time); bp.frequency.exponentialRampToValueAtTime(f1, time + T);
+  amp.gain.setValueAtTime(rising ? 0.0001 : level, time);
+  if (rising) amp.gain.exponentialRampToValueAtTime(level, time + T); else amp.gain.exponentialRampToValueAtTime(0.0001, time + T);
+  amp.gain.setValueAtTime(0, end);
+  mix.gain.value = 1; mix.connect(bp).connect(amp).connect(out);
+  if (fx.noise) { const n = actx.createBufferSource(), g = actx.createGain(); n.buffer = fx.noise; n.loop = true; g.gain.value = (1 - 0.5 * p[5]) * 2.5; n.connect(g).connect(mix); n.start(time); n.stop(end); }
+  if (p[5] > 0) { const o = actx.createOscillator(), g = actx.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(f0, time); o.frequency.exponentialRampToValueAtTime(f1, time + T); g.gain.value = p[5] * 0.8; o.connect(g).connect(mix); o.start(time); o.stop(end); }
+  if (p[6] > 0) riserBoom(t, rising ? time + T : time, p[6], level * 2);
+}
 // macro: a WebAudio sketch of each engine family (the real DSP is the Plaits
 // port in Rust). harmonics/timbre/morph move each sketch's main controls;
 // decay and color drive a low-pass gate like the original.
@@ -1157,6 +1182,7 @@ function voice(t, at, note, vel, gate) {
   else if (SLOTS[t] === "fm") playFm(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "macro") playMacro(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "pad") playPad(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "riser") playRiser(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "voice") playVoice(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "keys") playKeys(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "acid") playAcid(t, at, note, v, Math.max(0.02, gate));
@@ -2082,8 +2108,16 @@ voice   | oo       | 1.00 0.50 0.05 0.35 0.40 0.40 0.40 0.70
 voice   | choir    | 0.10 0.45 0.10 0.50 0.65 0.65 0.95 0.65
 voice   | whisper  | 0.30 0.55 0.95 0.00 0.45 0.45 0.10 0.80
 voice   | giant    | 0.80 0.05 0.15 0.30 0.50 0.55 0.50 0.70
+riser   | build    | 0.00 0.60 0.30 0.80 0.50 0.20 0.70 0.70
+riser   | short    | 0.00 0.35 0.35 0.85 0.45 0.10 0.50 0.70
+riser   | long     | 0.00 0.80 0.20 0.80 0.60 0.30 0.80 0.65
+riser   | tonal    | 0.00 0.60 0.25 0.70 0.85 0.85 0.60 0.65
+riser   | fall     | 1.00 0.55 0.30 0.80 0.50 0.20 0.70 0.70
+riser   | downlift | 1.00 0.70 0.15 0.75 0.60 0.10 0.30 0.70
+riser   | wind     | 0.00 0.80 0.25 0.45 0.35 0.00 0.00 0.70
+riser   | hit      | 1.00 0.25 0.45 0.60 0.30 0.00 1.00 0.80
 `;
-const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid", keys: "keys", voice: "voice" };
+const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid", keys: "keys", voice: "voice", riser: "riser" };
 function factoryPresets(slot) {
   const inst = PRESET_NAMES[slot]; if (!inst) return [];
   return FACTORY_PRESETS_TEXT.split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).map(l => l.split("|").map(x => x.trim()))
@@ -2116,7 +2150,7 @@ function brRight(g) {
   if (UI.brNote) txt(g, UI.brNote, 30, 236, "mid", FG);
 }
 // ---- PLUG-IN: the instrument of the selected track (Controller::plugin_pad). The factory eight, then eight places for installed ones.
-const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true], ["keys", "keys", true], ["voice", "voice", true]];
+const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true], ["keys", "keys", true], ["voice", "voice", true], ["riser", "riser", true]];
 function plugPad(pad) { if (plugPut(UI.track, padToStep(pad))) { UI.page = 0; UI.main = "instrument"; UI.plugNote = ""; } }
 function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on track `t` (a pad of PLUG-IN, or a program change); false, with the reason, if it cannot
   const f = FACTORY_INSTRUMENTS[slot];
@@ -2772,6 +2806,7 @@ function drawRight(g) {
   else if (slot === "kick") kickArt(g, t, p);
   else if (slot === "fm") fmArt(g, t, p);
   else if (slot === "pad") padArt(g, t, p);
+  else if (slot === "riser") riserArt(g, t, p);
   else if (slot === "voice") voiceArt(g, t, p);
   else if (slot === "keys") keysArt(g, t, p);
   else if (slot === "acid") acidArt(g, t, p);
@@ -2988,6 +3023,16 @@ function voiceArt(g, t, p) {
   for (let i = 0; i <= 100; i++) { const u = i / 100, hz = 200 * Math.pow(20, u); let m = 0.04; for (let k = 0; k < 3; k++) { const r = Math.max(1e-3, hz / fm[k]); m += VOICE_GAINS[k] / Math.sqrt(1 + Math.pow((r - 1 / r) * VOICE_QS[k] * 0.5, 2)); } const px = sx + u * sw, py = sy + sh - Math.min(1, m / 2) * sh; i ? g.lineTo(px, py) : g.moveTo(px, py); }
   g.stroke(); for (let k = 0; k < 3; k++) dot(g, xOf(fm[k]), sy + sh + 8, 3.5, KC[k]);
   line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
+}
+// riser: the centre of the band against time (a rise climbs, a fall drops), a dot that travels along it and the ring of the impact (crates/octachrome-cartridges/src/riser.rs `draw_ui`).
+function riserArt(g, t, p) {
+  const rising = p[0] < .5, from = expMap(p[2], 80, 4000), to = expMap(p[3], 800, 16000), T = expMap(p[1], 100, 8000);
+  const sx = 40, sy = 62, sw = 400, sh = 128, yOf = hz => sy + sh - clamp(Math.log(hz / 80) / Math.log(200), 0, 1) * sh, hzAt = u => from * Math.pow(to / from, rising ? u : 1 - u);
+  line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
+  g.strokeStyle = KC[0]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 80; i++) { const u = i / 80; i ? g.lineTo(sx + u * sw, yOf(hzAt(u))) : g.moveTo(sx + u * sw, yOf(hzAt(u))); } g.stroke();
+  const u = (performance.now() % (T + 700)) / T, uu = Math.min(1, u); dot(g, sx + uu * sw, yOf(hzAt(uu)), 6, KC[2]);
+  const bt = rising ? (u - 1) * T / 700 : u * T / 700, r0 = 6 + p[6] * 10, r = bt >= 0 && bt < 1 ? r0 + bt * 40 : r0, bx = clamp(rising ? sx + sw : sx, sx + r, sx + sw - r), by = yOf(to);
+  g.strokeStyle = KC[6]; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke();
 }
 // pad: seven ramps side by side (DETUNE spreads them, MIX sets the middle one against the six around it), a dot climbing each at its own speed;
 // on the right the filter's curve and the envelope of a note (crates/octachrome-cartridges/src/super_pad.rs `draw_ui`).
