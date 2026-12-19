@@ -528,6 +528,15 @@ const CARTS = {
   riser: { name: "RISER", cat: "FX",
     params: [["DIR",0,v=>v<.5?"rise":"fall"],["TIME",.5,v=>expMap(v,100,8000).toFixed(0)+"ms"],["FROM",.3,v=>expMap(v,80,4000).toFixed(0)+"Hz"],["TO",.8,v=>expMap(v,800,16000).toFixed(0)+"Hz"],
              ["RESO",.5,v=>Math.round(v*100)+"%"],["TONE",.2,v=>Math.round(v*100)+"%"],["IMPACT",.5,v=>Math.round(v*100)+"%"],["LEVEL",.7,v=>Math.round(v*100)+"%"]] },
+  poly: { name: "POLY", cat: "SYNTH",
+    params: [["WAVE",0.2,v=>Math.round(v*100)+"%"],["SUB",0.3,v=>Math.round(v*100)+"%"],["CUTOFF",0.45,v=>expMap(v,80,12000).toFixed(0)+"Hz"],["ENV",0.4,v=>Math.round(v*100)+"%"],
+             ["ATTACK",0.25,v=>expMap(v,2,3000).toFixed(0)+"ms"],["RELEASE",0.4,v=>expMap(v,20,4000).toFixed(0)+"ms"],["CHORUS",0.5,v=>Math.round(v*100)+"%"],["LEVEL",0.7,v=>Math.round(v*100)+"%"]] },
+  wind: { name: "WIND", cat: "SYNTH",
+    params: [["TUBE",0.1,v=>Math.round(v*100)+"%"],["BREATH",0.3,v=>Math.round(v*100)+"%"],["BRIGHT",0.5,v=>Math.round(v*100)+"%"],["VIBRATO",0.4,v=>Math.round(v*100)+"%"],
+             ["ATTACK",0.4,v=>expMap(v,8,1000).toFixed(0)+"ms"],["RELEASE",0.35,v=>expMap(v,30,2000).toFixed(0)+"ms"],["TONGUE",0.4,v=>Math.round(v*100)+"%"],["LEVEL",0.7,v=>Math.round(v*100)+"%"]] },
+  bow: { name: "BOW", cat: "STRINGS",
+    params: [["POSITION",0.4,v=>Math.round(v*100)+"%"],["PRESSURE",0.45,v=>Math.round(v*100)+"%"],["BODY",0.5,v=>Math.round(v*100)+"%"],["VIBRATO",0.45,v=>Math.round(v*100)+"%"],
+             ["ATTACK",0.45,v=>expMap(v,10,2500).toFixed(0)+"ms"],["RELEASE",0.4,v=>expMap(v,40,3000).toFixed(0)+"ms"],["SECTION",0.4,v=>Math.round(v*100)+"%"],["LEVEL",0.7,v=>Math.round(v*100)+"%"]] },
   macro: { name: "MACRO", cat: "SYNTH",
     params: [["ENGINE",8.5/24,v=>MACRO_ENGINES[macroEngine(v)]],["HARMONICS",.5,v=>Math.round(v*100)+"%"],["TIMBRE",.5,v=>Math.round(v*100)+"%"],["MORPH",.5,v=>Math.round(v*100)+"%"],
              ["DECAY",.5,v=>Math.round(v*100)+"%"],["COLOR",.5,v=>Math.round(v*100)+"%"],["VARIANT",0,v=>Math.round(v*100)+"%"],["LEVEL",.8,v=>Math.round(v*100)+"%"]] },
@@ -733,6 +742,9 @@ function audition(t, note, vel, throttle) {
   else if (SLOTS[t] === "macro") playMacro(t, at, note + BEND[t], vel, 0.25);
   else if (SLOTS[t] === "pad") playPad(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "riser") playRiser(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "poly") playPoly(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "wind") playWind(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "bow") playBow(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "voice") playVoice(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "keys") playKeys(t, at, note + BEND[t], vel, 0.4);
   else if (SLOTS[t] === "acid") playAcid(t, at, note + BEND[t], vel, 0.4);
@@ -987,6 +999,55 @@ function playRiser(t, time, note, vel, dur) {
   if (p[5] > 0) for (const d of [-6, 6]) { const o = actx.createOscillator(), g = actx.createGain(); o.type = "sawtooth"; o.frequency.value = 440 * Math.pow(2, (note - 69) / 12); o.detune.value = d; g.gain.value = p[5] * 0.8; o.connect(g).connect(mix); o.start(time); o.stop(end); } // at the note, so it is in key
   if (p[6] > 0) riserBoom(t, rising ? time + T : time, p[6], level * 2);
 }
+// poly (crates/octachrome-cartridges/src/poly.rs): a saw that becomes a pulse, a square an octave under it, a four-pole low-pass opened by an envelope and a stereo chorus.
+const pulseWave = () => pulseWave.w || (pulseWave.w = actx.createPeriodicWave(new Float32Array(33), Float32Array.from({ length: 33 }, (_, k) => k ? 2 / (k * Math.PI) * (1 - Math.cos(2 * Math.PI * k * 0.39)) / 1.6 : 0)));
+function playPoly(t, time, note, vel, dur) {
+  const p = PARAMS[t], out = trackOut[t], f = 440 * Math.pow(2, (note - 69) / 12), att = expMap(p[4], 2, 3000) / 1000, rel = expMap(p[5], 20, 4000) / 1000, stop = time + Math.max(dur, att), end = stop + rel * 1.5 + 0.1;
+  const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), amp = actx.createGain(), hz = expMap(p[2], 80, 12000) * Math.pow(2, (note - 60) / 24), top = Math.min(16000, hz * Math.pow(2, p[3] * 5 * (0.35 + 0.65 * vel)));
+  for (const f of [f1, f2]) { f.type = "lowpass"; f.frequency.setValueAtTime(hz, time); f.frequency.exponentialRampToValueAtTime(top, time + att * 1.2); f.frequency.setTargetAtTime(hz * Math.pow(top / hz, 0.4), time + att * 1.2, 0.3); }
+  f1.Q.value = -5; f2.Q.value = 0.5;
+  const lvl = p[7] * 0.3 * (0.35 + 0.65 * vel); amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(lvl, time + att); amp.gain.setTargetAtTime(0, stop, rel / 6.9);
+  const add = (wave, fr, g) => { if (g <= 0) return; const o = actx.createOscillator(), gg = actx.createGain(); if (wave === "pulse") o.setPeriodicWave(pulseWave()); else o.type = wave; o.frequency.value = fr; gg.gain.value = g; o.connect(gg).connect(f1); o.start(time); o.stop(end); };
+  add("sawtooth", f, 1 - p[0]); add("pulse", f, p[0] * 0.8); add("square", f / 2, p[1] * 0.55);
+  f1.connect(f2).connect(amp); const dry = actx.createGain(); dry.gain.value = 1 - 0.35 * p[6]; amp.connect(dry).connect(out);
+  if (p[6] > 0) [1, -1].forEach(side => { const d = actx.createDelay(0.02), g = actx.createGain(), pan = actx.createStereoPanner(), l = actx.createOscillator(), lg = actx.createGain(); d.delayTime.value = 0.0042; l.type = "triangle"; l.frequency.value = 0.6; lg.gain.value = 0.0015 * side; l.connect(lg).connect(d.delayTime); g.gain.value = 0.75 * p[6]; pan.pan.value = side; amp.connect(d).connect(g).connect(pan).connect(out); l.start(time); l.stop(end); });
+}
+// wind (crates/octachrome-cartridges/src/wind.rs): twelve harmonics, those of an open tube (a flute) or of a closed one (a clarinet), and air through the tube's resonances. The twin does not slur.
+const WIND_OPEN = [1, .5, .26, .12, .07, .035, .02, .012, .007, .004, .002, .001], WIND_CLOSED = [1, .03, .62, .06, .4, .1, .24, .1, .15, .07, .1, .04];
+function windHarmonics(tube, bright, blow) {
+  const tilt = Math.min(1.1, 0.45 + 0.75 * bright * (0.45 + 0.55 * blow)), h = WIND_OPEN.map((o, k) => (o + (WIND_CLOSED[k] - o) * tube) * Math.pow(tilt, k)), n = Math.hypot(...h);
+  return h.map(a => a / n);
+}
+function playWind(t, time, note, vel, dur) {
+  const p = PARAMS[t], out = trackOut[t], f = 440 * Math.pow(2, (note - 69) / 12), att = expMap(p[4], 8, 1000) / 1000, rel = expMap(p[5], 30, 2000) / 1000, stop = time + Math.max(dur, att), end = stop + rel * 1.5 + 0.1;
+  const lvl = p[7] * 0.3 * (0.3 + 0.7 * vel), env = actx.createGain(), o = actx.createOscillator(), tone = actx.createGain();
+  env.gain.setValueAtTime(0, time); env.gain.linearRampToValueAtTime(lvl, time + att); env.gain.setTargetAtTime(0, stop, rel / 6.9); env.connect(out);
+  o.setPeriodicWave(actx.createPeriodicWave(new Float32Array(13), Float32Array.from([0, ...windHarmonics(p[0], p[2], vel)]), { disableNormalization: true }));
+  o.frequency.value = f; o.detune.setValueAtTime(-35 * p[6], time); o.detune.setTargetAtTime(0, time, 0.028); tone.gain.value = 1 - 0.7 * p[1] * p[1]; o.connect(tone).connect(env);
+  const v = actx.createOscillator(), vg = actx.createGain(), va = actx.createGain(); v.frequency.value = 5.1; vg.gain.setValueAtTime(0, time + att); vg.gain.linearRampToValueAtTime(18 * p[3], time + att + 0.5); v.connect(vg).connect(o.detune); va.gain.value = 0.15 * p[3]; v.connect(va).connect(tone.gain);
+  for (const x of [o, v]) { x.start(time); x.stop(end); }
+  if (fx.noise) [1, 2 + p[0], 3 + 2 * p[0]].forEach((m, k) => {
+    const n = actx.createBufferSource(), b = actx.createBiquadFilter(), g = actx.createGain(); n.buffer = fx.noise; n.loop = true; b.type = "bandpass"; b.frequency.value = Math.min(18000, f * m); b.Q.value = [10, 8, 6][k];
+    const air = p[1] * 2.4 * [1, .8, .6][k]; g.gain.setValueAtTime(air + p[6] * 2, time); g.gain.setTargetAtTime(air, time, 0.028); n.connect(b).connect(g).connect(env); n.start(time); n.stop(end);
+  });
+}
+// bow (crates/octachrome-cartridges/src/bow.rs): the saw of a bowed string less itself a little later (where the bow stands), a low-pass (how hard it presses), the five resonances of the body and up to three players.
+const BOW_MODES = [[280, .16, .9], [460, .14, .8], [560, .14, .7], [1150, .35, .5], [2600, .5, .8]], bowAt = v => 0.24 * Math.pow(0.045 / 0.24, v), bowBody = v => Math.pow(0.38, 1 - v);
+function playBow(t, time, note, vel, dur) {
+  const p = PARAMS[t], out = trackOut[t], f = 440 * Math.pow(2, (note - 69) / 12), att = expMap(p[4], 10, 2500) / 1000, rel = expMap(p[5], 40, 3000) / 1000, stop = time + Math.max(dur, att), end = stop + rel * 1.5 + 0.1;
+  const beta = bowAt(p[0]), im = new Float32Array(41), re = new Float32Array(41); for (let k = 1; k <= 40; k++) { const a = 2 * Math.PI * k * beta; im[k] = (1 - 0.8 * Math.cos(a)) / k; re[k] = -0.8 * Math.sin(a) / k; }
+  const wave = actx.createPeriodicWave(re, im), lp = actx.createBiquadFilter(), amp = actx.createGain(), others = p[6] * 0.9, lvl = p[7] * 0.65 * (0.3 + 0.7 * vel) / Math.sqrt(1 + 2 * others * others);
+  lp.type = "lowpass"; lp.Q.value = -2; lp.frequency.value = Math.min(14000, 700 * Math.pow(2, 3.6 * p[1] + 0.5 * (note - 60) / 12) * (0.4 + 0.6 * vel));
+  amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(lvl, time + att); amp.gain.setTargetAtTime(0, stop, rel / 6.9);
+  [0, 1, 2].forEach(k => {
+    if (k && others < 0.01) return;
+    const o = actx.createOscillator(), g = actx.createGain(), pan = actx.createStereoPanner(), v = actx.createOscillator(), vg = actx.createGain(); o.setPeriodicWave(wave); o.frequency.value = f; o.detune.value = [0, 9, -9][k] * p[6]; g.gain.value = k ? others : 1; pan.pan.value = [0, .7, -.7][k] * p[6];
+    v.frequency.value = [5.2, 5.7, 4.8][k]; vg.gain.setValueAtTime(0, time + att * 0.6); vg.gain.linearRampToValueAtTime(32 * p[3], time + att * 0.6 + 0.6); v.connect(vg).connect(o.detune); o.connect(g).connect(pan).connect(lp); for (const x of [o, v]) { x.start(time); x.stop(end); }
+  });
+  if (fx.noise) { const n = actx.createBufferSource(), g = actx.createGain(); n.buffer = fx.noise; n.loop = true; g.gain.setValueAtTime(p[1] * 0.25, time); g.gain.setTargetAtTime(p[1] * 0.05, time, 0.035); n.connect(g).connect(lp); n.start(time); n.stop(end); }
+  const dry = actx.createGain(); dry.gain.value = 0.35; lp.connect(amp); amp.connect(dry).connect(out);
+  BOW_MODES.forEach(([hz, k, g]) => { const b = actx.createBiquadFilter(), gg = actx.createGain(); b.type = "bandpass"; b.frequency.value = hz * bowBody(p[2]); b.Q.value = 1 / k; gg.gain.value = g; amp.connect(b).connect(gg).connect(out); });
+}
 // macro: a WebAudio sketch of each engine family (the real DSP is the Plaits
 // port in Rust). harmonics/timbre/morph move each sketch's main controls;
 // decay and color drive a low-pass gate like the original.
@@ -1185,6 +1246,9 @@ function voice(t, at, note, vel, gate) {
   else if (SLOTS[t] === "macro") playMacro(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "pad") playPad(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "riser") playRiser(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "poly") playPoly(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "wind") playWind(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "bow") playBow(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "voice") playVoice(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "keys") playKeys(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "acid") playAcid(t, at, note, v, Math.max(0.02, gate));
@@ -2121,8 +2185,32 @@ riser   | fall     | 1.00 0.55 0.30 0.80 0.50 0.20 0.70 0.70
 riser   | downlift | 1.00 0.70 0.15 0.75 0.60 0.10 0.30 0.70
 riser   | wind     | 0.00 0.80 0.25 0.45 0.35 0.00 0.00 0.70
 riser   | hit      | 1.00 0.25 0.45 0.60 0.30 0.00 1.00 0.80
+poly    | brass    | 0.10 0.25 0.35 0.55 0.35 0.35 0.45 0.70
+poly    | strings  | 0.55 0.10 0.60 0.10 0.65 0.60 0.90 0.70
+poly    | pluck    | 0.30 0.40 0.30 0.50 0.00 0.30 0.40 0.75
+poly    | glass    | 0.85 0.00 0.75 0.15 0.10 0.55 0.75 0.65
+poly    | velvet   | 0.00 0.45 0.35 0.10 0.50 0.60 0.60 0.80
+poly    | fanfare  | 0.00 0.50 0.45 0.65 0.25 0.30 0.30 0.65
+poly    | organ    | 1.00 0.70 0.55 0.00 0.05 0.15 0.65 0.65
+poly    | night    | 0.70 0.55 0.28 0.30 0.70 0.75 0.80 0.80
+wind    | flute    | 0.05 0.30 0.50 0.45 0.40 0.35 0.40 0.70
+wind    | alto     | 0.00 0.50 0.35 0.50 0.50 0.45 0.30 0.75
+wind    | clarinet | 1.00 0.12 0.55 0.15 0.35 0.30 0.20 0.65
+wind    | shaku    | 0.15 0.80 0.60 0.70 0.45 0.45 0.90 0.75
+wind    | ocarina  | 0.00 0.15 0.05 0.35 0.30 0.30 0.30 0.75
+wind    | reed     | 0.75 0.20 0.90 0.30 0.30 0.30 0.35 0.60
+wind    | whistle  | 0.00 0.40 0.20 0.20 0.15 0.25 0.70 0.75
+wind    | air      | 0.30 1.00 0.40 0.20 0.70 0.70 0.20 0.85
+bow     | violin   | 0.45 0.50 1.00 0.55 0.40 0.35 0.00 0.70
+bow     | cello    | 0.35 0.45 0.00 0.45 0.45 0.40 0.00 0.70
+bow     | section  | 0.40 0.45 0.70 0.45 0.55 0.50 0.85 0.65
+bow     | cinema   | 0.25 0.35 0.20 0.40 0.75 0.70 1.00 0.75
+bow     | tasto    | 0.00 0.20 0.50 0.30 0.55 0.50 0.40 0.80
+bow     | bridge   | 1.00 0.70 0.85 0.10 0.40 0.35 0.30 0.65
+bow     | spicc    | 0.40 0.60 0.60 0.10 0.00 0.15 0.60 0.70
+bow     | rosin    | 0.55 0.95 0.25 0.35 0.25 0.35 0.15 0.60
 `;
-const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid", keys: "keys", voice: "voice", riser: "riser" };
+const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid", keys: "keys", voice: "voice", riser: "riser", poly: "poly", wind: "wind", bow: "bow" };
 function factoryPresets(slot) {
   const inst = PRESET_NAMES[slot]; if (!inst) return [];
   return FACTORY_PRESETS_TEXT.split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).map(l => l.split("|").map(x => x.trim()))
@@ -2154,8 +2242,8 @@ function brRight(g) {
   [["tap a pad", "loads that preset"], ["shift + tap", "saves the knobs into your presets"], ["erase + tap twice", "erases one of yours"]].forEach(([a, b], k) => { txt(g, a, 30, 76 + k * 50, "mid", FG); txt(g, b, 30, 102 + k * 50, "m", DIM); });
   if (UI.brNote) txt(g, UI.brNote, 30, 236, "mid", FG);
 }
-// ---- PLUG-IN: the instrument of the selected track (Controller::plugin_pad). The factory eight, then eight places for installed ones.
-const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true], ["keys", "keys", true], ["voice", "voice", true], ["riser", "riser", true]];
+// ---- PLUG-IN: the instrument of the selected track (Controller::plugin_pad). Sixteen places, all with an instrument in them.
+const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true], ["keys", "keys", true], ["voice", "voice", true], ["riser", "riser", true], ["poly", "poly", true], ["wind", "wind", true], ["bow", "bow", true]];
 function plugPad(pad) { if (plugPut(UI.track, padToStep(pad))) { UI.page = 0; UI.main = "instrument"; UI.plugNote = ""; } }
 function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on track `t` (a pad of PLUG-IN, or a program change); false, with the reason, if it cannot
   const f = FACTORY_INSTRUMENTS[slot];
@@ -2812,6 +2900,9 @@ function drawRight(g) {
   else if (slot === "fm") fmArt(g, t, p);
   else if (slot === "pad") padArt(g, t, p);
   else if (slot === "riser") riserArt(g, t, p);
+  else if (slot === "poly") polyArt(g, t, p);
+  else if (slot === "wind") windArt(g, t, p);
+  else if (slot === "bow") bowArt(g, t, p);
   else if (slot === "voice") voiceArt(g, t, p);
   else if (slot === "keys") keysArt(g, t, p);
   else if (slot === "acid") acidArt(g, t, p);
@@ -3015,6 +3106,38 @@ function keysArt(g, t, p) {
   for (let i = 0; i <= 60; i++) { const u = i / 60 * 2 - 1; const px = cx + (u + 1) / 2 * cw, py = cy + ch / 2 - Math.tanh(u * k * 0.5) / Math.tanh(k * 0.5) * ch * 0.45; i ? g.lineTo(px, py) : g.moveTo(px, py); }
   g.stroke();
   for (let s = 0; s < 2; s++) { const a = performance.now() / 1000 * 3 + s * Math.PI; dot(g, 330 + s * 74, 176, 10 + (Math.sin(a) * .5 + .5) * 18 * p[6], KC[6]); }
+}
+// poly: the wave (a saw that becomes a pulse, with the chorus as its shadows) over the sub, the filter at rest and as far as the envelope opens it, and the envelope (crates/octachrome-cartridges/src/poly.rs `draw_ui`).
+function artPath(g, n, at, c, lw) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); for (let i = 0; i <= n; i++) { const [x, y] = at(i / n); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+function polyArt(g, t, p) {
+  const clock = performance.now() / 1000, w = 0.5 - 0.22 * (0.5 - 0.5 * Math.cos(clock * 0.55 * Math.PI * 2)), roll = clock * 0.12, saw = x => 2 * (x - Math.floor(x)) - 1;
+  const osc = u => { const q = u * 2 + roll; return saw(q) * (1 - p[0]) + (saw(q) - saw(q + w)) * p[0] * 0.8; }, shape = (dx, dy, c, lw) => artPath(g, 208, u => [24 + u * 208 + dx, 112 + dy - osc(u) * 34], c, lw), far = p[6] * 9;
+  line(g, 24, 112, 232, 112, FAINT, 1);
+  if (far > 0.5) { g.globalAlpha = 0.45; shape(far, -far * 0.6, KC[6], 1.5); shape(-far, far * 0.6, KC[6], 1.5); g.globalAlpha = 1; }
+  shape(0, 0, KC[0], 3); artPath(g, 208, u => [24 + u * 208, 188 - ((u + roll * 0.5) % 1 < 0.5 ? 1 : -1) * 18 * p[1]], KC[1], 2);
+  const curve = cut => u => { const r = Math.pow(2, (u - cut) * 7.2), m = 1 / Math.hypot(1 - r * r, 0.95 * r) / Math.sqrt(1 + r * r); return [262 + u * 186, 128 - clamp(m * 0.62, 0, 1) * 66]; }, top = Math.min(1, p[2] + p[3] * 0.69);
+  g.globalAlpha = 0.6; artPath(g, 93, curve(top), KC[3], 1.5); g.globalAlpha = 1; artPath(g, 93, curve(p[2]), KC[2], 2.5); dot(g, 262 + p[2] * 186, 136, 3.5, KC[2]); dot(g, 262 + top * 186, 136, 3.5, KC[3]);
+  const T = ms => Math.log(1 + ms), a = T(expMap(p[4], 2, 3000)), r = T(expMap(p[5], 20, 4000)), k = 178 / (a + T(300) + r), xa = 266 + a * k, xs = xa + T(300) * k;
+  g.strokeStyle = "#1e1e1e"; g.lineWidth = 1; g.strokeRect(262, 150, 186, 60); g.strokeStyle = FG; g.lineWidth = 2; g.beginPath(); g.moveTo(266, 206); g.lineTo(xa, 154); g.lineTo(xs, 154); g.lineTo(xs + r * k, 206); g.stroke(); dot(g, xa, 154, 3, KC[4]);
+}
+// wind: the tube with the air that goes in, its far end open (a flute) or closed (a clarinet), the wave inside and the twelve harmonics (crates/octachrome-cartridges/src/wind.rs `draw_ui`).
+function windArt(g, t, p) {
+  const clock = performance.now() / 1000, x0 = 92, x1 = 440, y0 = 96, half = 24, shut = half * p[0], h = windHarmonics(p[0], p[2], 0.8), swing = Math.sin(clock * 3) * (1 + 0.3 * p[3] * Math.sin(clock * 5.1 * Math.PI * 2));
+  for (const s of [-1, 1]) { line(g, x0, y0 + s * half, x1, y0 + s * half, FG, 2.5); line(g, x1, y0 + s * half, x1, y0 + s * (half - shut), KC[0], 3); }
+  g.strokeStyle = FAINT; g.lineWidth = 1.5; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x0 + 120 + k * 38, y0 - half, 4, 0, Math.PI * 2); g.stroke(); }
+  for (const s of [-1, 1]) { g.globalAlpha = s > 0 ? 1 : 0.45; artPath(g, 100, u => { let y = 0; for (let k = 0; k < 5; k++) y += h[k] * Math.sin((k + 1) * u * Math.PI * (2 - 0.5 * p[0])); return [x0 + u * (x1 - x0), y0 - clamp(y * 15 * swing * s, 3 - half, half - 3)]; }, KC[0], 2); } g.globalAlpha = 1;
+  for (let k = 0; k < 2 + Math.floor(p[1] * 16); k++) { const u = (clock * (0.5 + 0.05 * (k % 4)) + k * 0.618) % 1; dot(g, 28 + u * 62, y0 + ((k * 7 % 11) / 10 - 0.5) * 34 * (1 - u * 0.75), 2, KC[1]); }
+  g.strokeStyle = KC[6]; g.lineWidth = 2; g.beginPath(); g.arc(x0, y0, 6 + 12 * p[6], 0, Math.PI * 2); g.stroke();
+  g.lineCap = "round"; h.forEach((a, k) => line(g, 92 + k * 29.5, 200 - a * 50, 92 + k * 29.5, 200, KC[2], 8)); g.lineCap = "butt"; line(g, 86, 205, x1, 205, FAINT, 1);
+}
+// bow: the string with the corner that travels round it, the bow where POSITION puts it, and the answer of the body (crates/octachrome-cartridges/src/bow.rs `draw_ui`).
+function bowArt(g, t, p) {
+  const clock = performance.now() / 1000, x0 = 36, x1 = 444, y0 = 98, shake = 1 + 0.35 * p[3] * Math.sin(clock * 5.2 * Math.PI * 2), scale = bowBody(p[2]);
+  line(g, x0, y0 - 24, x0, y0 + 24, FG, 4); line(g, x1, y0 - 14, x1, y0 + 14, FAINT, 3);
+  for (let k = 2; k >= 0; k--) { if (k && p[6] < 0.05) continue; const u = (clock * (0.55 + 0.03 * k) + k * 0.21) % 1, x = u < 0.5 ? u * 2 : 2 - u * 2, y = y0 + (u < 0.5 ? -1 : 1) * 4 * x * (1 - x) * 26 * shake; g.globalAlpha = k ? 0.35 + 0.45 * p[6] : 1; g.strokeStyle = k ? KC[6] : KC[0]; g.lineWidth = k ? 1.5 : 2.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + x * (x1 - x0), y); g.lineTo(x1, y0); g.stroke(); } g.globalAlpha = 1;
+  const bx = x0 + bowAt(p[0]) * (x1 - x0) * 1.6, st = Math.sin(clock * 1.1) * 12; line(g, bx - 5, y0 - 46 + st, bx + 5, y0 + 46 + st, KC[1], 2.5 + 5 * p[1]);
+  artPath(g, 136, u => { const hz = 60 * Math.pow(100, u); let m = 0; for (const [f, k, a] of BOW_MODES) { const r = hz / (f * scale); m += a * k / Math.hypot(1 / r - r, k); } return [x0 + u * 408, 208 - Math.min(1, 0.06 + m * 0.6) * 54]; }, KC[2], 2.5);
+  for (const [f] of BOW_MODES) dot(g, x0 + clamp(Math.log(f * scale / 60) / Math.log(100), 0, 1) * 408, 214, 3, KC[2]);
 }
 // voice: a mouth (its opening the first formant, its width the second), the breath as dots round it, and the three formants as three peaks (crates/octachrome-cartridges/src/voice.rs `draw_ui`).
 function voiceArt(g, t, p) {

@@ -156,7 +156,7 @@ fn f_c17_the_midi_page_chooses_the_input() {
 }
 
 // F-M05: a program change puts the instrument of that place of PLUG-IN on the track (the selected one, or the channel's with "by channel"),
-// a place with nothing in it changes nothing, and the pitch wheel bends what plays (two semitones at the ends).
+// a number past the sixteen changes nothing, and the pitch wheel bends what plays (two semitones at the ends).
 #[test]
 fn f_m05_program_change_picks_the_instrument() {
     let mut b = Bench::empty();
@@ -166,7 +166,10 @@ fn f_m05_program_change_picks_the_instrument() {
     b.midi_in(&[0xC0, 4]);
     assert_eq!(b.instrument(0).as_deref(), Some("sampler"));
     b.midi_in(&[0xC0, 15]);
-    assert_eq!(b.instrument(0).as_deref(), Some("sampler"), "an empty place changes nothing");
+    assert_eq!(b.instrument(0).as_deref(), Some("bow"), "the last place");
+    b.midi_in(&[0xC0, 4]);
+    b.midi_in(&[0xC0, 16]);
+    assert_eq!(b.instrument(0).as_deref(), Some("sampler"), "a number past the sixteen changes nothing");
     b.app.ctl.settings.midi_by_channel = true;
     b.midi_in(&[0xC0 | 3, 2]); // channel 4: track D
     assert_eq!(b.instrument(3).as_deref(), Some("FmBass"));

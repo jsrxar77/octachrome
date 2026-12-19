@@ -13,6 +13,9 @@ pub mod midi_out;
 pub mod presets;
 pub mod resonator;
 pub mod sampler;
+pub mod poly;
+pub mod wind;
+pub mod bow;
 pub mod riser;
 pub mod voice;
 pub mod keys;
@@ -30,6 +33,9 @@ pub use midi_out::{MidiMessage, MidiOutBridge};
 pub use resonator::Resonator;
 pub use sampler::Sampler;
 pub use super_pad::SuperPad;
+pub use poly::Poly;
+pub use wind::Wind;
+pub use bow::Bow;
 pub use riser::Riser;
 pub use voice::VoiceSynth;
 pub use keys::Keys;
@@ -39,7 +45,7 @@ use octachrome_cartridge::InstrumentCartridge;
 
 /// Every built-in cartridge, by name, for the slot browser.
 pub fn builtin_names() -> &'static [&'static str] {
-    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "pad", "acid", "keys", "voice", "riser"]
+    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"]
 }
 
 /// Construct a built-in audio cartridge by name. (MidiOutBridge is created
@@ -55,6 +61,9 @@ pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
         "granular" => Some(Box::new(Granular::new())),
         "pad" => Some(Box::new(SuperPad::new())),
         "riser" => Some(Box::new(Riser::new())),
+        "poly" => Some(Box::new(Poly::new())),
+        "wind" => Some(Box::new(Wind::new())),
+        "bow" => Some(Box::new(Bow::new())),
         "voice" => Some(Box::new(VoiceSynth::new())),
         "keys" => Some(Box::new(Keys::new())),
         "acid" => Some(Box::new(Acid::new())),

@@ -63,7 +63,7 @@ def preset_rows():
         if line.strip() and not line.startswith("#"):
             p = [x.strip() for x in line.split("|")]
             by.setdefault(p[0], []).append(p[1])
-    names = [("drums", "drums"), ("KickSyn", "KickSyn"), ("FmBass", "FmBass"), ("resonator", "resonator"), ("sampler", "sampler"), ("macro", "macro"), ("pad", "pad"), ("acid", "acid"), ("keys", "keys"), ("voice", "voice"), ("riser", "riser")]
+    names = [("drums", "drums"), ("KickSyn", "KickSyn"), ("FmBass", "FmBass"), ("resonator", "resonator"), ("sampler", "sampler"), ("macro", "macro"), ("pad", "pad"), ("acid", "acid"), ("keys", "keys"), ("voice", "voice"), ("riser", "riser"), ("poly", "poly"), ("wind", "wind"), ("bow", "bow")]
     return "\n".join(f"  <tr><td>{label}</td><td>{', '.join(by.get(key, []))}</td></tr>" for label, key in names)
 
 # ---- the parts every page shares -----------------------------------------------------------------------------------

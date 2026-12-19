@@ -123,10 +123,10 @@ fn stamp_of(path: &std::path::Path) -> Option<SampleStamp> {
     Some((path.to_path_buf(), m.len(), m.modified().unwrap_or(std::time::UNIX_EPOCH)))
 }
 
-/// The instruments in the order of the PLUG-IN pads: the factory eight (the top two rows), from the most guttural to the most refined,
-/// and then the first of the player's eight places, which comes with the pad already in it (2026-12-18). The name shown, the name the
+/// The instruments in the order of the PLUG-IN pads: the first eight (the top two rows), from the most guttural to the most refined, and
+/// the eight that came after (2026-12-18 and 19), which fill the sixteen places. The name shown, the name the
 /// registry knows, and whether it exists yet.
-pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 13] = [
+pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 16] = [
     ("drums", "drums", true),
     ("KickSyn", "KickSyn", true),
     ("FmBass", "FmBass", true),
@@ -140,6 +140,9 @@ pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 13] = [
     ("keys", "keys", true),
     ("voice", "voice", true),
     ("riser", "riser", true),
+    ("poly", "poly", true),
+    ("wind", "wind", true),
+    ("bow", "bow", true),
 ];
 
 /// The notes of a chord, ascending from its root in the octave below middle C (C3 = 48).
@@ -1325,7 +1328,7 @@ impl Controller {
         self.ui.plugs = (0..16)
             .map(|i| match FACTORY_INSTRUMENTS.get(i) {
                 Some((name, _, built)) => (name.to_string(), *built),
-                None => (String::new(), false), // the places for installed instruments start empty
+                None => (String::new(), false),
             })
             .collect();
         let now = h.slots[self.ui.track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name));

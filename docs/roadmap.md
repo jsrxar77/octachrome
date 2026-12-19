@@ -21,6 +21,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 - The eight factory instruments, from the most guttural to the most refined: drums (8 sounds in 8 lanes), KickSyn, FmBass, resonator (from Rings), sampler, granular (from the grain scheduler of Clouds), macro (24 engines from the Plaits code, MIT) and the MIDI out. PLUG-IN puts any of them on a track.
 - The pad (2026-12-18): a polyphonic supersaw in the ninth place of PLUG-IN, six notes, eight presets, from the published measurements of the JP-8000's oscillator (F-A35, F-A36, F-I08). Not heard on the unit yet.
 - riser (2026-12-18): a one-shot noise sweep, a rise or a fall with an impact, in the thirteenth place of PLUG-IN, eight presets (F-A43, F-A44). Not heard on the unit yet.
+- poly, wind and bow (2026-12-19): a warm analogue polyphonic synthesiser, a blown tube and bowed strings, eight presets each; they fill the sixteen places of PLUG-IN (F-A45 to F-A50, F-I02). Not heard on the unit yet.
 - voice (2026-12-18): a formant voice that sings vowels, four notes, in the twelfth place of PLUG-IN, eight presets (F-A41, F-A42). Not heard on the unit yet.
 - keys (2026-12-18): a drawbar organ and an electric piano with tines, eight notes, in the eleventh place of PLUG-IN, eight presets (F-A39, F-A40). Not heard on the unit yet.
 - acid (2026-12-18): a mono bass and lead with resonant filter, accent and slide, in the tenth place of PLUG-IN, eight presets (F-A37, F-A38). Not heard on the unit yet.
@@ -125,6 +126,10 @@ All the buttons of the unit work: nothing is left of this phase.
 
 - A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio: decided 2026-12-18 to wait for the Pi's measurement. Measured on the Mac: a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums) against a block of 2.7 ms, and the UI only `try_lock`s. Copying the instrument for the UI overflows the stack (the macro voice is several MB); the way is for each instrument to publish the little state its drawing reads into a triple buffer.
 - Pi 5: measure the latency and the glitches with the audio thread at real-time priority (done in code, 2026-12-18, but never run on a Pi: the first line of the log on the Pi says `audio: real-time priority` or why not).
+
+## Next — A bank of sixteen for installed instruments (asked by Javi on 2026-12-19)
+
+The sixteen places of PLUG-IN are full. Installed instruments ([instruments.md §3](instruments.md), stages 2 and 3) get a second bank of sixteen, reached from PLUG-IN. To design first: how the bank is chosen and shown, and the form of the packages.
 
 ## To try on the unit, all together
 
