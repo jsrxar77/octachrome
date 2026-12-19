@@ -116,13 +116,9 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 
 All the buttons of the unit work: nothing is left of this phase.
 
-## Phase 12 — Sound, instruments and engine
+## Phase 12 — Sound, instruments and engine ✓ 2026-12-18 (decided by Javi: instruments stay in code, no more send effects, the outside start stays immediate, recordings stay mono)
 
-- Instruments: load them as a separate package from `cartridges/` (stage 2 of [instruments.md](instruments.md)) for the eight places of installed instruments; a kit of reusable drawings in `octachrome-gfx` (oscilloscope, envelope, polar waveform). Open question for Javi (2026-12-18), not started: Rust has no stable ABI between compilations, so a package would have to speak a C interface (a table of functions: `process`, parameters, `draw_ui`, state) loaded with `libloading`, and loading a native library runs its code with the whole machine's rights. Is that the road, or are instruments added in code only (stage 1) for now? The drawing kit waits for it, since nothing would use it yet.
-- Effects: more on the sends (open question for Javi: which ones).
-- Samples: stereo recordings (the sampler plays mono; longer, thirty seconds, and naming a copied-in file are done).
-- MIDI: a clock start that waits for the bar (open question for Javi: what "the bar" is for a start that comes from outside).
-- A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio. Measured on the Mac (2026-12-18): a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums), against a block of 2.7 ms; the UI only `try_lock`s, so the audio thread waits at most one drawing. Tried and dropped: copying the whole instrument for the UI (`Clone`) overflows the stack, because the macro voice is several MB. What would work is that each of the seven instruments publishes the little state its drawing reads (the knobs, the scope, the playing notes) into a triple buffer: a change in every instrument, to be done with the Pi's measurement at hand (the cost on the Pi is not known).
+- A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio: decided 2026-12-18 to wait for the Pi's measurement. Measured on the Mac: a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums) against a block of 2.7 ms, and the UI only `try_lock`s. Copying the instrument for the UI overflows the stack (the macro voice is several MB); the way is for each instrument to publish the little state its drawing reads into a triple buffer.
 - Pi 5: measure the latency and the glitches with the audio thread at real-time priority (done in code, 2026-12-18, but never run on a Pi: the first line of the log on the Pi says `audio: real-time priority` or why not).
 
 ## To try on the unit, all together

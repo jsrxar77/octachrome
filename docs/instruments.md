@@ -34,7 +34,7 @@ In three stages, from the simplest to the most open:
 | Stage | How | For whom | Status |
 | :-- | :-- | :-- | :-- |
 | **1. In code** | A Rust crate that implements `InstrumentCartridge` and is registered in `builtin_names()` / `create()` (`crates/octachrome-cartridges/src/lib.rs`). Compiled with Octachrome. It can wrap MIT-licensed C/C++ code (like macro) | Us and anyone who knows Rust | ◐ (contract and list done; choosing them with PLUG-IN is missing) |
-| **2. Separate package** | The instrument is compiled as a library (`.so` on the Pi, `.dylib` on Mac) and copied to a `cartridges/` folder. Octachrome loads it at start-up | Anyone who programs, without touching Octachrome | ○ |
+| **2. Separate package** (decided 2026-12-18: not for now, instruments are added in code) | The instrument is compiled as a library (`.so` on the Pi, `.dylib` on Mac) and copied to a `cartridges/` folder. Octachrome loads it at start-up | Anyone who programs, without touching Octachrome | ○ |
 | **3. Without compiling** | Instruments described in a patch language (for example Faust or a format of our own) that Octachrome converts | People who design sound but do not program | ○ (to investigate) |
 
 **Drawing kit:** `octachrome-gfx` already has what the drawings need (smoothed circles, arcs, lines and boxes, the Jost typeface, theme and per-knob colours). Later a small library of reusable drawings is added: oscilloscope, envelope, polar waveform, keyboard, waves. That way a new instrument looks good without designing everything from scratch.
