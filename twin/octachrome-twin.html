@@ -516,6 +516,9 @@ const CARTS = {
   pad: { name: "PAD", cat: "SYNTH",
     params: [["DETUNE",.45,v=>Math.round(v*100)+"%"],["MIX",.55,v=>Math.round(v*100)+"%"],["CUTOFF",.72,v=>expMap(v,100,16000).toFixed(0)+"Hz"],["RESONANCE",.15,v=>Math.round(v*100)+"%"],
              ["ATTACK",.35,v=>expMap(v,2,4000).toFixed(0)+"ms"],["RELEASE",.45,v=>expMap(v,20,4000).toFixed(0)+"ms"],["SPREAD",.7,v=>Math.round(v*100)+"%"],["LEVEL",.7,v=>Math.round(v*100)+"%"]] },
+  acid: { name: "ACID", cat: "SYNTH",
+    params: [["WAVE",0,v=>v<.5?"saw":"square"],["CUTOFF",.35,v=>expMap(v,60,8000).toFixed(0)+"Hz"],["RESONANCE",.6,v=>Math.round(v*100)+"%"],["ENV MOD",.6,v=>Math.round(v*100)+"%"],
+             ["DECAY",.4,v=>expMap(v,30,1500).toFixed(0)+"ms"],["ACCENT",.6,v=>Math.round(v*100)+"%"],["SLIDE",.3,v=>expMap(v,5,300).toFixed(0)+"ms"],["LEVEL",.7,v=>Math.round(v*100)+"%"]] },
   macro: { name: "MACRO", cat: "SYNTH",
     params: [["ENGINE",8.5/24,v=>MACRO_ENGINES[macroEngine(v)]],["HARMONICS",.5,v=>Math.round(v*100)+"%"],["TIMBRE",.5,v=>Math.round(v*100)+"%"],["MORPH",.5,v=>Math.round(v*100)+"%"],
              ["DECAY",.5,v=>Math.round(v*100)+"%"],["COLOR",.5,v=>Math.round(v*100)+"%"],["VARIANT",0,v=>Math.round(v*100)+"%"],["LEVEL",.8,v=>Math.round(v*100)+"%"]] },
@@ -720,6 +723,7 @@ function audition(t, note, vel, throttle) {
   else if (SLOTS[t] === "fm") playFm(t, at, note + BEND[t], vel, 0.25);
   else if (SLOTS[t] === "macro") playMacro(t, at, note + BEND[t], vel, 0.25);
   else if (SLOTS[t] === "pad") playPad(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "acid") playAcid(t, at, note + BEND[t], vel, 0.4);
 }
 // sampler (crates/octachrome-cartridges/src/sampler.rs): the eight sounds that come with it, made the same way (the twin has no folder of the player's own).
 const LOOP_NAMES = ["one shot", "loop", "slices 8", "slices 16", "hits"]; // Sampler: `loop` is also the slices
@@ -881,6 +885,26 @@ function playPad(t, time, note, vel, dur) {
     g.gain.value = k === 3 ? cg : sg; pan.pan.value = (k / 6 * 2 - 1) * p[6];
     o.connect(g).connect(pan).connect(vcf); o.start(time); o.stop(end);
   });
+}
+// acid (crates/octachrome-cartridges/src/acid.rs): a saw or a square through two low-passes whose cutoff is swept by a decaying envelope on every note;
+// a note that starts while the one before still sounds slides into it, and a hard note (velocity over 85 %) is an accent.
+const ACID_LAST = {};
+function playAcid(t, time, note, vel, dur) {
+  const p = PARAMS[t], out = trackOut[t], f = 440 * Math.pow(2, (note - 69) / 12);
+  const base = expMap(p[1], 60, 8000), env = p[3], acc = vel >= 0.85, accAmt = p[5], dec = expMap(p[4], 30, 1500);
+  const slide = ACID_LAST[t] && time < ACID_LAST[t].end && time >= ACID_LAST[t].start;
+  const osc = actx.createOscillator(), f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), amp = actx.createGain();
+  osc.type = p[0] < .5 ? "sawtooth" : "square";
+  if (slide) { osc.frequency.setValueAtTime(ACID_LAST[t].hz, time); osc.frequency.setTargetAtTime(f, time, expMap(p[6], 5, 300) / 1000 / 3); } else osc.frequency.value = f;
+  f1.type = "lowpass"; f2.type = "lowpass"; f1.Q.value = (p[2] + (acc ? 0.25 * accAmt : 0)) * 18; f2.Q.value = 0.5;
+  const top = Math.min(16000, base * Math.pow(2, env * (acc ? 1 + accAmt : 1) * 4));
+  if (!slide) { for (const fl of [f1, f2]) { fl.frequency.setValueAtTime(top, time); fl.frequency.setTargetAtTime(base, time, tau(dec * (acc ? 0.5 : 1))); } }
+  else { for (const fl of [f1, f2]) fl.frequency.setValueAtTime(base, time); }
+  const lvl = p[7] * (0.6 + 0.4 * vel) * (acc ? 1 + 0.4 * accAmt : 1) * 0.5;
+  amp.gain.setValueAtTime(0, time); amp.gain.linearRampToValueAtTime(lvl, time + 0.002); amp.gain.setTargetAtTime(0, time + dur, 0.01);
+  osc.connect(f1).connect(f2).connect(amp).connect(out);
+  osc.start(time); osc.stop(time + dur + 0.2);
+  ACID_LAST[t] = { hz: f, start: time, end: time + dur };
 }
 // macro: a WebAudio sketch of each engine family (the real DSP is the Plaits
 // port in Rust). harmonics/timbre/morph move each sketch's main controls;
@@ -1079,6 +1103,7 @@ function voice(t, at, note, vel, gate) {
   else if (SLOTS[t] === "fm") playFm(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "macro") playMacro(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "pad") playPad(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "acid") playAcid(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "drums") playDrums(t, at, note, v);
   else playMidiPreview(t, at, note, v, Math.max(0.02, gate));
   for (let k = saved.length - 1; k >= 0; k--) p[saved[k][0]] = saved[k][1];
@@ -1977,8 +2002,16 @@ pad     | huge     | 0.85 0.80 0.85 0.10 0.50 0.70 1.00 0.65
 pad     | hollow   | 0.10 0.00 0.50 0.50 0.55 0.65 0.40 0.75
 pad     | stab     | 0.45 0.55 0.65 0.35 0.05 0.25 0.70 0.75
 pad     | dark     | 0.30 0.50 0.28 0.45 0.60 0.80 0.70 0.80
+acid    | classic  | 0.00 0.35 0.60 0.60 0.40 0.60 0.30 0.70
+acid    | squelch  | 0.00 0.25 0.85 0.75 0.35 0.70 0.30 0.65
+acid    | deep     | 1.00 0.20 0.45 0.50 0.50 0.40 0.20 0.75
+acid    | screamer | 0.00 0.45 0.95 0.85 0.30 0.85 0.40 0.60
+acid    | rubber   | 1.00 0.30 0.70 0.65 0.45 0.60 0.80 0.70
+acid    | short    | 0.00 0.40 0.65 0.70 0.10 0.65 0.10 0.70
+acid    | sub      | 1.00 0.10 0.30 0.30 0.60 0.30 0.20 0.80
+acid    | dirty    | 0.00 0.55 0.80 0.55 0.25 0.90 0.50 0.60
 `;
-const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad" };
+const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid" };
 function factoryPresets(slot) {
   const inst = PRESET_NAMES[slot]; if (!inst) return [];
   return FACTORY_PRESETS_TEXT.split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).map(l => l.split("|").map(x => x.trim()))
@@ -2011,7 +2044,7 @@ function brRight(g) {
   if (UI.brNote) txt(g, UI.brNote, 30, 236, "mid", FG);
 }
 // ---- PLUG-IN: the instrument of the selected track (Controller::plugin_pad). The factory eight, then eight places for installed ones.
-const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true]];
+const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true]];
 function plugPad(pad) { if (plugPut(UI.track, padToStep(pad))) { UI.page = 0; UI.main = "instrument"; UI.plugNote = ""; } }
 function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on track `t` (a pad of PLUG-IN, or a program change); false, with the reason, if it cannot
   const f = FACTORY_INSTRUMENTS[slot];
@@ -2667,6 +2700,7 @@ function drawRight(g) {
   else if (slot === "kick") kickArt(g, t, p);
   else if (slot === "fm") fmArt(g, t, p);
   else if (slot === "pad") padArt(g, t, p);
+  else if (slot === "acid") acidArt(g, t, p);
   else if (slot === "macro") macroArt(g, t, p);
   else if (slot === "drums") drumsArt(g, t, p);
   else if (slot === "resonator") resonatorArt(g, t, p);
@@ -2832,6 +2866,22 @@ function kickArt(g, t, p) {
 // FmBass: a carrier planet with a modulator moon. Ratio sets how fast the moon
 // orbits, index how close and how big; the output waveform is drawn in polar
 // form around the planet.
+// acid: the wave, the filter's curve with the cutoff marker that the envelope sweeps on every note, and the sweep itself (crates/octachrome-cartridges/src/acid.rs `draw_ui`).
+function acidArt(g, t, p) {
+  const sq = p[0] >= .5, wx = 24, wy = 70, ww = 200, wh = 110;
+  g.strokeStyle = KC[0]; g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i <= 120; i++) { const u = i / 120 * 2, ph = u % 1, y = sq ? (ph < .5 ? 1 : -1) : 2 * ph - 1; const px = wx + i / 120 * ww, py = wy + wh / 2 - y * wh * .38; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  g.stroke(); line(g, wx, wy + wh / 2, wx + ww, wy + wh / 2, FAINT, 1);
+  const fx = 256, fy = 62, fw = 196, fh = 70, q = 0.5 + p[2] * 6, hit = A.hit[t] || 0;
+  const swept = clamp(p[1] + hit * p[3] * 0.5, 0, 1);
+  g.strokeStyle = KC[1]; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= fw / 2; i++) { const u = i * 2 / fw, r = Math.max(0.001, u / Math.max(0.02, swept)), mag = 1 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(r / q, 2)); const y = fy + fh - clamp(0.1 + 0.4 * Math.min(mag, 2.4), 0, 1) * fh; i ? g.lineTo(fx + i * 2, y) : g.moveTo(fx + i * 2, y); }
+  g.stroke(); dot(g, fx + swept * fw, fy + 4, 4, KC[2]);
+  const sx = 256, sy = 150, sw = 196, sh = 60;
+  g.strokeStyle = KC[3]; g.lineWidth = 2; g.beginPath();
+  for (let i = 0; i <= sw / 2; i++) { const u = i * 2 / sw, y = Math.exp(-u * (6 - p[4] * 4)) * (0.15 + 0.85 * p[3]); const py = sy + sh - clamp(y, 0, 1) * sh; i ? g.lineTo(sx + i * 2, py) : g.moveTo(sx + i * 2, py); }
+  g.stroke(); line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
+}
 // pad: seven ramps side by side (DETUNE spreads them, MIX sets the middle one against the six around it), a dot climbing each at its own speed;
 // on the right the filter's curve and the envelope of a note (crates/octachrome-cartridges/src/super_pad.rs `draw_ui`).
 function padArt(g, t, p) {
