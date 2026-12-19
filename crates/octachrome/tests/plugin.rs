@@ -22,8 +22,10 @@ fn f_i01_a_pad_puts_the_instrument_on_the_track() {
     assert_eq!(b.ui().main, Main::Plugin);
     assert_eq!(b.ui().plugs.len(), 16);
     assert_eq!(b.ui().plug_current, Some(3), "the resonator is the fourth factory instrument");
+    let n = octachrome::controller::FACTORY_INSTRUMENTS.len();
     assert_eq!(b.ui().plugs[8], ("pad".to_string(), true), "the first place of the player's row comes with the pad in it");
-    assert!(b.ui().plugs[9..].iter().all(|p| !p.1 && p.0.is_empty()), "the other places for installed ones are empty");
+    assert!(b.ui().plugs[8..n].iter().all(|p| p.1 && !p.0.is_empty()), "the instruments that come after the eight are built");
+    assert!(b.ui().plugs[n..].iter().all(|p| !p.1 && p.0.is_empty()), "the other places for installed ones are empty");
     b.tap(pad_of(0)); // drums
     assert_eq!(b.ui().main, Main::Instrument, "choosing goes back to composing");
     assert_eq!(name_of(&b, 3).as_deref(), Some("drums"));
@@ -43,7 +45,7 @@ fn f_i02_empty_places_change_nothing() {
     let mut b = Bench::demo();
     b.press(Button::Group(3));
     b.press(Button::PlugIn);
-    b.tap(pad_of(10)); // an empty place
+    b.tap(pad_of(15)); // an empty place (the last)
     assert!(b.ui().plug_note.starts_with("empty"));
     assert_eq!(b.ui().main, Main::Plugin);
     assert_eq!(name_of(&b, 3).as_deref(), Some("resonator"));
@@ -179,4 +181,26 @@ fn f_i08_the_pad_is_the_ninth_place_and_plays_from_a_step() {
     assert!(b.status().note_count[5].load(std::sync::atomic::Ordering::Relaxed) > before);
     let to = b.now_ms();
     assert!(b.rms_db(to - 2500, to) > -50.0, "the sound is heard: {} dB", b.rms_db(to - 2500, to));
+}
+
+// F-I09: the instruments that come after the eight (pad, acid, ...) are chosen from PLUG-IN, play from a step, have two pages and
+// eight presets in BROWSER. Each is tried on an empty track.
+#[test]
+fn f_i09_the_extra_instruments_are_chosen_and_play() {
+    let n = octachrome::controller::FACTORY_INSTRUMENTS.len();
+    for slot in 9..n {
+        let want = octachrome::controller::FACTORY_INSTRUMENTS[slot].1;
+        let mut b = Bench::empty();
+        b.press(Button::Group(5));
+        b.press(Button::PlugIn);
+        b.tap(pad_of(slot));
+        assert_eq!(name_of(&b, 5).as_deref(), Some(want), "place {} puts {want} on the track", slot + 1);
+        assert!(b.ui().has_second, "{want} has a second page");
+        assert_eq!(octachrome_cartridges::presets::factory(want).len(), 8, "{want} has eight presets");
+        b.tap(0);
+        b.press(Button::Play);
+        b.run_ms(2500);
+        let to = b.now_ms();
+        assert!(b.rms_db(to - 2500, to) > -60.0, "{want} is heard: {} dB", b.rms_db(to - 2500, to));
+    }
 }
