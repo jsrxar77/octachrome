@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- A new instrument, riser: a one-shot sweep of noise, a rise or a fall with an impact, in the thirteenth place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, voice: a formant voice that sings vowels, four notes, in the twelfth place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, keys: a drawbar organ and an electric piano with tines, eight notes, in the eleventh place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, acid: a mono bass and lead with a resonant filter, accent and slide, in the tenth place of PLUG-IN, with eight presets and its explanation in the manual.
