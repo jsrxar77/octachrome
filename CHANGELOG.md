@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Changed
+- The eight styles have colour and not only space: their tracks had almost nothing but reverb and delay. Now a slow phaser turns the electric piano of house, the arpeggio of trance and the cloud of ambient; drive dirties the acid of techno, the reese of dnb and the log drum of amapiano; crush ages the cut voice of garage and the kit of lo-fi. Each track keeps its level, and the melodic ones keep their echo or their room from the shared sends.
 - The eight songs in eight styles are made again. Each keeps its style and has the newest instruments, other chords in its last part, bars that change, and a moment of its own: a choir that opens the drop of house, an acid that opens until it screams in techno, a chopped voice that answers the bass in garage, strings alone before the drop of dnb, a supersaw and a last drop a tone higher in trance, a flute over the log drum in amapiano, a choir from nothing in ambient, a clarinet in lo-fi. The balance is new: the kick covered the melodies.
 - **daybreak** is composed again from the first bar: 76 bars at 126, every note in key (the first version put minor chords over major ones, which is why it sounded out of tune), a sung melody, a choir that opens in the breakdown, patterns that hardly repeat and a last chorus a tone higher.
 - The pad stays in tune: DETUNE reaches 65 cents instead of almost two semitones, and its filter opens with the note.

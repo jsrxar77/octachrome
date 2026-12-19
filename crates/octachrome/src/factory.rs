@@ -374,7 +374,8 @@ fn techno_song(p: &mut Project) {
     pad.players.chord = ChordType::Brain;
     p.tracks[F].fx = TrackFx { kind: FxKind::Reverb, a: 220, b: 150, c: 110 };
     p.tracks[H].brain_link = true;
-    p.tracks[H].fx = TrackFx { kind: FxKind::Delay, a: 120, b: 110, c: 70 };
+    p.tracks[H].fx = TrackFx { kind: FxKind::Drive, a: 60, b: 255, c: 150 }; // the acid is dirty: its scream is a driven one
+    p.tracks[H].send_a = 45;
     p.tracks[H].lfo = Lfo { shape: LfoShape::Triangle, rate: 0, depth: 60, target: 4, sync: 1 }; // RESONANCE over four bars
     p.tracks[H].pan = 76;
     p.tracks[G].brain_link = true;
@@ -577,8 +578,8 @@ fn garage_song(p: &mut Project) {
     organ.players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
     organ.fx = TrackFx { kind: FxKind::Reverb, a: 120, b: 110, c: 70 };
     p.tracks[H].brain_link = true;
-    p.tracks[H].fx = TrackFx { kind: FxKind::Delay, a: 110, b: 110, c: 85 };
-    p.tracks[H].send_a = 30;
+    p.tracks[H].fx = TrackFx { kind: FxKind::Crush, a: 120, b: 100, c: 200 }; // the pieces of voice come from an old sampler
+    p.tracks[H].send_a = 55;
     p.tracks[H].pan = 54;
     // ---- A, the kit ----
     let shuffle = |p: &mut Project, open: bool| {
@@ -703,6 +704,7 @@ fn dnb_song(p: &mut Project) {
     let bass = &mut p.tracks[CC];
     bass.brain_link = true;
     bass.lfo = Lfo { shape: LfoShape::Triangle, rate: 70, depth: 110, target: 3, sync: 0 };
+    bass.fx = TrackFx { kind: FxKind::Drive, a: 235, b: 170, c: 225 }; // the reese growls
     p.tracks[D].brain_link = true;
     p.tracks[D].fx = TrackFx { kind: FxKind::Delay, a: 170, b: 130, c: 120 };
     p.tracks[SAMP].brain_link = true;
@@ -824,7 +826,8 @@ fn trance_song(p: &mut Project) {
     let every = |n: u8| C::Every { n, of: 2 };
     p.tracks[CC].brain_link = true;
     p.tracks[D].brain_link = true;
-    p.tracks[D].fx = TrackFx { kind: FxKind::Delay, a: 160, b: 110, c: 100 };
+    p.tracks[D].fx = TrackFx { kind: FxKind::Phaser, a: 30, b: 220, c: 190 }; // the arpeggio turns slowly, about one sweep in twelve seconds
+    p.tracks[D].send_a = 60;
     let pad = &mut p.tracks[SAMP];
     pad.brain_link = true;
     pad.players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
@@ -1526,7 +1529,8 @@ fn ambient_song(p: &mut Project) {
     let cloud = &mut p.tracks[F];
     cloud.brain_link = true;
     cloud.lfo = Lfo { shape: LfoShape::Sine, rate: 30, depth: 120, target: 3, sync: 0 };
-    cloud.fx = TrackFx { kind: FxKind::Reverb, a: 230, b: 190, c: 130 };
+    cloud.fx = TrackFx { kind: FxKind::Phaser, a: 4, b: 230, c: 255 }; // one sweep in almost twenty seconds
+    cloud.send_b = 90; // its room is the shared one
     let strings = &mut p.tracks[BOW];
     strings.players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
     strings.fx = TrackFx { kind: FxKind::Reverb, a: 230, b: 170, c: 100 };
@@ -1619,6 +1623,7 @@ fn lofi_song(p: &mut Project) {
     p.tracks[H].fx = TrackFx { kind: FxKind::Reverb, a: 200, b: 110, c: 80 };
     p.tracks[H].send_a = 35;
     p.tracks[H].pan = 70;
+    p.tracks[A].fx = TrackFx { kind: FxKind::Crush, a: 140, b: 95, c: 170 }; // the kit comes off a cassette
     // ---- A, the kit ----
     pattern(p, A, 0); // the beat
     p.tracks[A].kit = true;
@@ -1705,6 +1710,7 @@ fn amapiano_song(p: &mut Project) {
     let h = |d: &[u8]| brain(5, Scale::Minor, ChordKind::Seventh, d);
     let every = |n: u8| C::Every { n, of: 2 };
     p.tracks[B].brain_link = true; // the log drum plays the chord
+    p.tracks[B].fx = TrackFx { kind: FxKind::Drive, a: 120, b: 120, c: 170 }; // and has wood: harmonics that a small speaker can give
     p.tracks[CC].brain_link = true;
     p.tracks[D].brain_link = true;
     p.tracks[D].fx = TrackFx { kind: FxKind::Delay, a: 130, b: 90, c: 90 };
@@ -1821,7 +1827,8 @@ pub fn project(i: usize) -> Project {
             let organ = &mut p.tracks[MACRO];
             organ.brain_link = true;
             organ.players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
-            organ.fx = TrackFx { kind: FxKind::Delay, a: 150, b: 90, c: 90 };
+            organ.fx = TrackFx { kind: FxKind::Phaser, a: 66, b: 190, c: 255 }; // the electric piano through a slow phaser
+            organ.send_a = 45; // its echo is the shared one
             let pad = &mut p.tracks[SAMP];
             pad.brain_link = true;
             pad.players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
@@ -1843,13 +1850,13 @@ pub fn project(i: usize) -> Project {
 }
 
 /// The balance of the eight styles, measured track by track: the share of its level that each track keeps (A to H).
-const HOUSE_MIX: [f32; 8] = [1.25, 1.05, 1.20, 1.25, 1.00, 1.25, 0.56, 0.44];
-const TECHNO_MIX: [f32; 8] = [1.08, 0.77, 1.02, 1.25, 0.88, 1.05, 0.82, 0.68];
-const GARAGE_MIX: [f32; 8] = [1.15, 0.84, 0.95, 1.25, 1.10, 1.25, 0.80, 0.62];
-const DNB_MIX: [f32; 8] = [1.00, 0.82, 0.85, 1.25, 0.85, 1.20, 0.66, 0.80];
+const HOUSE_MIX: [f32; 8] = [1.25, 1.05, 1.20, 1.25, 1.00, 1.25, 0.64, 0.44];
+const TECHNO_MIX: [f32; 8] = [1.08, 0.77, 1.02, 1.25, 0.88, 1.05, 0.82, 0.32];
+const GARAGE_MIX: [f32; 8] = [1.15, 0.82, 0.95, 1.25, 1.10, 1.25, 0.80, 0.58];
+const DNB_MIX: [f32; 8] = [1.00, 0.82, 0.135, 1.25, 0.85, 1.20, 0.66, 0.80];
 const TRANCE_MIX: [f32; 8] = [1.25, 0.85, 1.20, 1.25, 1.00, 1.20, 1.10, 1.00];
-const AMAPIANO_MIX: [f32; 8] = [1.10, 0.90, 1.00, 1.25, 1.20, 1.20, 0.60, 0.72];
-const AMBIENT_MIX: [f32; 8] = [1.20, 1.00, 0.90, 1.25, 0.70, 1.20, 0.75, 0.40];
+const AMAPIANO_MIX: [f32; 8] = [1.10, 0.27, 1.00, 1.25, 1.20, 1.20, 0.60, 0.72];
+const AMBIENT_MIX: [f32; 8] = [1.20, 1.00, 0.90, 1.25, 0.70, 0.98, 0.75, 0.40];
 const LOFI_MIX: [f32; 8] = [1.25, 0.95, 1.00, 1.25, 1.15, 1.00, 0.88, 0.95];
 
 /// The presets of each piece, by track A to H (`""`: as it comes), and how much of the level of its instruments it keeps.
@@ -1955,7 +1962,7 @@ const DNB_KIT: Kit = &[
 /// Trance: the lead is the macro's swarm; the gated pad the bell with a short attack; the air the granular's bells, quiet.
 const TRANCE_KNOBS: Knobs = &[
     (2, &[(7, 0.40)]),
-    (3, &[(7, 0.95)]),
+    (3, &[(7, 1.0)]),
     (4, &[(4, 0.10), (5, 0.35), (7, 0.26)]),
     (5, &[(2, 0.6), (7, 0.18)]),
     (6, &[(2, 0.85), (4, 0.06), (5, 0.45), (7, 0.36)]), // the lead leads

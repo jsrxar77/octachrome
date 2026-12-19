@@ -391,3 +391,19 @@ fn f_f26_the_eight_styles_are_in_key_and_use_the_new_instruments() {
     }
     assert!(used.len() >= 7, "{used:?}");
 }
+
+// F-F27: each of the eight styles has a track whose own effect is a colour (drive, crush or phaser) and not a space, and a track that
+// gave up its delay or its reverb for it still has it from the shared sends.
+#[test]
+fn f_f27_every_style_has_a_colour_and_not_only_a_space() {
+    use octachrome_seq::FxKind::{Crush, Drive, Phaser};
+    let colours = [(6, Phaser), (7, Drive), (7, Crush), (2, Drive), (3, Phaser), (1, Drive), (5, Phaser), (0, Crush)];
+    for (i, (track, kind)) in colours.into_iter().enumerate() {
+        let t = &octachrome::factory::file(i).project.tracks[track];
+        assert_eq!(t.fx.kind, kind, "{}", octachrome::factory::NAMES[i]);
+        assert!(t.fx.a > 0 && t.fx.c > 0, "{}: it is heard", octachrome::factory::NAMES[i]);
+        if track > 2 {
+            assert!(t.send_a > 0 || t.send_b > 0, "{}: it keeps its space", octachrome::factory::NAMES[i]);
+        }
+    }
+}
