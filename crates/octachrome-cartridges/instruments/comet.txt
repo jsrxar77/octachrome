@@ -1,0 +1,32 @@
+# comet: a sound that falls from the sky and leaves its tail: lasers, zaps, toms and drops.
+name comet
+icon D 18,6 3.4 ; P 13.5,8 3,13 ; P 15.5,11 5,21 ; P 12,5 6,6.5
+
+knob fall percent 0.55
+knob dust percent 0.25
+knob length ms 60 4000 0.45
+knob echo percent 0.35
+knob buzz percent 0.20
+knob colour hz 200 14000 0.75
+knob time ms 60 700 0.60
+knob level percent 0.75
+
+voices 4
+osc sine level 0 ratio 1.5
+osc sine level 1.4 semis env*fall*60 fm buzz*0.6
+noise level dust*env
+env attack 1 decay length*0.45 sustain 0 release length*0.3
+amp attack 1 decay length sustain 0 release length
+filter low hz colour semis env*12 reso 0.2
+echo ms time feedback echo*0.75 mix echo*0.8
+level level
+
+#      name   fall dust length echo buzz colour time level
+preset falling 0.55 0.25 0.45 0.35 0.20 0.75 0.60 0.75
+preset laser   0.90 0.00 0.25 0.20 0.35 0.95 0.40 0.65
+preset tom     0.20 0.10 0.35 0.00 0.00 0.45 0.40 0.90
+preset meteor  0.75 0.70 0.80 0.55 0.30 0.65 0.75 0.65
+preset zap     0.65 0.15 0.10 0.00 0.60 0.90 0.30 0.70
+preset drop    0.40 0.00 0.95 0.30 0.10 0.50 0.80 0.80
+preset rain    0.30 0.60 0.05 0.90 0.00 0.85 0.45 0.75
+preset alarm   0.15 0.00 0.60 0.70 0.90 0.80 0.25 0.60

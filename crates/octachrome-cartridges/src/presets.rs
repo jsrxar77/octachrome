@@ -13,6 +13,9 @@ pub fn text() -> &'static str {
 
 /// The presets of an instrument (by the name it gives in `info()`), in pad order, at most eight.
 pub fn factory(instrument: &str) -> Vec<Preset> {
+    if let Some(p) = crate::patch::find(instrument) {
+        return p.presets.clone();
+    }
     TEXT.lines()
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
         .filter_map(|l| {

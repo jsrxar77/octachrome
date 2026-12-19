@@ -32,12 +32,13 @@ pub struct Context<'a> {
 }
 
 /// The pages PAGE ◀ ▶ goes through in the place the unit is in: the right-screen pages that exist (the shape page only where the
-/// instrument has a second one), the four pages of settings, or the five of the mixer. Empty where there are none.
+/// instrument has a second one), the four pages of settings, the five of the mixer, or the two banks of PLUG-IN. Empty where there are none.
 pub fn pages(ui: &UiState) -> Vec<usize> {
     match ui.main {
         Main::Instrument => (0..4).filter(|&p| p != 1 || ui.has_second).collect(),
         Main::Settings => (0..4).collect(),
         Main::Mixer => (0..5).collect(),
+        Main::Plugin => (0..2).collect(),
         _ => vec![],
     }
 }
@@ -48,6 +49,7 @@ pub fn page_now(ui: &UiState) -> usize {
         Main::Instrument => octachrome_ui::right_page(ui),
         Main::Settings => ui.settings.page as usize,
         Main::Mixer => ui.mixer.page as usize,
+        Main::Plugin => ui.plug_bank,
         _ => 0,
     }
 }
@@ -110,6 +112,9 @@ pub fn light(ui: &UiState, c: &Context, b: Button) -> Light {
         Keyboard => state(composing && ui.mode == Mode::Keys),
         // Only while composing: nothing happens in settings
         Mute => if composing { state(c.mute) } else { Light::Off },
+        // (in PLUG-IN only the installed ones can be taken away)
+        Erase if ui.main == Main::Plugin => if ui.plug_bank == 1 && ui.plugs.iter().any(|p| p.1) { state(c.erase) } else { Light::Off },
+        Erase if matches!(ui.main, Main::File | Main::Browser | Main::Pattern | Main::Scene | Main::Arranger) => state(c.erase),
         Erase => if composing { state(c.erase || ui.replace) } else { Light::Off },
         Solo => if composing { state(c.solo) } else { Light::Off },
         // EVENTS opens the components of the last step touched: strong while they are open

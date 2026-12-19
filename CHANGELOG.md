@@ -15,9 +15,13 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - The pad, voice and keys are louder and acid is softer, so that the new instruments sit at the level of the older ones (found by playing them from KEYBOARD on the bench).
 
 ### Fixed
+- The drawings of pad, acid, keys, voice, riser, poly, wind and bow use the colours of the knobs that move them (5 to 8); they had the colours of knobs 1 to 4.
+- ERASE is lit in FILE, BROWSER, PATTERN, SCENE and ARRANGER, where it already worked.
+- A project whose instrument does not exist no longer leaves on the track the instrument that was there before.
 - PLAY could light up and not move: after the audio device reset, the stream could stay open and dead with no error. Octachrome now notices within two seconds and opens it again.
 
 ### Added
+- A second bank of sixteen in PLUG-IN, for instruments you install (PAGE ▶ opens it). An instrument is a small text file copied into `~/.config/octachrome/instruments/`: it says its knobs, its icon, its presets and how the sound is made, and it appears by itself, with no restart. Three examples come in it: **comet** (zaps and falls), **glass** (bells) and **reese** (a moving bass). ERASE and two touches take one away, and a project that asks for one that is not there opens with that track silent and its name on it.
 - Every instrument has an icon, its own drawing made small, with its name in PLUG-IN, in the header of the instrument, in BROWSER, beside the track's letter in MIXER and in the mix, and in the manual, the home page and the twin. All are drawn from one text (`crates/octachrome-ui/icons.txt`).
 - Three new instruments that fill the sixteen places of PLUG-IN, each with eight presets and its explanation in the manual: **poly** (a warm analogue synthesiser, six notes), **wind** (a blown tube, from a flute to a clarinet, with slurs) and **bow** (bowed strings, from a cello to a violin, one player or a section).
 - A ninth project that comes with it, **daybreak**: a whole song of almost two and a half minutes made only with the new instruments (acid, keys, pad, voice and riser, over the kit). It takes the first place of the bottom row of FILE, so the player's places are now seven (the tenth to the sixteenth pad). The twin plays it too.

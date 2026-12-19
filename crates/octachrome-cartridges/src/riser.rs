@@ -250,10 +250,10 @@ impl InstrumentCartridge for Riser {
             })
             .collect();
         line_aa(frame, sx, sy + sh, sx + sw, sy + sh, 1.0, t.faint);
-        path(frame, &pts, 3.0, false, knob(0));
+        path(frame, &pts, 3.0, false, knob(4));
         let (sweep, _) = self.lengths();
         let u = if self.active { self.progress() } else { 0.0 };
-        fill_circle(frame, sx + u * sw, y_of(sweep_hz(from, to, if rising { u } else { 1.0 - u })), 6.0, knob(2));
+        fill_circle(frame, sx + u * sw, y_of(sweep_hz(from, to, if rising { u } else { 1.0 - u })), 6.0, knob(6));
         // the impact: where it happens, a ring that opens with the boom
         let (bx, by) = if rising { (sx + sw, y_of(to)) } else { (sx, y_of(to)) };
         let bt = (self.n as f32 - if rising { sweep } else { 0.0 }) / SAMPLE_RATE;

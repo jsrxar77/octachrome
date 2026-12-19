@@ -241,13 +241,13 @@ impl InstrumentCartridge for Keys {
                 let x = x0 + k as f32 * (bw + gap);
                 let h = 14.0 + reg[k] * 118.0;
                 // the three first drawbars of a tonewheel organ are brown, the white ones in the middle and the black ones at the end
-                let colour = if k < 2 { knob(0) } else if k < 6 { knob(1) } else { knob(2) };
+                let colour = if k < 2 { knob(4) } else if k < 6 { knob(5) } else { knob(6) };
                 frame.fill_rect(x as i32, (base - h) as i32, bw as i32, h as i32, colour.scale(0.55));
                 line_aa(frame, x, base - h, x + bw, base - h, 3.0, colour);
             }
             line_aa(frame, x0 - 6.0, base, x0 + PARTIALS as f32 * (bw + gap), base, 1.0, t.faint);
             // the percussion rides on the third harmonic (the sixth bar)
-            fill_circle(frame, x0 + 5.0 * (bw + gap) + bw / 2.0, base - 150.0 - perc * 20.0, 4.0 + perc * 6.0, knob(3));
+            fill_circle(frame, x0 + 5.0 * (bw + gap) + bw / 2.0, base - 150.0 - perc * 20.0, 4.0 + perc * 6.0, knob(7));
         } else {
             let (x0, y0, w, h) = (24.0f32, 70.0f32, 214.0f32, 130.0f32);
             let decay = self.values[4];
@@ -261,7 +261,7 @@ impl InstrumentCartridge for Keys {
                     (x0 + u * w, y0 + h / 2.0 - y.clamp(-1.0, 1.0) * h * 0.46)
                 })
                 .collect();
-            path(frame, &pts, 2.0, false, knob(0));
+            path(frame, &pts, 2.0, false, knob(4));
             line_aa(frame, x0, y0 + h / 2.0, x0 + w, y0 + h / 2.0, 1.0, t.faint);
         }
         // on the right in both: the drive, as the curve that a signal is bent by, and a swell for the rotary
@@ -273,7 +273,7 @@ impl InstrumentCartridge for Keys {
                 ((cx + (u + 1.0) / 2.0 * cw), cy + ch / 2.0 - (u * k * 0.5).tanh() / (k * 0.5).tanh() * ch * 0.45)
             })
             .collect();
-        path(frame, &pts, 2.0, false, knob(3));
+        path(frame, &pts, 2.0, false, knob(7));
         let swell = self.values[6];
         for s in 0..2 {
             let a = ui::clock() * 3.0 + s as f32 * std::f32::consts::PI;

@@ -44,7 +44,20 @@ pub fn pick_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineSt
 
 /// PLUG-IN: the sixteen instruments, each with its icon and its name. All of them come with the machine.
 pub fn instruments_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus) {
-    grid(fb, ui, st, "instruments", &ui.plugs, ui.plug_current, 16, true);
+    grid(fb, ui, st, if ui.plug_bank == 0 { "instruments" } else { "installed" }, &ui.plugs, ui.plug_current, 16, true);
+}
+
+/// The right screen of PLUG-IN: what a pad does in the bank that is open, and the two banks as two dots.
+pub fn instruments_right(fb: &mut FrameBuffer480x272, ui: &crate::UiState) {
+    let t = theme();
+    let tap = ("tap a pad", "puts that instrument on the selected track");
+    match ui.plug_bank {
+        0 => pick_right(fb, "plug-in", &[tap, ("page >", "the ones you installed")], &ui.plug_note),
+        _ => pick_right(fb, "plug-in", &[tap, ("erase + tap twice", "takes one of them away"), ("page <", "the ones that come with it")], &ui.plug_note),
+    }
+    for i in 0..2 {
+        fill_circle(fb, 444.0 + i as f32 * 12.0, 15.0, 3.0, if i == ui.plug_bank { t.fg } else { t.faint });
+    }
 }
 
 /// BROWSER: the presets of the selected track's instrument, under its icon.
@@ -99,7 +112,7 @@ fn grid(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, tit
                 text_v(fb, a, (x + CELL_W / 2.0) as i32, (y + 14.0) as i32, FontSize::Medium, ink, Align::Center, VAlign::Middle);
                 text_v(fb, b, (x + CELL_W / 2.0) as i32, (y + 30.0) as i32, FontSize::Small, if marked { ink } else { t.dim }, Align::Center, VAlign::Middle);
             }
-            None if icons => {
+            None if icons && has && !marked => {
                 crate::icons::draw(fb, &label, x + 20.0, y + CELL_H / 2.0, 22.0, ink);
                 text_v(fb, &crate::icons::label(&label), (x + 37.0) as i32, (y + CELL_H / 2.0) as i32, FontSize::Medium, ink, Align::Left, VAlign::Middle);
             }

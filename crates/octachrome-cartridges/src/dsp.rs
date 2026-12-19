@@ -214,6 +214,11 @@ impl Svf {
     pub fn low(&mut self, x: f32, c: &SvfCoef) -> f32 {
         self.step(x, c).1
     }
+    #[inline]
+    pub fn high(&mut self, x: f32, c: &SvfCoef) -> f32 {
+        let (v1, v2) = self.step(x, c);
+        x - c.k * v1 - v2
+    }
     /// A band-pass of gain 1 at its centre.
     #[inline]
     pub fn band(&mut self, x: f32, c: &SvfCoef) -> f32 {

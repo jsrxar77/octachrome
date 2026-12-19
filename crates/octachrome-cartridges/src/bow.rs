@@ -280,12 +280,12 @@ impl InstrumentCartridge for Bow {
             let u = (clock * (0.55 + 0.03 * p as f32) + p as f32 * 0.21).fract();
             let (x, up) = if u < 0.5 { (u * 2.0, -1.0) } else { (2.0 - u * 2.0, 1.0) };
             let y = y0 + up * 4.0 * x * (1.0 - x) * 26.0 * shake;
-            let colour = if p == 0 { knob(0) } else { knob(6).scale(0.35 + 0.45 * v[6]) };
+            let colour = if p == 0 { knob(4) } else { knob(6).scale(0.35 + 0.45 * v[6]) };
             path(frame, &[(x0, y0), (x0 + x * (x1 - x0), y), (x1, y0)], if p == 0 { 2.5 } else { 1.5 }, false, colour);
         }
         let bx = x0 + bow_at(v[0]) * (x1 - x0) * 1.6;
         let stroke = (clock * 1.1).sin() * 12.0;
-        line_aa(frame, bx - 5.0, y0 - 46.0 + stroke, bx + 5.0, y0 + 46.0 + stroke, 2.5 + 5.0 * v[1], knob(1));
+        line_aa(frame, bx - 5.0, y0 - 46.0 + stroke, bx + 5.0, y0 + 46.0 + stroke, 2.5 + 5.0 * v[1], knob(5));
         // the body: its answer from 60 Hz to 6 kHz
         let (sx, sw, base, sh) = (36.0f32, 408.0f32, 208.0f32, 54.0f32);
         let scale = body_scale(v[2]);
@@ -297,10 +297,10 @@ impl InstrumentCartridge for Bow {
                 (sx + u * sw, base - (0.06 + m * 0.6).min(1.0) * sh)
             })
             .collect();
-        path(frame, &pts, 2.5, false, knob(2));
+        path(frame, &pts, 2.5, false, knob(6));
         for (f, _, _) in MODES {
             let u = ((f * scale / 60.0).ln() / 100f32.ln()).clamp(0.0, 1.0);
-            fill_circle(frame, sx + u * sw, base + 6.0, 3.0, knob(2));
+            fill_circle(frame, sx + u * sw, base + 6.0, 3.0, knob(6));
         }
     }
 

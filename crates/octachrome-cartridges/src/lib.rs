@@ -10,6 +10,7 @@ pub mod granular;
 pub mod kick_syn;
 pub mod macro_osc;
 pub mod midi_out;
+pub mod patch;
 pub mod presets;
 pub mod resonator;
 pub mod sampler;
@@ -48,7 +49,7 @@ pub fn builtin_names() -> &'static [&'static str] {
     &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"]
 }
 
-/// Construct a built-in audio cartridge by name. (MidiOutBridge is created
+/// Construct an audio cartridge by name: a built-in one, or one of the player's ([`patch`]). (MidiOutBridge is created
 /// separately because it hands back the queue the MIDI thread drains.)
 pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
     match name {
@@ -67,7 +68,7 @@ pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
         "voice" => Some(Box::new(VoiceSynth::new())),
         "keys" => Some(Box::new(Keys::new())),
         "acid" => Some(Box::new(Acid::new())),
-        _ => None,
+        _ => patch::find(name).map(|p| Box::new(patch::PatchSynth::new(p)) as Box<dyn InstrumentCartridge>),
     }
 }
 

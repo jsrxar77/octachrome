@@ -5,7 +5,7 @@ use octachrome_gfx::{
     paint::{arc, fill_circle, fill_round_rect, path},
     FrameBuffer480x272, Rgb565,
 };
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 const TEXT: &str = include_str!("../icons.txt");
 
@@ -48,13 +48,35 @@ fn parse(part: &str) -> Option<Part> {
     })
 }
 
-fn all() -> &'static [(String, Vec<Part>)] {
-    static ICONS: OnceLock<Vec<(String, Vec<Part>)>> = OnceLock::new();
+type Icon = (String, Vec<Part>);
+
+fn parts(text: &str) -> Vec<Part> {
+    text.split(';').filter_map(parse).collect()
+}
+
+/// The icons of the installed instruments (the name and the words of each one's text).
+static INSTALLED: RwLock<Vec<Icon>> = RwLock::new(Vec::new());
+
+/// From now on these are the icons of the installed instruments. Parts that are not understood are left out.
+pub fn install(list: Vec<(String, String)>) {
+    *INSTALLED.write().unwrap_or_else(|e| e.into_inner()) = list.into_iter().map(|(n, t)| (n, parts(&t))).filter(|i| !i.1.is_empty()).collect();
+}
+
+fn find<R>(name: &str, f: impl FnOnce(&[Part]) -> R) -> Option<R> {
+    let name = label(name);
+    if let Some(i) = all().iter().find(|i| i.0 == name) {
+        return Some(f(&i.1));
+    }
+    INSTALLED.read().unwrap_or_else(|e| e.into_inner()).iter().find(|i| i.0 == name).map(|i| f(&i.1))
+}
+
+fn all() -> &'static [Icon] {
+    static ICONS: OnceLock<Vec<Icon>> = OnceLock::new();
     ICONS.get_or_init(|| {
         TEXT.lines()
             .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
             .filter_map(|l| l.split_once('|'))
-            .map(|(name, parts)| (name.trim().to_string(), parts.split(';').filter_map(parse).collect()))
+            .map(|(name, text)| (name.trim().to_string(), parts(text)))
             .collect()
     })
 }
@@ -69,17 +91,18 @@ pub fn label(name: &str) -> String {
 
 /// Whether there is an icon for an instrument (by either of its names).
 pub fn has(name: &str) -> bool {
-    let name = label(name);
-    all().iter().any(|i| i.0 == name)
+    find(name, |_| ()).is_some()
 }
 
 /// Draw the icon of an instrument (by either of its names) in a square of `size` pixels centred at (`cx`, `cy`). An instrument with no
 /// icon of its own (one that was installed) has a dot.
 pub fn draw(fb: &mut FrameBuffer480x272, name: &str, cx: f32, cy: f32, size: f32, colour: Rgb565) {
-    let name = label(name);
-    let Some((_, parts)) = all().iter().find(|i| i.0 == name) else {
-        return fill_circle(fb, cx, cy, size * 0.27, colour);
-    };
+    if find(name, |parts| strokes(fb, parts, cx, cy, size, colour)).is_none() {
+        fill_circle(fb, cx, cy, size * 0.27, colour);
+    }
+}
+
+fn strokes(fb: &mut FrameBuffer480x272, parts: &[Part], cx: f32, cy: f32, size: f32, colour: Rgb565) {
     let k = size / GRID;
     let stroke = (2.0 * k).max(1.5);
     let (x0, y0) = (cx - size / 2.0, cy - size / 2.0);

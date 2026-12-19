@@ -233,6 +233,11 @@ impl Bench {
     pub fn set_presets_dir(&mut self, dir: std::path::PathBuf) {
         self.app.ctl.presets_dir = Some(dir);
     }
+    /// Where the installed instruments are (what is installed is one list for the whole process: one test at a time).
+    pub fn set_instruments_dir(&mut self, dir: std::path::PathBuf) {
+        self.app.ctl.instruments_dir = Some(dir);
+        self.app.ctl.look_at_instruments();
+    }
     pub fn set_samples_dir(&mut self, dir: std::path::PathBuf) {
         self.app.ctl.samples_dir = Some(dir);
         self.app.ctl.watch_samples();

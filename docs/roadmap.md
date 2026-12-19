@@ -127,9 +127,9 @@ All the buttons of the unit work: nothing is left of this phase.
 - A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio: decided 2026-12-18 to wait for the Pi's measurement. Measured on the Mac: a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums) against a block of 2.7 ms, and the UI only `try_lock`s. Copying the instrument for the UI overflows the stack (the macro voice is several MB); the way is for each instrument to publish the little state its drawing reads into a triple buffer.
 - Pi 5: measure the latency and the glitches with the audio thread at real-time priority (done in code, 2026-12-18, but never run on a Pi: the first line of the log on the Pi says `audio: real-time priority` or why not).
 
-## Next — A bank of sixteen for installed instruments (asked by Javi on 2026-12-19)
+## Done — A bank of sixteen for installed instruments (asked by Javi, built on 2026-12-19)
 
-The sixteen places of PLUG-IN are full. Installed instruments ([instruments.md §3](instruments.md), stages 2 and 3) get a second bank of sixteen, reached from PLUG-IN. To design first: how the bank is chosen and shown, and the form of the packages.
+PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
 ## To try on the unit, all together
 

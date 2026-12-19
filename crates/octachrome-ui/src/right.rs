@@ -60,7 +60,7 @@ fn draw_right_view(
         return crate::pattern::draw_right(fb, ui);
     }
     if ui.main == crate::Main::Plugin {
-        return crate::files::pick_right(fb, "plug-in", &[("tap a pad", "puts that instrument on the selected track")], &ui.plug_note);
+        return crate::files::instruments_right(fb, ui);
     }
     let t = theme();
     let accent = track_color(ui.track);

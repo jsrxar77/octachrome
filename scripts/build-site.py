@@ -7,7 +7,7 @@ The site is a few static files: no server, no network at run time, no build step
 guide/site.json holds the placeholders for the day it is published (the address of the site and of the
 repository); the environment variables OCTACHROME_SITE_URL and OCTACHROME_REPO_URL override them (the Pages workflow sets them).
 """
-import json, math, os, pathlib, re, shutil
+import html, json, math, os, pathlib, re, shutil
 
 root = pathlib.Path(__file__).resolve().parent.parent
 guide, out = root / "guide", root / "site"
@@ -144,6 +144,7 @@ def render(text, page, data=None):
                    ("N_N", sum(r["t"] == "n" for r in rows)), ("N_ALL", len(rows))):
         text = text.replace("{{" + key + "}}", str(n))
     text = re.sub(r"\{\{icon:([^}]+)\}\}", lambda m: ICONS[m[1]], text).replace("__ICONS__", json.dumps(ICONS))
+    text = text.replace("__EXAMPLE__", html.escape((root / "crates/octachrome-cartridges/instruments/reese.txt").read_text().strip(), quote=False))
     text = text.replace("__PRESET_ROWS__", preset_rows()).replace("__PIECE_ROWS__", piece_rows())
     return text.replace("{{DOCS}}", docs_url).replace("{{REPO}}", repo_url).replace("{{SITE}}", site_url)
 
