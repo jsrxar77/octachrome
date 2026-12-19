@@ -9,9 +9,9 @@ use octachrome_seq::{
     StepComponent as C, TrackFx,
 };
 
-pub const NAMES: [&str; 9] = ["house", "techno", "garage", "dnb", "trance", "amapiano", "ambient", "lo-fi", "daybreak"];
-/// How many projects come with it: the eight styles and, since 2026-12-19, a piece made only with the new instruments.
-pub const COUNT: usize = 9;
+pub const NAMES: [&str; 10] = ["house", "techno", "garage", "dnb", "trance", "amapiano", "ambient", "lo-fi", "daybreak", "horizon"];
+/// How many projects come with it: the eight styles and, since 2026-12-19, two pieces made only with the new instruments.
+pub const COUNT: usize = 10;
 
 /// The drum lanes (a kit step is a set of them).
 const KICK: u8 = 1;
@@ -70,13 +70,13 @@ fn instruments(presets: [&str; 8], gain: f32) -> Vec<Option<(String, Vec<u8>)>> 
     instruments_in(&layout(0), presets, gain)
 }
 
-/// The instrument of each track of piece `i` (`""`: none). The eight styles use the standard tracks; the ninth piece is made only
+/// The instrument of each track of piece `i` (`""`: none). The eight styles use the standard tracks; the last two pieces are made only
 /// with the new instruments.
 pub fn layout(i: usize) -> [&'static str; 8] {
-    if i == 8 {
-        ["drums", "keys", "acid", "pad", "pad", "voice", "riser", "acid"]
-    } else {
-        ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"]
+    match i {
+        8 => ["drums", "keys", "acid", "pad", "pad", "voice", "riser", "acid"],
+        9 => ["drums", "bow", "poly", "poly", "poly", "wind", "riser", "bow"],
+        _ => ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"],
     }
 }
 
@@ -1095,6 +1095,228 @@ fn daybreak_song(p: &mut Project) {
     finish(p, &[(0, 8), (1, 4), (2, 8), (3, 8), (4, 4), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4), (10, 4), (11, 4), (12, 4), (13, 4), (14, 4), (15, 4)], chords(a, &opening));
 }
 
+/// Horizon, the second piece made only with the new instruments (2026-12-19): film music, slow (95) and always growing, 56 bars in fourteen
+/// sections. A cello is alone for four bars; strings come up under it; a flute sings the theme over a bass and a glass arpeggio; the two
+/// answer each other while a short-bowed ostinato and far toms begin; the strings open into brass and the first peak lands. Then nearly
+/// nothing: the flute and the glass. The second climb is already in another key (from D minor to F minor: the C major chord that closes one
+/// is the one that opens the other), and the last twelve bars have the theme in both voices, the brass, the ostinato and the whole kit.
+/// It ends in F major, with the cello that began it.
+///
+/// The tracks: A the kit (toms, mostly), B the bow that sings, C a poly as the bass, D a poly as the glass arpeggio, E a poly that is strings
+/// or brass depending on the cutoff its steps lock, F the wind, G the riser and H a section of short bows that plays the ostinato. The chords
+/// are the Brain's own, as in daybreak, and a test checks that every note is in the key of its section.
+fn horizon_song(p: &mut Project) {
+    use ChordKind::{Seventh, Sus2, Sus4, Triad};
+    const SOLO: usize = B;
+    const BASS: usize = CC;
+    const GLASS: usize = D;
+    const STRINGS: usize = 4;
+    const WIND: usize = 5;
+    const RISER: usize = 6;
+    const SHORT: usize = 7;
+    p.bpm = 95.0;
+    p.swing = 0.5;
+    let every = |n: u8, of: u8| C::Every { n, of };
+    for t in [BASS, GLASS, STRINGS, SHORT] {
+        p.tracks[t].brain_link = true;
+    }
+    p.tracks[SOLO].fx = TrackFx { kind: FxKind::Reverb, a: 210, b: 140, c: 90 };
+    p.tracks[SOLO].send_b = 30;
+    p.tracks[SOLO].pan = 56;
+    p.tracks[GLASS].players = Players { mode: PlayMode::UpDown, chord: ChordType::Brain, speed: 2, octaves: 2 };
+    p.tracks[GLASS].fx = TrackFx { kind: FxKind::Delay, a: 140, b: 130, c: 95 };
+    p.tracks[GLASS].pan = 80;
+    p.tracks[STRINGS].players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
+    p.tracks[STRINGS].fx = TrackFx { kind: FxKind::Reverb, a: 220, b: 130, c: 80 };
+    p.tracks[STRINGS].lfo = Lfo { shape: LfoShape::Sine, rate: 0, depth: 40, target: 4, sync: 2 };
+    p.tracks[WIND].fx = TrackFx { kind: FxKind::Reverb, a: 220, b: 140, c: 100 };
+    p.tracks[WIND].send_a = 30;
+    p.tracks[WIND].pan = 72;
+    p.tracks[RISER].fx = TrackFx { kind: FxKind::Reverb, a: 230, b: 150, c: 110 };
+    p.tracks[SHORT].fx = TrackFx { kind: FxKind::Reverb, a: 150, b: 120, c: 60 };
+    p.tracks[SHORT].pan = 48;
+
+    // ---- A, the kit ----
+    let kit = |p: &mut Project, index: u8, list: &[(usize, u8, u8)], comps: &[(usize, C)]| {
+        pattern(p, A, index);
+        p.tracks[A].kit = true;
+        hits(&mut p.tracks[A].steps, list);
+        for &(s, c) in comps {
+            p.tracks[A].steps[s].components.push(c);
+        }
+    };
+    // 0, far away: two toms and a rim, as if over the hill
+    kit(p, 0, &[(0, TOM, 62), (3, TOM, 40), (6, TOM, 50), (10, RIM, 34), (12, TOM, 44), (14, TOM, 56)], &[(3, every(2, 2)), (10, every(1, 2)), (12, every(2, 2)), (14, every(4, 4))]);
+    // 1, the first climb (a quarter-note pattern of four bars): one hit a beat, two, then three, louder; the last beat is empty
+    for (index, top) in [(1u8, 50u8), (4, 60)] {
+        kit(p, index, &[], &[]);
+        p.tracks[A].division = Division::Quarter;
+        for s in 0..15usize {
+            hits(&mut p.tracks[A].steps, &[(s, if s < 8 { TOM } else { TOM | SNARE }, top + 4 * s as u8)]);
+            let roll = [1, 2, 2, 4][s / 4];
+            if roll > 1 {
+                p.tracks[A].steps[s].components.push(C::Ratchet(roll));
+            }
+        }
+    }
+    // 2, the peak: half time, the kick and the toms in threes, a snare in the middle of the bar as wide as the room
+    let peak = [(0, KICK | TOM, 122), (2, CHAT, 50), (3, TOM, 88), (4, CHAT, 60), (6, KICK | TOM, 100), (8, SNARE | CLAP, 120), (10, CHAT, 56), (11, KICK, 84), (12, CHAT, 62), (13, TOM, 80), (14, TOM | OHAT, 94), (15, TOM, 86)];
+    kit(p, 2, &peak, &[(3, every(1, 2)), (11, every(2, 2)), (13, every(2, 2)), (15, every(4, 4)), (15, C::Ratchet(2))]);
+    p.tracks[A].steps[0].lanes |= CRASH;
+    // 3, the finale: the hats run and the toms never rest
+    kit(p, 3, &[(0, KICK | TOM | CRASH, 124), (1, CHAT, 50), (2, CHAT, 66), (3, KICK | TOM, 96), (4, OHAT, 72), (5, TOM, 70), (6, KICK | TOM, 108), (7, CHAT, 60), (8, SNARE | CLAP, 124), (9, TOM, 66), (10, KICK | CHAT, 92), (11, TOM, 90), (12, OHAT, 76), (13, TOM, 88), (14, KICK | TOM, 110), (15, SNARE | TOM, 100)],
+        &[(5, every(2, 2)), (9, every(1, 2)), (11, every(2, 2)), (13, every(2, 4)), (15, every(4, 4)), (15, C::Ratchet(3))]);
+    // 5, one last hit, and the room
+    kit(p, 5, &[(0, KICK | TOM | CRASH, 118)], &[(0, every(1, 8))]);
+
+    // ---- the two that sing: the bow and the wind. Each note may lock a knob: the pressure of the bow (1) or how bright the breath is (2) ----
+    let sing = |p: &mut Project, track: usize, index: u8, up: i8, list: &[(usize, usize, u8, u8)], knob: u8| {
+        let notes: Vec<_> = list.iter().map(|&(a, l, n, v)| (a, l, (n as i8 + up) as u8, v)).collect();
+        phrase(p, track, index, &notes);
+        for &(at, _, _, v) in list {
+            lock(&mut p.tracks[track].steps[at / 4], knob, 40 + v); // the louder, the harder the bow and the brighter the tube
+        }
+    };
+    // the cello, alone
+    sing(p, SOLO, 0, 0, &[(0, 10, 50, 84), (10, 2, 52, 70), (12, 4, 53, 86), (16, 12, 57, 104), (28, 4, 55, 84), (32, 8, 53, 94), (40, 8, 50, 78), (48, 12, 52, 90), (60, 3, 49, 66)], 1);
+    // it goes up over the strings, and stops on the leading note
+    sing(p, SOLO, 1, 0, &[(0, 8, 62, 88), (8, 4, 65, 92), (12, 4, 69, 98), (16, 10, 70, 110), (26, 2, 69, 88), (28, 4, 67, 90), (32, 8, 67, 98), (40, 4, 65, 86), (44, 4, 62, 82), (48, 8, 64, 100), (56, 7, 61, 90)], 1);
+    // the theme (over Dm, Bb, F, C) and its answer (over Gm, Dm, Bb, C)
+    let theme = [(0, 4, 69, 88), (4, 8, 74, 106), (12, 4, 76, 94), (16, 10, 77, 114), (26, 2, 76, 88), (28, 4, 74, 92), (32, 8, 72, 100), (40, 4, 77, 100), (44, 4, 81, 110), (48, 12, 79, 116), (60, 4, 76, 92)];
+    let answer = [(0, 8, 82, 118), (8, 4, 81, 100), (12, 4, 79, 94), (16, 8, 81, 110), (24, 4, 77, 94), (28, 4, 74, 88), (32, 4, 74, 92), (36, 4, 77, 100), (40, 8, 82, 116), (48, 6, 79, 104), (54, 2, 77, 88), (56, 7, 76, 100)];
+    sing(p, WIND, 0, 0, &theme, 2);
+    sing(p, WIND, 1, 0, &answer, 2);
+    // the two of them in turns: a question of two bars, an answer of two
+    sing(p, WIND, 2, 0, &[(0, 6, 81, 104), (6, 2, 79, 84), (8, 4, 77, 94), (12, 4, 74, 86), (16, 14, 76, 100), (56, 4, 79, 90), (60, 4, 81, 96)], 2);
+    sing(p, SOLO, 2, 0, &[(24, 4, 64, 80), (28, 4, 67, 88), (32, 6, 70, 106), (38, 2, 69, 86), (40, 4, 67, 94), (44, 4, 65, 88), (48, 14, 69, 108)], 1);
+    // 3, the climb: long notes that go up by step, the bow and the wind a sixth apart
+    sing(p, SOLO, 3, 0, &[(0, 14, 62, 88), (16, 14, 65, 96), (32, 14, 67, 106), (48, 11, 69, 118)], 1);
+    sing(p, WIND, 3, 0, &[(0, 14, 70, 88), (16, 14, 72, 96), (32, 14, 74, 106), (48, 11, 76, 118)], 2);
+    // 4 and 5, the theme and its answer on the bow at the peak, under the wind's
+    sing(p, SOLO, 4, -12, &theme, 1);
+    sing(p, SOLO, 5, -12, &answer, 1);
+    // 6, the wind alone again, low and slower, the second time it starts the same and goes elsewhere
+    sing(p, WIND, 4, 0, &[(0, 4, 69, 70), (4, 10, 74, 84), (16, 12, 72, 80), (32, 8, 70, 78), (40, 8, 74, 84), (48, 14, 72, 80)], 2);
+    // the second climb, in F minor
+    sing(p, SOLO, 6, 0, &[(0, 14, 65, 92), (16, 14, 68, 100), (32, 14, 70, 110), (48, 11, 72, 122)], 1);
+    // the finale: the theme a third higher, on both
+    sing(p, WIND, 5, 3, &theme, 2);
+    sing(p, WIND, 6, 3, &answer, 2);
+    sing(p, SOLO, 7, 3, &theme, 1);
+    sing(p, SOLO, 8, 3, &answer, 1);
+    // 9, the last time the bow has a line of its own that comes down while the theme goes up
+    sing(p, SOLO, 9, 0, &[(0, 8, 84, 116), (8, 8, 80, 104), (16, 8, 77, 108), (24, 8, 80, 104), (32, 8, 84, 114), (40, 8, 80, 104), (48, 8, 79, 112), (56, 8, 82, 120)], 1);
+    // 10, the last word, in F major
+    sing(p, SOLO, 10, 0, &[(0, 10, 57, 92), (10, 2, 58, 72), (12, 4, 60, 84), (16, 12, 58, 88), (28, 4, 55, 74), (32, 28, 57, 82)], 1);
+    sing(p, WIND, 7, 0, &[(8, 8, 77, 74), (20, 8, 74, 70), (36, 20, 81, 72)], 2);
+
+    // ---- C, the bass: long roots; and, at the peaks, in threes with the toms ----
+    pattern(p, BASS, 0);
+    notes(&mut p.tracks[BASS].steps, &[(0, 36, 96, 100)]);
+    p.tracks[BASS].steps[0].components.push(C::Hold(14));
+    pattern(p, BASS, 1);
+    notes(&mut p.tracks[BASS].steps, &[(0, 36, 116, 100), (3, 36, 92, 90), (6, 36, 104, 100), (10, 43, 88, 90), (12, 48, 92, 70), (14, 43, 96, 90)]);
+    for (s, c) in [(0, C::Hold(1)), (3, C::Hold(1)), (6, C::Hold(2)), (12, every(2, 2)), (14, every(1, 2))] {
+        p.tracks[BASS].steps[s].components.push(c);
+    }
+
+    // ---- D, the glass: an arpeggio of the sounding chord, four notes a beat; softer and louder in waves of three beats against the bar ----
+    let glass = |p: &mut Project, index: u8, low: u8, rise: u8| {
+        pattern(p, GLASS, index);
+        p.tracks[GLASS].division = Division::Quarter;
+        for s in 0..16usize {
+            notes(&mut p.tracks[GLASS].steps, &[(s, [60, 60, 67, 72, 60, 64, 67, 60][s % 8], low + [0, 14, 7][s % 3] + rise * s as u8, 55)]);
+            lock(&mut p.tracks[GLASS].steps[s], 2, 120 + [0, 25, 10][s % 3] + 4 * rise * s as u8);
+        }
+    };
+    glass(p, 0, 58, 0);
+    glass(p, 1, 60, 2);
+    glass(p, 2, 84, 0);
+
+    // ---- E, the strings and the brass: the same sound; what opens is the cutoff ----
+    pattern(p, STRINGS, 0); // held, dark
+    notes(&mut p.tracks[STRINGS].steps, &[(0, 60, 80, 95)]);
+    p.tracks[STRINGS].steps[0].components.push(C::Hold(15));
+    for (index, from) in [(1u8, 84usize), (3, 100)] {
+        pattern(p, STRINGS, index); // a pulse on every beat that opens for four bars
+        p.tracks[STRINGS].division = Division::Quarter;
+        for s in 0..15usize {
+            notes(&mut p.tracks[STRINGS].steps, &[(s, 60, 70 + 3 * s as u8, 85)]);
+            lock(&mut p.tracks[STRINGS].steps[s], 2, (from + 8 * s) as u8);
+        }
+    }
+    pattern(p, STRINGS, 2); // the brass: in threes, wide open, the second half of every other bar different
+    notes(&mut p.tracks[STRINGS].steps, &[(0, 60, 118, 100), (6, 60, 104, 90), (8, 60, 98, 90), (12, 60, 108, 90), (14, 67, 100, 80)]);
+    for (s, c) in [(0, C::Hold(4)), (6, every(1, 2)), (8, C::Hold(3)), (12, C::Hold(2)), (14, every(2, 2))] {
+        p.tracks[STRINGS].steps[s].components.push(c);
+    }
+    for (s, open) in [(0, 205), (6, 170), (8, 180), (12, 195), (14, 215)] {
+        lock(&mut p.tracks[STRINGS].steps[s], 2, open);
+        lock(&mut p.tracks[STRINGS].steps[s], 4, 45); // and quicker to speak than the strings
+    }
+
+    // ---- G, the riser: eight seconds, so it starts a little after the third beat; and the fall of the landing ----
+    for (index, note) in [(1u8, 45u8), (3, 48)] {
+        pattern(p, RISER, index);
+        p.tracks[RISER].division = Division::Quarter;
+        notes(&mut p.tracks[RISER].steps, &[(3, note, 104, 100)]);
+        p.tracks[RISER].steps[3].components.push(C::Delay(32));
+    }
+    pattern(p, RISER, 2);
+    p.tracks[RISER].division = Division::Quarter;
+    notes(&mut p.tracks[RISER].steps, &[(0, 48, 104, 100)]); // a C, which is in the three keys
+    lock(&mut p.tracks[RISER].steps[0], 0, 255);
+    lock(&mut p.tracks[RISER].steps[0], 1, 215);
+
+    // ---- H, the short bows: sixteenths in 3 + 3 + 2, the accents on the octave ----
+    let short = |p: &mut Project, index: u8, soft: u8, hard: u8, full: bool| {
+        pattern(p, SHORT, index);
+        for s in 0..16usize {
+            let accent = [0, 3, 6, 8, 11, 14].contains(&s);
+            if accent || full || s % 2 == 0 {
+                notes(&mut p.tracks[SHORT].steps, &[(s, if accent { [60, 67, 60, 64, 67, 72][[0, 3, 6, 8, 11, 14].iter().position(|&x| x == s).unwrap_or(0)] } else { 48 }, if accent { hard } else { soft }, 55)]);
+            }
+        }
+        for (s, c) in [(14, every(1, 2)), (2, C::Chance(75)), (12, every(2, 2))] {
+            p.tracks[SHORT].steps[s].components.push(c);
+        }
+    };
+    short(p, 0, 48, 80, false);
+    short(p, 1, 66, 104, true);
+
+    // ---- the scenes ----
+    let harmonic = |mut b: Brain| {
+        b.scale = Scale::HarmonicMinor; // where the fifth is a major chord: the pull home
+        b
+    };
+    let d = 2;
+    let f = 5;
+    let theme_chords = [(0, Seventh, 1), (5, Seventh, 1), (2, Triad, 1), (6, Triad, 1)];
+    let answer_chords = [(3, Seventh, 1), (0, Triad, 1), (5, Seventh, 1), (6, Triad, 1)];
+    let mut home = chords(f, &[(0, Triad, 1), (3, Seventh, 1), (0, Triad, 2)]); // F, Bb, F: major
+    home.scale = Scale::Major;
+    //                      A  B  C  D  E  F  G  H
+    scene(p, 0, [0, 0, 0, 0, 0, 0, 0, 0], &[A, BASS, GLASS, STRINGS, WIND, RISER, SHORT], harmonic(chords(d, &[(0, Triad, 2), (5, Triad, 1), (4, Triad, 1)]))); // the cello alone
+    scene(p, 1, [0, 1, 0, 0, 0, 0, 0, 0], &[A, BASS, GLASS, WIND, RISER, SHORT], harmonic(chords(d, &[(0, Triad, 1), (5, Triad, 1), (3, Seventh, 1), (4, Triad, 1)]))); // the strings under it
+    scene(p, 2, [0, 0, 0, 0, 0, 0, 0, 0], &[A, SOLO, BASS, RISER, SHORT], chords(d, &theme_chords)); // the flute, the theme, the glass
+    scene(p, 3, [0, 0, 0, 0, 0, 1, 0, 0], &[SOLO, RISER, SHORT], chords(d, &answer_chords)); // its answer; the bass and, far away, the toms
+    scene(p, 4, [0, 2, 0, 1, 0, 2, 0, 0], &[RISER], chords(d, &[(0, Sus2, 1), (6, Triad, 1), (3, Seventh, 1), (0, Seventh, 1)])); // the two in turns, the ostinato
+    scene(p, 5, [1, 3, 0, 1, 1, 3, 1, 1], &[], chords(d, &[(5, Triad, 1), (2, Triad, 1), (3, Triad, 1), (4, Sus4, 1)])); // the climb
+    scene(p, 6, [2, 4, 1, 2, 2, 0, 2, 1], &[], chords(d, &theme_chords)); // the first peak
+    scene(p, 7, [2, 5, 1, 2, 2, 1, 0, 1], &[], chords(d, &answer_chords));
+    scene(p, 8, [0, 0, 0, 0, 0, 4, 2, 0], &[A, SOLO, BASS, SHORT], chords(d, &[(0, Sus2, 1), (2, Seventh, 1), (5, Seventh, 1), (6, Triad, 1)])); // almost nothing; the last chord is C major
+    scene(p, 9, [4, 6, 0, 1, 3, 0, 3, 1], &[WIND], harmonic(chords(f, &[(3, Triad, 1), (5, Triad, 1), (3, Seventh, 1), (4, Triad, 1)]))); // the second climb, in F minor
+    scene(p, 10, [3, 7, 1, 2, 2, 5, 2, 1], &[], chords(f, &theme_chords)); // the finale: the theme, in both
+    scene(p, 11, [3, 8, 1, 2, 2, 6, 0, 1], &[], chords(f, &answer_chords));
+    scene(p, 12, [3, 9, 1, 2, 2, 5, 0, 1], &[], chords(f, &[(5, Triad, 1), (3, Seventh, 1), (2, Triad, 1), (6, Triad, 1)])); // the theme over other chords, and a line against it
+    scene(p, 13, [5, 10, 0, 0, 0, 7, 2, 0], &[SHORT], home); // F major, and the cello that began it
+    // the balance: measured track by track, with room at the top for the finale, where everything plays
+    for (t, share) in [0.62, 0.53, 0.90, 0.90, 0.57, 0.55, 0.90, 0.87].into_iter().enumerate() {
+        p.tracks[t].level = (p.tracks[t].level as f32 * share) as u8;
+    }
+    finish(p, &(0..14).map(|i| (i as u8, 4)).collect::<Vec<_>>(), harmonic(chords(d, &[(0, Triad, 2), (5, Triad, 1), (4, Triad, 1)])));
+}
+
 /// Ambient as a slow piece of about two and a quarter minutes (40 bars at 70, six sections) in F Lydian, the major key with a raised fourth that
 /// sounds suspended. The chords last two bars each (F, G, D, C), as open chords (sus2, which fit them all): a pad on the macro's analog
 /// voice with a chorus, a cloud from the granular's bells whose position drifts (an LFO), slow notes on the resonator's harp thrown into an echo,
@@ -1370,13 +1592,14 @@ pub fn project(i: usize) -> Project {
         5 => amapiano_song(&mut p),
         6 => ambient_song(&mut p),
         7 => lofi_song(&mut p),
-        _ => daybreak_song(&mut p),
+        8 => daybreak_song(&mut p),
+        _ => horizon_song(&mut p),
     }
     p
 }
 
 /// The presets of each piece, by track A to H (`""`: as it comes), and how much of the level of its instruments it keeps.
-const PRESETS: [([&str; 8], f32); 9] = [
+const PRESETS: [([&str; 8], f32); 10] = [
     (["", "punch", "round", "nylon", "bell", "bells", "", ""], 0.55),
     (["", "punch", "pluck", "harp", "bell", "bells", "", ""], 0.7),
     (["", "tight", "slide", "nylon", "voice", "bells", "", ""], 0.7),
@@ -1386,6 +1609,7 @@ const PRESETS: [([&str; 8], f32); 9] = [
     (["", "soft", "sub", "harp", "glass", "bells", "", ""], 0.8),
     (["", "soft", "sub", "nylon", "voice", "glitch", "", ""], 0.7),
     (["tight", "bell", "sub", "stab", "pad", "oh", "tonal", "squelch"], 0.7),
+    (["", "cello", "velvet", "glass", "strings", "flute", "tonal", "spicc"], 0.7),
 ];
 
 /// A new, empty project: the standard instruments as they come and nothing in the steps (a tap on an empty place of FILE).
@@ -1527,8 +1751,8 @@ const LOFI_KIT: Kit = &[
     (3, [0.5, 0.25, 0.30, 0.5, 0.5, 0.40, 0.58]),
     (6, [0.5, 0.10, 0.35, 0.5, 0.5, 0.55, 0.45]),
 ];
-const KNOBS: [Knobs; 9] = [HOUSE_KNOBS, TECHNO_KNOBS, GARAGE_KNOBS, DNB_KNOBS, TRANCE_KNOBS, AMAPIANO_KNOBS, AMBIENT_KNOBS, LOFI_KNOBS, DAYBREAK_KNOBS];
-const KITS: [Kit; 9] = [HOUSE_KIT, TECHNO_KIT, GARAGE_KIT, DNB_KIT, TRANCE_KIT, AMAPIANO_KIT, AMBIENT_KIT, LOFI_KIT, DAYBREAK_KIT];
+const KNOBS: [Knobs; 10] = [HOUSE_KNOBS, TECHNO_KNOBS, GARAGE_KNOBS, DNB_KNOBS, TRANCE_KNOBS, AMAPIANO_KNOBS, AMBIENT_KNOBS, LOFI_KNOBS, DAYBREAK_KNOBS, HORIZON_KNOBS];
+const KITS: [Kit; 10] = [HOUSE_KIT, TECHNO_KIT, GARAGE_KIT, DNB_KIT, TRANCE_KIT, AMAPIANO_KIT, AMBIENT_KIT, LOFI_KIT, DAYBREAK_KIT, HORIZON_KIT];
 
 const DAYBREAK_KNOBS: Knobs = &[
     (1, &[(1, 0.5), (2, 0.5), (4, 0.6), (5, 0.45), (7, 0.36)]),
@@ -1546,6 +1770,27 @@ const DAYBREAK_KIT: Kit = &[
     (3, [0.5, 0.30, 0.50, 0.5, 0.5, 0.55, 0.58]),
     (5, [0.5, 0.35, 0.50, 0.6, 0.5, 1.0, 0.5]),
     (7, [0.5, 0.90, 0.45, 0.5, 0.5, 0.45, 0.5]),
+];
+
+/// Horizon: the solo is the cello with a long bow, the strings and the brass one poly whose cutoff is played, the kit a big room of toms.
+const HORIZON_KNOBS: Knobs = &[
+    (1, &[(4, 0.42), (5, 0.45), (7, 0.62)]),
+    (2, &[(1, 0.85), (2, 0.26), (4, 0.15), (5, 0.35), (7, 0.62)]),
+    (3, &[(5, 0.45), (7, 0.34)]),
+    (4, &[(2, 0.45), (4, 0.4), (5, 0.5), (7, 0.36)]),
+    (5, &[(3, 0.5), (7, 0.55)]),
+    (6, &[(1, 1.0), (4, 0.55), (5, 0.85), (6, 0.9), (7, 0.22)]),
+    (7, &[(7, 0.55)]),
+];
+const HORIZON_KIT: Kit = &[
+    (0, [0.38, 0.62, 0.40, 0.55, 0.70, 1.0, 0.5]),
+    (1, [0.42, 0.55, 0.45, 0.60, 0.70, 0.9, 0.5]),
+    (2, [0.5, 0.10, 0.50, 0.5, 0.5, 0.40, 0.40]),
+    (3, [0.5, 0.35, 0.50, 0.5, 0.5, 0.42, 0.60]),
+    (4, [0.30, 0.70, 0.40, 0.55, 0.70, 0.85, 0.44]),
+    (5, [0.45, 0.50, 0.45, 0.6, 0.5, 0.80, 0.56]),
+    (6, [0.40, 0.20, 0.45, 0.5, 0.6, 0.60, 0.62]),
+    (7, [0.45, 1.0, 0.45, 0.5, 0.5, 0.55, 0.5]),
 ];
 
 /// What piece `i` puts on its instruments: the preset of each track and the share of the level it keeps, its knobs and its kit (the
@@ -1582,7 +1827,7 @@ mod tests {
 
     // F-F03
     #[test]
-    fn the_nine_factory_projects_load_and_differ() {
+    fn the_ten_factory_projects_load_and_differ() {
         let mut seen = Vec::new();
         for i in 0..COUNT {
             let f = file(i);

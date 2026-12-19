@@ -78,7 +78,7 @@ cargo run --release -- -t matte               # another theme: chrome (default),
 
 On macOS, close NI's services first (`NIHardwareAgent`, `NIHostIntegrationAgent`, `NTKDaemon`): if they hold USB interface 5, Octachrome keeps working but without screens, and says so on the console. On Linux install `deploy/99-maschine-mk3.rules` to avoid needing root.
 
-**Listen to the nine songs without hardware** (writes `out/song-N-name.wav`, a few seconds in a release build):
+**Listen to the ten songs without hardware** (writes `out/song-N-name.wav`, a few seconds in a release build):
 
 ```sh
 OCTACHROME_BENCH_DIR=$PWD/out cargo test --release -p octachrome --test songs
@@ -92,9 +92,9 @@ The interactive twin in HTML (`twin/octachrome-twin.html`) reproduces the two sc
 
 **Documents.** `docs/` has six: [architecture](docs/architecture.md) (how it is built, decisions, how to build and test), [design](docs/design.md) (the UX/UI treatise: eight encoders with eight colours, absolute black, drawings instead of text, one typeface), [buttons](docs/buttons.md) (what each button does), [instruments](docs/instruments.md) (the centre of Octachrome), [features](docs/features.md) (the verifiable behaviours and their tests) and [roadmap](docs/roadmap.md) (status and order of work).
 
-### The nine songs
+### The ten songs
 
-They open from FILE (the first nine pads) and play by themselves from PLAY, with their scenes and chords; mute a track, turn a knob, take them apart. Each was voiced by rendering every track alone and measuring its level, brightness and pitch ([docs/instruments.md §9](docs/instruments.md)).
+They open from FILE (the first ten pads) and play by themselves from PLAY, with their scenes and chords; mute a track, turn a knob, take them apart. Each was voiced by rendering every track alone and measuring its level, brightness and pitch ([docs/instruments.md §9](docs/instruments.md)).
 
 | # | Song | Tempo | In short |
 | :-- | :-- | :-- | :-- |
@@ -107,6 +107,7 @@ They open from FILE (the first nine pads) and play by themselves from PLAY, with
 | 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, a heartbeat, nothing hits hard |
 | 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano that comes in after the beat, a guitar phrase |
 | 9 | **daybreak** | 126 | A melodic song made only with the new instruments: a voice that sings the tune, a choir that opens in the breakdown, tines, an arpeggio, an acid line, and a last chorus a tone higher |
+| 10 | **horizon** | 95 | Film music for the new instruments: a cello alone, a flute that sings the theme, strings that open into brass, and a finale in another key |
 
 Screenshots of the simulator (step, inspector, Brain, Punch FX, end), generated with `octachrome sim`:
 
@@ -159,7 +160,7 @@ With `sim` no hardware is needed: it writes `out.wav`, the captures and a table 
 | `octachrome-cartridges` | **drums**, **KickSyn**, **FmBass**, **resonator**, **sampler**, **granular**, **macro**, **MidiOutBridge**, and the presets | cartridge, plaits |
 | `octachrome-hw` | `ControlSurface` trait, `MockSurface`, MK3 protocol (pure functions) and USB transport (feature `mk3`) | gfx |
 | `octachrome-ui` | the layouts of the two screens (step, instrument, arranger, mixer, files, browser, sampling, settings) | gfx, seq, engine |
-| `octachrome` | binary: controller, frame loop, cpal audio, MIDI in and out, simulator, `hw-test`, the test bench, the nine songs | everything |
+| `octachrome` | binary: controller, frame loop, cpal audio, MIDI in and out, simulator, `hw-test`, the test bench, the ten songs | everything |
 
 The sequencer and the cartridges **do not depend on any driver**. Hardware enters only through `octachrome-hw` and the binary. The full description is in [docs/architecture.md](docs/architecture.md).
 
@@ -209,7 +210,7 @@ The two screens always say what the eight knobs under them do, and every button 
 * **CHANNEL**: composing. The step sequencer on the left, the track's instrument on the right; the 16 pads are the 16 steps, a tap toggles one, holding one opens its Step Components.
 * **PLUG-IN**: the 16 places of instruments for the selected track. **BROWSER**: the 16 presets of that instrument (the top rows come with it, yours below).
 * **ARRANGER**: scenes and the song; while a song plays a tap on a step jumps to it at the next bar (SHIFT: at once).
-* **MIXER**: four channels at a time, the compressor of the master, the EQ and the sends. **SAMPLING**: record, cut and keep a sound. **FILE**: the 16 projects (the first nine are the songs that come with it).
+* **MIXER**: four channels at a time, the compressor of the master, the EQ and the sends. **SAMPLING**: record, cut and keep a sound. **FILE**: the 16 projects (the first ten are the songs that come with it).
 * **SETTINGS**: the theme (chrome, matte, glossy), the audio and MIDI devices, the light.
 * **Groups A–H** select a track; **MUTE** + group mutes it; **SHIFT** + group links it to the Brain; **ERASE** + pad erases a step; **PERFORM** turns the pads into punch-in effects; the **Smart Strip** is, for now, a master filter; the **4D encoder** moves the focus everywhere.
 
