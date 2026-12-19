@@ -47,7 +47,7 @@ def md_inline(text):
 def piece_rows():
     """The manual's table of the eight pieces (docs/instruments.md §9 is the source)."""
     text = (root / "docs/instruments.md").read_text()
-    sec = text[text.index("## 9. The nine pieces"):]
+    sec = text[text.index("## 9. The ten pieces"):]
     rows = []
     for line in sec.splitlines():
         c = [x.strip() for x in line.strip().strip("|").split("|")]

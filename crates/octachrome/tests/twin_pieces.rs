@@ -1,4 +1,4 @@
-//! The twin (twin/octachrome-twin.html) plays the nine pieces from a copy of them, written here from `factory.rs`: the steps of every pattern,
+//! The twin (twin/octachrome-twin.html) plays the ten pieces from a copy of them, written here from `factory.rs`: the steps of every pattern,
 //! the scenes, the song, what each track carries and how each piece voices its instruments. This test checks that the copy is the
 //! same; `OCTACHROME_WRITE_TWIN=1 cargo test -p octachrome --test twin_pieces` writes it. The twin has no parameter locks: they are left out.
 use octachrome::factory;

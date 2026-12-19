@@ -121,7 +121,7 @@ fn f_i17_a_project_with_an_instrument_that_is_not_here_opens() {
     b.button_down(Button::Shift);
     b.tap(pad_of(15));
     b.button_up(Button::Shift);
-    let saved = std::fs::read(p.join("user-7.ocp")).unwrap();
+    let saved = std::fs::read(p.join("user-6.ocp")).unwrap();
     let mut b = bench(&e);
     b.set_projects_dir(p.clone());
     b.press(Button::File);
@@ -135,7 +135,7 @@ fn f_i17_a_project_with_an_instrument_that_is_not_here_opens() {
     b.button_down(Button::Shift);
     b.tap(pad_of(15));
     b.button_up(Button::Shift);
-    let again = std::fs::read(p.join("user-7.ocp")).unwrap();
+    let again = std::fs::read(p.join("user-6.ocp")).unwrap();
     assert_eq!(saved.len(), again.len());
     assert!(again.ends_with(&saved[saved.len() - 60..]), "the name and the knobs are kept");
     b.press(Button::PlugIn);

@@ -78,7 +78,7 @@ h2.ref small{font-size:14px;color:var(--dim)}
 <p class="dim" style="font-size:22px;max-width:40ch;margin-top:14px">How Octachrome works, from the first minute. Twenty-six recipes you can follow with the unit in front of you, and then every button.</p>
 
 <nav class="toc" aria-label="Contents">
-  <a href="#map">The unit, part by part</a><a href="#welcome">What it is</a><a href="#unit">Five facts</a><a href="#pieces">Nine pieces</a><a href="#first">First ten minutes</a><a href="#recipes">Recipes</a><a href="#ideas">The ideas behind it</a><a href="#instruments">Instruments</a><a href="#reference">Every button</a><a href="#saved">Where things are kept</a><a href="#help">If something is odd</a><a href="#notyet">Not yet</a>
+  <a href="#map">The unit, part by part</a><a href="#welcome">What it is</a><a href="#unit">Five facts</a><a href="#pieces">Ten pieces</a><a href="#first">First ten minutes</a><a href="#recipes">Recipes</a><a href="#ideas">The ideas behind it</a><a href="#instruments">Instruments</a><a href="#reference">Every button</a><a href="#saved">Where things are kept</a><a href="#help">If something is odd</a><a href="#notyet">Not yet</a>
 </nav>
 
 <h2 id="map">The unit, part by part</h2>
@@ -135,10 +135,10 @@ h2.ref small{font-size:14px;color:var(--dim)}
 <p>It installs what is missing (Apple's command line tools or the Linux build packages, Rust, the source in <code>~/octachrome</code>), builds Octachrome, adds the <code>octachrome</code> command and plays two seconds on a simulated MK3 to check it. It says how each of its six steps went and ends with <b>6 of 6 steps done</b>. The first time takes a few minutes. <b>Run the same command again to update</b>, or to finish an install that stopped halfway: it only does what is missing.</p>
 <h4>Starting it</h4>
 <p>On a Mac, plug the MK3 in <i>directly</i> (a hub can starve its screens of power), open a new terminal and type <code>octachrome</code>. It first says which version of the code will play and brings it up to date with GitHub (if the copy is on another branch it warns that what plays is not what is published); then it closes Native Instruments' background services, which hold the screens, waits for the MK3 and plays; Ctrl-C closes it (open Native Access or Maschine to get NI's software back). <code>octachrome sim -s 8</code> plays without an MK3, into <code>out/out.wav</code>; <code>octachrome -h</code> lists the rest. On the Raspberry Pi 5 it starts by itself when the unit is powered. The sound comes out of the MK3's own audio outputs.</p>
-<p>Octachrome starts <b>empty</b>: the eight instruments are on their tracks (drums, kick, bass, strings and bells, sampler, granular, synth and the MIDI out) and there is nothing in the steps. To hear something, load one of the nine pieces that come with it (next section); to make something, start with recipe 2.</p>
+<p>Octachrome starts <b>empty</b>: the eight instruments are on their tracks (drums, kick, bass, strings and bells, sampler, granular, synth and the MIDI out) and there is nothing in the steps. To hear something, load one of the ten pieces that come with it (next section); to make something, start with recipe 2.</p>
 
-<h2 id="pieces">Nine pieces to listen to</h2>
-<p class="sub">Before you build anything, hear what it can do. Press <kbd>FILE</kbd>, tap one of the top two rows of pads, and press <kbd>PLAY</kbd>. Each is in a different style; turn knobs, mute tracks and take it apart. <b>house</b>, the first, is a whole song of about two minutes (intro, groove, break, build, drop, outro) that plays by itself: <kbd>ARRANGER</kbd> shows its sections and <kbd>SCENE</kbd> its scenes.</p>
+<h2 id="pieces">Ten pieces to listen to</h2>
+<p class="sub">Before you build anything, hear what it can do. Press <kbd>FILE</kbd>, tap one of the first ten pads (from the top left), and press <kbd>PLAY</kbd>. The first eight are in eight different styles, and the last two, <b>daybreak</b> and <b>horizon</b>, are made only with the newest instruments; turn knobs, mute tracks and take it apart. <b>house</b>, the first, is a whole song of about two minutes (intro, groove, break, build, drop, outro) that plays by itself: <kbd>ARRANGER</kbd> shows its sections and <kbd>SCENE</kbd> its scenes.</p>
 <table>
   <tr><th>Piece</th><th>Listen for</th></tr>
 __PIECE_ROWS__
@@ -360,7 +360,7 @@ __PIECE_ROWS__
   <h3>12 <span>SAVE YOUR WORK AND COME BACK</span></h3>
   <p class="goal">Keep a project and open it tomorrow.</p>
   <ol class="steps">
-    <li><div>Press <kbd>FILE</kbd>. Sixteen places: nine factory pieces on top (house, techno, garage, dnb, trance, amapiano, ambient, lo-fi and daybreak; see <a href="#pieces">listen to them</a>) and seven places of yours below. A tap on an empty place of yours opens a new empty project.</div></li>
+    <li><div>Press <kbd>FILE</kbd>. Sixteen places: ten factory pieces on top (house, techno, garage, dnb, trance, amapiano, ambient, lo-fi, daybreak and horizon; see <a href="#pieces">listen to them</a>) and six places of yours below. A tap on an empty place of yours opens a new empty project.</div></li>
     <li><div>Hold <kbd>SHIFT</kbd> and tap one of the empty bottom places. The right screen says <b>saved in user 1</b>.</div></li>
     <li><div>The place now carries a name, the day you saved and the tempo (<b>16 nov 122</b>). Saving again in the same place keeps its name. To give it one of your own, hold <kbd>SELECT</kbd> and tap the place: the <b>name</b> screens open. Turn the <b>4D encoder</b> to choose the letter under the frame (hold <kbd>SHIFT</kbd> to go ten at a time), and move the frame with the arrows <kbd>◀</kbd> <kbd>▶</kbd> or with the pads of the top three rows, which are the twelve places of the name. The last four pads are <b>clear</b>, <b>delete</b>, <b>insert</b> and <b>save</b>. <b>Push</b> the encoder to keep the name; <kbd>FILE</kbd> goes back without changing it. (You can still write the small text file next to the project, <code>~/.config/octachrome/projects/user-1.name</code>, by hand.)</div></li>
     <li><div>To keep a copy of a project (to try something bold on it), hold <kbd>DUPLICATE</kbd>, tap the project, and then tap one of your empty places: the copy is there with the same name. A place that already has a project is not overwritten; erase it first.</div></li>
@@ -368,7 +368,7 @@ __PIECE_ROWS__
     <li><div>Whenever you want it back: <kbd>FILE</kbd>, tap that place. The project, the instruments and every knob come back as you left them, and the screens go back to composing.</div></li>
   </ol>
   <figure><div class="pair"><img src="img/r12-name-left.png" alt="NAME: the twelve places of the name."><img src="img/r12-name-right.png" alt="NAME: the letters round the cursor."></div><figcaption>Naming: the twelve places of the name on the left, the letters round the one under the cursor on the right.</figcaption></figure>
-  <figure><div class="pair one"><img src="img/r12-file-left.png" alt="FILE: the factory projects and empty places."></div><figcaption>The nine factory projects on top, your seven places below (empty ones are dim).</figcaption></figure>
+  <figure><div class="pair one"><img src="img/r12-file-left.png" alt="FILE: the factory projects and empty places."></div><figcaption>The ten factory projects on top, your six places below (empty ones are dim).</figcaption></figure>
   <p>The projects live in <code>~/.config/octachrome/projects/</code> (one file each), so you can back them up or move them to another unit. The factory projects can be opened but never overwritten. What is saved: the steps and components, the tempo and swing, the chords, each track's instrument with its knobs, its players, its effect and its LFO.</p>
   <p class="next"><b>Try next:</b> open <b>acid</b>, press <kbd>PLAY</kbd> and open the track's LFO page (button <kbd>8</kbd>) on the bass: the tone that opens and closes by itself is one knob moved by an LFO.</p>
 </div>
@@ -478,7 +478,7 @@ __PIECE_ROWS__
   </ol>
   <figure><div class="pair"><img src="img/r19-mix-left.png" alt="The mix: eight faders and their pans."><img src="img/r19-pan-left.png" alt="With SHIFT held: the pans."></div><figcaption>Left: the levels of the eight tracks. Right: with <kbd>SHIFT</kbd> the same knobs are the pans.</figcaption></figure>
   <div class="callout"><p><b>The mix is part of the project.</b> It is saved with it in <kbd>FILE</kbd> and comes back when you open it. A new track starts at 80 % and in the centre, so the projects you already have sound as they did. The level never goes above full: if the sum of the tracks is too loud, bring the quieter ones down, or the master. A hard pan sends the track to one speaker only.</p></div>
-  <p class="next"><b>Try next:</b> open one of the nine pieces, hold <kbd>VOLUME</kbd> and bring the drums down by two notches to hear what the bass does.</p>
+  <p class="next"><b>Try next:</b> open one of the ten pieces, hold <kbd>VOLUME</kbd> and bring the drums down by two notches to hear what the bass does.</p>
 </div>
 
 <div class="recipe" id="r20">
@@ -728,7 +728,7 @@ __PRESET_ROWS__
 <p class="sub">Everything is a plain file in <code>~/.config/octachrome/</code>, so you can back it up or copy it to another unit.</p>
 <table>
   <tr><th>What</th><th>Where</th><th>How it gets there</th></tr>
-  <tr><td>Your projects</td><td><code>projects/user-1.ocp</code> to <code>user-8.ocp</code></td><td><kbd>FILE</kbd>, then <kbd>SHIFT</kbd> and a pad of the bottom two rows (recipe 12)</td></tr>
+  <tr><td>Your projects</td><td><code>projects/user-1.ocp</code> to <code>user-6.ocp</code></td><td><kbd>FILE</kbd>, then <kbd>SHIFT</kbd> and one of the last six pads (recipe 12)</td></tr>
   <tr><td>Your instruments</td><td><code>instruments/*.txt</code></td><td>Copy files in at any time (recipe 27); <kbd>ERASE</kbd> in the second bank of <kbd>PLUG-IN</kbd> deletes one</td></tr>
   <tr><td>Your sounds</td><td><code>samples/rec-1.wav</code> to <code>rec-8.wav</code>, and any other WAV file</td><td><kbd>SAMPLING</kbd> (recipe 16), or copy files in at any time</td></tr>
   <tr><td>Their names</td><td>a <code>.name</code> file next to each: <code>user-1.name</code> …</td><td>written when you save (the day); change it with any text editor</td></tr>

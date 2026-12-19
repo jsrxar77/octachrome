@@ -307,12 +307,11 @@ fn f_f23_daybreak_is_a_whole_song_of_the_new_instruments() {
     assert!(b.zero_crossings(to - 1_500, to) > b.zero_crossings(from, from + 1_500), "the build gets brighter");
 }
 
-// F-F24: every note of daybreak is in the key of its section (a chord of a fixed type on the notes of another is how it was out of tune),
-// and it does not repeat itself: of its seventy-six bars hardly any is the same as another.
-#[test]
-fn f_f24_daybreak_is_in_key_and_does_not_repeat() {
-    let p = octachrome::factory::project(8);
-    let keys: Vec<u8> = p.song.steps[..p.song.len as usize].iter().flat_map(|s| vec![p.scenes[s.scene as usize].brain.key; s.bars as usize]).collect();
+/// Play the song of piece `i` on the sequencer alone and return its bars, each as its notes (track, sixteenth, note), after checking that
+/// every note that is not a drum is in the key (and the scale) of its section.
+fn bars_in_key(i: usize) -> Vec<Vec<(usize, u8, u8)>> {
+    let p = octachrome::factory::project(i);
+    let keys: Vec<u16> = p.song.steps[..p.song.len as usize].iter().flat_map(|s| { let b = p.scenes[s.scene as usize].brain; vec![b.scale.mask(b.key); s.bars as usize] }).collect();
     let kit: Vec<bool> = p.tracks.iter().map(|t| t.kit).collect();
     let bpm = p.bpm as f64;
     let mut seq = octachrome_seq::Sequencer::new(p, 48_000.0);
@@ -327,15 +326,47 @@ fn f_f24_daybreak_is_in_key_and_does_not_repeat() {
                 let n = ((when / bar) as usize).min(keys.len() - 1);
                 let sixteenth = ((when % bar) / bar * 16.0) as u8;
                 if !kit[t] {
-                    assert!(octachrome_seq::Scale::Minor.mask(keys[n]) & (1 << (e.note % 12)) != 0, "bar {n}, track {t}: the note {} is not in the key", e.note);
+                    assert!(keys[n] & (1 << (e.note % 12)) != 0, "bar {n}, track {t}: the note {} is not in the key", e.note);
                 }
                 bars[n].push((t, sixteenth, e.note));
             }
         }
         at += 64;
     }
+    bars
+}
+
+/// How many bars of a song are not the same as another one.
+fn different(bars: &[Vec<(usize, u8, u8)>]) -> usize {
     assert!(bars.iter().all(|b| !b.is_empty()));
-    let different: std::collections::HashSet<_> = bars.iter().collect();
-    eprintln!("daybreak: {} different bars of {}", different.len(), bars.len());
-    assert!(different.len() >= 70, "{} different bars of {}", different.len(), bars.len());
+    let n = bars.iter().collect::<std::collections::HashSet<_>>().len();
+    eprintln!("{n} different bars of {}", bars.len());
+    n
+}
+
+// F-F24: every note of daybreak is in the key of its section (a chord of a fixed type on the notes of another is how it was out of tune),
+// and it does not repeat itself: of its seventy-six bars hardly any is the same as another.
+#[test]
+fn f_f24_daybreak_is_in_key_and_does_not_repeat() {
+    assert!(different(&bars_in_key(8)) >= 70);
+}
+
+// F-F25: horizon, the tenth piece, is a whole song (F-F08) made only with the new instruments over the kit: the cello begins it alone, it
+// grows to a first peak, falls away, and the finale, in another key, is the fullest of all; it ends in a major key. Every note is in the
+// key of its section and hardly a bar is the same as another.
+#[test]
+fn f_f25_horizon_is_film_music_for_the_new_instruments() {
+    assert_eq!(octachrome::factory::NAMES[9], "horizon");
+    let (b, starts, levels) = whole_song(9, "horizon");
+    let names: Vec<_> = (0..8).map(|t| b.instrument(t).unwrap_or_default()).collect();
+    assert_eq!(names, ["drums", "bow", "poly", "poly", "poly", "wind", "riser", "bow"]);
+    let p = b.project();
+    let scene = |i: usize| p.scenes[p.song.steps[i].scene as usize];
+    assert_eq!(scene(0).mute & 2, 0, "the bow plays");
+    assert_eq!(scene(0).mute | 2, 0xff, "and nothing else");
+    assert_eq!((scene(6).brain.key, scene(10).brain.key), (2, 5), "from D minor to F minor");
+    assert_eq!(scene(13).brain.scale, octachrome_seq::Scale::Major);
+    assert!(levels[6] > levels[0] + 6.0 && levels[8] < levels[7] - 3.0 && levels[10] >= levels[6], "it grows, lets go, and grows more: {levels:?}");
+    assert!(b.zero_crossings(starts[10] as u64, starts[11] as u64) > b.zero_crossings(starts[0] as u64, starts[1] as u64), "and opens");
+    assert!(different(&bars_in_key(9)) >= 52);
 }

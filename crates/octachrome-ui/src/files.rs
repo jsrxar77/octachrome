@@ -30,7 +30,7 @@ fn bar_text(fb: &mut FrameBuffer480x272, title: &str, x: i32) {
 }
 
 /// The projects that come with it (the first places of FILE; `octachrome::factory::COUNT` says the same, and a test checks it).
-pub const FACTORY_PROJECTS: usize = 9;
+pub const FACTORY_PROJECTS: usize = 10;
 
 pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus) {
     pick_left_rows(fb, ui, st, if ui.shift { "save" } else { "open" }, &ui.files, ui.file_last, FACTORY_PROJECTS);
