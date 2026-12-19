@@ -165,7 +165,7 @@ fn f_m05_program_change_picks_the_instrument() {
     assert_eq!(b.instrument(0).as_deref(), Some("FmBass"), "place 3 of PLUG-IN");
     b.midi_in(&[0xC0, 4]);
     assert_eq!(b.instrument(0).as_deref(), Some("sampler"));
-    b.midi_in(&[0xC0, 12]);
+    b.midi_in(&[0xC0, 15]);
     assert_eq!(b.instrument(0).as_deref(), Some("sampler"), "an empty place changes nothing");
     b.app.ctl.settings.midi_by_channel = true;
     b.midi_in(&[0xC0 | 3, 2]); // channel 4: track D

@@ -9,7 +9,9 @@ use octachrome_seq::{
     StepComponent as C, TrackFx,
 };
 
-pub const NAMES: [&str; 8] = ["house", "techno", "garage", "dnb", "trance", "amapiano", "ambient", "lo-fi"];
+pub const NAMES: [&str; 9] = ["house", "techno", "garage", "dnb", "trance", "amapiano", "ambient", "lo-fi", "daybreak"];
+/// How many projects come with it: the eight styles and, since 2026-12-19, a piece made only with the new instruments.
+pub const COUNT: usize = 9;
 
 /// The drum lanes (a kit step is a set of them).
 const KICK: u8 = 1;
@@ -65,8 +67,21 @@ fn inst(name: &str, preset: &str, gain: f32) -> Option<(String, Vec<u8>)> {
 /// The instruments of a piece, by track: the standard layout, with a preset on each that plays and the level of each brought by `gain`
 /// (the pieces are about as loud as each other).
 fn instruments(presets: [&str; 8], gain: f32) -> Vec<Option<(String, Vec<u8>)>> {
-    let names = [Some("drums"), Some("KickSyn"), Some("FmBass"), Some("resonator"), Some("sampler"), Some("granular"), Some("macro"), Some("MidiOutBridge")];
-    names.iter().zip(presets).map(|(n, p)| n.and_then(|n| inst(n, p, gain))).collect()
+    instruments_in(&layout(0), presets, gain)
+}
+
+/// The instrument of each track of piece `i` (`""`: none). The eight styles use the standard tracks; the ninth piece is made only
+/// with the new instruments.
+pub fn layout(i: usize) -> [&'static str; 8] {
+    if i == 8 {
+        ["drums", "", "acid", "keys", "pad", "voice", "riser", ""]
+    } else {
+        ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"]
+    }
+}
+
+fn instruments_in(names: &[&str; 8], presets: [&str; 8], gain: f32) -> Vec<Option<(String, Vec<u8>)>> {
+    names.iter().zip(presets).map(|(n, p)| if n.is_empty() { None } else { inst(n, p, gain) }).collect()
 }
 
 fn put(steps: &mut [Step], list: &[(usize, u8)]) {
@@ -801,6 +816,100 @@ fn trance_song(p: &mut Project) {
     finish(p, &[(0, 8), (1, 8), (2, 16), (3, 16), (4, 4), (5, 4), (6, 1), (7, 16), (8, 8)], h(&[0]));
 }
 
+/// Daybreak, the piece made only with the new instruments (2026-12-19): about two minutes (68 bars at 124) in A minor, a melodic
+/// build-and-drop piece. A is the kit (the only thing here that is not new: the new instruments make no percussion), C an acid bass with
+/// accents and slides, D organ stabs on the off-beats, E a supersaw pad, F a choir whose vowel moves in the breakdown (a lock on VOWEL),
+/// G a riser that climbs over the four bars of the build and lands on the drop. The chords are Am, F, C and G.
+fn daybreak_song(p: &mut Project) {
+    const ACID: usize = CC;
+    const KEYS: usize = D;
+    const PAD: usize = 4;
+    const VOICE: usize = 5;
+    const RISER: usize = 6;
+    p.bpm = 124.0;
+    p.swing = 0.5;
+    let h = |d: &[u8]| brain(9, Scale::Minor, ChordKind::Triad, d);
+    let every = |n: u8, of: u8| C::Every { n, of };
+    for t in [ACID, KEYS, PAD, VOICE] {
+        p.tracks[t].brain_link = true;
+    }
+    p.tracks[KEYS].players = Players { mode: PlayMode::Chord, chord: ChordType::MinorSeventh, speed: 0, octaves: 1 };
+    p.tracks[KEYS].fx = TrackFx { kind: FxKind::Delay, a: 150, b: 100, c: 90 };
+    p.tracks[PAD].players = Players { mode: PlayMode::Chord, chord: ChordType::Sus2, speed: 0, octaves: 1 };
+    p.tracks[PAD].fx = TrackFx { kind: FxKind::Reverb, a: 200, b: 170, c: 100 };
+    p.tracks[VOICE].players = Players { mode: PlayMode::Chord, chord: ChordType::Minor, speed: 0, octaves: 1 };
+    p.tracks[VOICE].fx = TrackFx { kind: FxKind::Reverb, a: 210, b: 180, c: 110 };
+    // ---- A, the kit ----
+    let groove = |p: &mut Project| {
+        for s in 0..16 {
+            hits(&mut p.tracks[A].steps, &[(s, if s % 4 == 2 { OHAT } else { CHAT }, [55, 30, 85, 40][s % 4])]);
+        }
+        hits(&mut p.tracks[A].steps, &[(0, KICK, 118), (4, KICK | CLAP, 115), (8, KICK, 116), (12, KICK | CLAP, 115)]);
+    };
+    pattern(p, A, 0); // the groove
+    p.tracks[A].kit = true;
+    groove(p);
+    pattern(p, A, 1); // intro and outro: the kick and the open hats
+    p.tracks[A].kit = true;
+    hits(&mut p.tracks[A].steps, &[(0, KICK, 112), (4, KICK, 110), (8, KICK, 112), (12, KICK, 110), (2, OHAT, 65), (6, OHAT, 65), (10, OHAT, 65), (14, OHAT, 70)]);
+    pattern(p, A, 2); // breakdown: a soft hat on the beats
+    p.tracks[A].kit = true;
+    hits(&mut p.tracks[A].steps, &[(0, CHAT, 30), (4, CHAT, 30), (8, CHAT, 30), (12, CHAT, 30)]);
+    pattern(p, A, 3); // build: a snare on every eighth, louder and louder
+    p.tracks[A].kit = true;
+    for s in (0..16).step_by(2) {
+        hits(&mut p.tracks[A].steps, &[(s, SNARE, 45 + 7 * s as u8)]);
+    }
+    pattern(p, A, 4); // drop: the groove and a crash
+    p.tracks[A].kit = true;
+    groove(p);
+    hits(&mut p.tracks[A].steps, &[(0, CRASH, 110)]);
+    p.tracks[A].steps[0].components.push(every(1, 4));
+    // ---- C, the acid bass: accents on the beats, a slide (a note that overlaps the next) and an octave jump ----
+    pattern(p, ACID, 0);
+    notes(
+        &mut p.tracks[ACID].steps,
+        &[(0, 36, 120, 55), (3, 36, 80, 35), (6, 48, 100, 45), (7, 36, 78, 35), (10, 36, 112, 100), (11, 39, 95, 50), (14, 36, 100, 40)],
+    );
+    // ---- D, the organ: stabs on the off-beats, and held for the breakdown ----
+    pattern(p, KEYS, 0);
+    for s in [2, 6, 10, 14] {
+        notes(&mut p.tracks[KEYS].steps, &[(s, 60, if s == 14 { 85 } else { 100 }, 40)]);
+    }
+    pattern(p, KEYS, 1);
+    notes(&mut p.tracks[KEYS].steps, &[(0, 60, 80, 100)]);
+    p.tracks[KEYS].steps[0].components.push(C::Hold(15));
+    // ---- E, the pad: held for the bar ----
+    pattern(p, PAD, 0);
+    notes(&mut p.tracks[PAD].steps, &[(0, 48, 80, 100)]);
+    p.tracks[PAD].steps[0].components.push(C::Hold(15));
+    // ---- F, the choir: held; in the breakdown it sings a, e, i, o in turn ----
+    pattern(p, VOICE, 0);
+    notes(&mut p.tracks[VOICE].steps, &[(0, 72, 85, 100)]);
+    p.tracks[VOICE].steps[0].components.push(C::Hold(15));
+    pattern(p, VOICE, 1);
+    for (k, s) in [0usize, 4, 8, 12].into_iter().enumerate() {
+        notes(&mut p.tracks[VOICE].steps, &[(s, 72, 85, 100)]);
+        p.tracks[VOICE].steps[s].components.push(C::Hold(3));
+        lock(&mut p.tracks[VOICE].steps[s], 0, [0, 64, 128, 192][k]);
+    }
+    // ---- G, the riser: one note on the first bar of the build; it climbs for the four bars and lands on the drop ----
+    pattern(p, RISER, 0);
+    notes(&mut p.tracks[RISER].steps, &[(0, 60, 110, 100)]);
+    p.tracks[RISER].steps[0].components.push(every(1, 4)); // once in four bars
+    // ---- the scenes ----
+    let prog = h(&[0, 5, 2, 6]); // Am, F, C, G
+    //                      A  B  C  D  E  F  G  H
+    scene(p, 0, [1, 0, 0, 0, 0, 0, 0, 0], &[B, ACID, KEYS, VOICE, RISER, 7], h(&[0])); // intro: the kick, the open hats and the pad
+    scene(p, 1, [0, 0, 0, 0, 0, 0, 0, 0], &[B, VOICE, RISER, 7], prog); // the bass and the organ come in
+    scene(p, 2, [0, 0, 0, 0, 0, 0, 0, 0], &[B, RISER, 7], prog); // main: the choir too
+    scene(p, 3, [2, 0, 0, 1, 0, 1, 0, 0], &[B, ACID, RISER, 7], prog); // breakdown: the organ held, the choir changes vowel
+    scene(p, 4, [3, 0, 0, 1, 0, 0, 0, 0], &[B, ACID, KEYS, VOICE, 7], prog); // build: the snare on eighths and the pad, the riser climbs
+    scene(p, 5, [4, 0, 0, 0, 0, 0, 0, 0], &[B, RISER, 7], prog); // drop: everything
+    scene(p, 6, [1, 0, 0, 1, 0, 1, 0, 0], &[B, ACID, RISER, 7], prog); // outro
+    finish(p, &[(0, 8), (1, 8), (2, 16), (3, 8), (4, 4), (5, 16), (6, 8)], h(&[0]));
+}
+
 /// Ambient as a slow piece of about two and a quarter minutes (40 bars at 70, six sections) in F Lydian, the major key with a raised fourth that
 /// sounds suspended. The chords last two bars each (F, G, D, C), as open chords (sus2, which fit them all): a pad on the macro's analog
 /// voice with a chorus, a cloud from the granular's bells whose position drifts (an LFO), slow notes on the resonator's harp thrown into an echo,
@@ -1075,13 +1184,14 @@ pub fn project(i: usize) -> Project {
         4 => trance_song(&mut p),
         5 => amapiano_song(&mut p),
         6 => ambient_song(&mut p),
-        _ => lofi_song(&mut p),
+        7 => lofi_song(&mut p),
+        _ => daybreak_song(&mut p),
     }
     p
 }
 
 /// The presets of each piece, by track A to H (`""`: as it comes), and how much of the level of its instruments it keeps.
-const PRESETS: [([&str; 8], f32); 8] = [
+const PRESETS: [([&str; 8], f32); 9] = [
     (["", "punch", "round", "nylon", "bell", "bells", "", ""], 0.55),
     (["", "punch", "pluck", "harp", "bell", "bells", "", ""], 0.7),
     (["", "tight", "slide", "nylon", "voice", "bells", "", ""], 0.7),
@@ -1090,6 +1200,7 @@ const PRESETS: [([&str; 8], f32); 8] = [
     (["", "deep", "sub", "nylon", "voice", "bells", "", ""], 0.7),
     (["", "soft", "sub", "harp", "glass", "bells", "", ""], 0.8),
     (["", "soft", "sub", "nylon", "voice", "glitch", "", ""], 0.7),
+    (["tight", "", "classic", "full", "trance", "choir", "build", ""], 0.7),
 ];
 
 /// A new, empty project: the standard instruments as they come and nothing in the steps (a tap on an empty place of FILE).
@@ -1231,26 +1342,35 @@ const LOFI_KIT: Kit = &[
     (3, [0.5, 0.25, 0.30, 0.5, 0.5, 0.40, 0.58]),
     (6, [0.5, 0.10, 0.35, 0.5, 0.5, 0.55, 0.45]),
 ];
-const KNOBS: [Knobs; 8] = [HOUSE_KNOBS, TECHNO_KNOBS, GARAGE_KNOBS, DNB_KNOBS, TRANCE_KNOBS, AMAPIANO_KNOBS, AMBIENT_KNOBS, LOFI_KNOBS];
-const KITS: [Kit; 8] = [HOUSE_KIT, TECHNO_KIT, GARAGE_KIT, DNB_KIT, TRANCE_KIT, AMAPIANO_KIT, AMBIENT_KIT, LOFI_KIT];
+const KNOBS: [Knobs; 9] = [HOUSE_KNOBS, TECHNO_KNOBS, GARAGE_KNOBS, DNB_KNOBS, TRANCE_KNOBS, AMAPIANO_KNOBS, AMBIENT_KNOBS, LOFI_KNOBS, DAYBREAK_KNOBS];
+const KITS: [Kit; 9] = [HOUSE_KIT, TECHNO_KIT, GARAGE_KIT, DNB_KIT, TRANCE_KIT, AMAPIANO_KIT, AMBIENT_KIT, LOFI_KIT, DAYBREAK_KIT];
+
+const DAYBREAK_KNOBS: Knobs = &[(2, &[(7, 0.3)]), (3, &[(7, 0.2)]), (4, &[(7, 0.22)]), (5, &[(7, 0.12)]), (6, &[(1, 0.9926), (6, 0.75), (7, 0.45)])];
+const DAYBREAK_KIT: Kit = &[
+    (1, [0.5, 0.35, 0.55, 0.70, 0.5, 1.0, 0.5]),
+    (2, [0.5, 0.10, 0.50, 0.5, 0.5, 0.45, 0.42]),
+    (3, [0.5, 0.30, 0.50, 0.5, 0.5, 0.55, 0.58]),
+    (5, [0.5, 0.35, 0.50, 0.6, 0.5, 1.0, 0.5]),
+    (7, [0.5, 0.90, 0.45, 0.5, 0.5, 0.45, 0.5]),
+];
 
 /// What piece `i` puts on its instruments: the preset of each track and the share of the level it keeps, its knobs and its kit (the
 /// twin carries a copy, checked by `tests/twin_pieces.rs`).
 pub fn voicing(i: usize) -> ([&'static str; 8], f32, Knobs, Kit) {
-    let i = i.min(7);
+    let i = i.min(COUNT - 1);
     (PRESETS[i].0, PRESETS[i].1, KNOBS[i], KITS[i])
 }
 
 pub fn file(i: usize) -> ProjectFile {
-    let i = i.min(7);
+    let i = i.min(COUNT - 1);
     let (names, gain) = (PRESETS[i].0, PRESETS[i].1);
-    let mut instruments = instruments(names, gain);
+    let layout = layout(i);
+    let mut instruments = instruments_in(&layout, names, gain);
     if !KITS[i].is_empty() {
         instruments[0] = inst_with("drums", names[0], gain, &[], KITS[i]);
     }
     for &(t, extra) in KNOBS[i] {
-        let name = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"][t];
-        instruments[t] = inst_with(name, names[t], gain, extra, &[]);
+        instruments[t] = inst_with(layout[t], names[t], gain, extra, &[]);
     }
     ProjectFile { project: project(i), instruments }
 }
@@ -1259,11 +1379,18 @@ pub fn file(i: usize) -> ProjectFile {
 mod tests {
     use super::*;
 
+    // F-F03: the screen and the controller count the same factory projects
+    #[test]
+    fn the_screen_counts_the_same_factory_projects() {
+        assert_eq!(COUNT, octachrome_ui::FACTORY_PROJECTS);
+        assert_eq!(NAMES.len(), COUNT);
+    }
+
     // F-F03
     #[test]
-    fn the_eight_factory_projects_load_and_differ() {
+    fn the_nine_factory_projects_load_and_differ() {
         let mut seen = Vec::new();
-        for i in 0..8 {
+        for i in 0..COUNT {
             let f = file(i);
             assert!(ProjectFile::decode(&f.encode()).is_some(), "{} round-trips", NAMES[i]);
             assert!(!seen.contains(&f.project), "{} differs from the others", NAMES[i]);

@@ -33,6 +33,7 @@ mod theme;
 
 pub use anim::{animate, Anim};
 pub use left::{comp_glyph, draw_left, left_footer};
+pub use files::FACTORY_PROJECTS;
 pub use naming::{NameView, ACTIONS as NAME_ACTIONS, NAME_CHARS, NAME_LEN};
 pub use mixer::{comp_index as mixer_comp_index, eq_index as mixer_eq_index, page_values as mixer_page_values, sends_index as mixer_sends_index, MixerView};
 pub use settings::SettingsView;

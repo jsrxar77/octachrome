@@ -283,13 +283,13 @@ fn f_f07_the_extras_are_saved_with_the_project() {
     assert_ne!(fx.kind, FxKind::Off);
     b.press(Button::File);
     b.button_down(Button::Shift);
-    b.tap(pad_of(8)); // the first of the player's own places
+    b.tap(pad_of(9)); // the first of the player's own places
     b.button_up(Button::Shift);
     // start a blank project and open the saved one again
     b.tap(pad_of(7));
     assert_eq!(b.project().tracks[2].fx.kind, FxKind::Off, "the blank project has none");
     b.press(Button::File);
-    b.tap(pad_of(8));
+    b.tap(pad_of(9));
     let t = &b.project().tracks[2];
     assert_eq!((t.fx, t.lfo, t.players), (fx, lfo, players));
     let _ = std::fs::remove_dir_all(&dir);

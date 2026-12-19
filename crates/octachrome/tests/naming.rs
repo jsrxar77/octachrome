@@ -44,8 +44,8 @@ fn f_n16_a_project_is_named_on_the_unit() {
     let mut b = Bench::demo();
     b.set_projects_dir(d.clone());
     b.press(Button::File);
-    shift_tap(&mut b, pad_of(10)); // saved in user 3, named by the day
-    select_tap(&mut b, pad_of(10));
+    shift_tap(&mut b, pad_of(11)); // saved in user 3, named by the day
+    select_tap(&mut b, pad_of(11));
     assert_eq!(b.ui().main, Main::Name);
     assert!(b.ui().naming.what.contains("user 3"), "{}", b.ui().naming.what);
     b.run_ms(100);
@@ -83,29 +83,29 @@ fn f_n16_a_project_is_named_on_the_unit() {
     b.press(Button::JogPush);
     assert_eq!(b.ui().main, Main::File);
     assert_eq!(std::fs::read_to_string(d.join("user-3.name")).unwrap().trim(), "my jam");
-    assert_eq!(b.ui().files[10].0, "my jam");
+    assert_eq!(b.ui().files[11].0, "my jam");
     assert!(b.ui().file_note.contains("named my jam"), "{}", b.ui().file_note);
     // the pad that is `save` does the same: a name changed and saved by it
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(11));
     assert_eq!(b.ui().naming.text(), "my jam", "it starts from the name it has");
     b.tap(pad_of(0));
     letter(&mut b, 'M');
     b.tap(pad_of(15));
     assert_eq!(b.ui().main, Main::File);
-    assert_eq!(b.ui().files[10].0, "My jam");
+    assert_eq!(b.ui().files[11].0, "My jam");
     // an empty name takes the name away
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(11));
     b.tap(pad_of(12));
     b.press(Button::JogPush);
-    assert_eq!(b.ui().files[10].0, "user 3");
+    assert_eq!(b.ui().files[11].0, "user 3");
     assert!(!d.join("user-3.name").exists());
     // FILE cancels: nothing is changed
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(11));
     b.tap(pad_of(12));
     letter(&mut b, 'z');
     b.press(Button::File);
     assert_eq!(b.ui().main, Main::File);
-    assert_eq!(b.ui().files[10].0, "user 3");
+    assert_eq!(b.ui().files[11].0, "user 3");
     let _ = std::fs::remove_dir_all(&d);
 }
 

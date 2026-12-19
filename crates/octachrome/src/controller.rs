@@ -777,12 +777,12 @@ impl Controller {
         self.ui.confirm = None;
         self.ui.files = (0..16)
             .map(|i| {
-                if i < 8 {
+                if i < crate::factory::COUNT {
                     (crate::factory::NAMES[i].to_string(), true)
                 } else {
-                    let path = self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, i - 8));
+                    let path = self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, i - crate::factory::COUNT));
                     let has = path.as_ref().is_some_and(|p| p.is_file());
-                    let name = path.as_deref().and_then(crate::projectfile::read_name).unwrap_or_else(|| format!("user {}", i - 7));
+                    let name = path.as_deref().and_then(crate::projectfile::read_name).unwrap_or_else(|| format!("user {}", i - crate::factory::COUNT + 1));
                     (if has { name } else { String::new() }, has)
                 }
             })
@@ -1598,12 +1598,12 @@ impl Controller {
             return;
         }
         if self.held.select {
-            let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
+            let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
             self.begin_naming(slot, path, "project", Main::File, h);
             return;
         }
         if self.held.erase {
-            let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
+            let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
             let (note, done) = self.erase_place(slot, path, "project");
             self.ui.file_note = note;
             if done {
@@ -1613,7 +1613,7 @@ impl Controller {
         }
         self.ui.confirm = None;
         if self.held.shift {
-            if slot < 8 {
+            if slot < crate::factory::COUNT {
                 self.ui.file_note = "the factory projects stay as they are".into();
                 return;
             }
@@ -1622,22 +1622,22 @@ impl Controller {
                 return;
             };
             let f = crate::projectfile::ProjectFile::capture(h);
-            let path = crate::projectfile::user_path(dir, slot - 8);
+            let path = crate::projectfile::user_path(dir, slot - crate::factory::COUNT);
             self.ui.file_note = match crate::projectfile::save(&path, &f) {
                 Ok(()) => {
                     // named by the day and the tempo, unless the player has named it already (the name is a text file next to it)
                     if crate::projectfile::read_name(&path).is_none() {
                         crate::projectfile::write_name(&path, &format!("{} {:.0}", crate::projectfile::today(), h.project.bpm));
                     }
-                    format!("saved in user {}", slot - 7)
+                    format!("saved in user {}", slot - crate::factory::COUNT + 1)
                 }
                 Err(e) => format!("could not save: {e}"),
             };
             self.refresh_files();
             return;
         }
-        let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
-        let file = if slot < 8 {
+        let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
+        let file = if slot < crate::factory::COUNT {
             Some(crate::factory::file(slot))
         } else {
             path.as_ref().and_then(|p| crate::projectfile::load(p))
@@ -1673,7 +1673,7 @@ impl Controller {
         let src = match self.dup_src {
             Some(Dup::File(s)) => s as usize,
             _ => {
-                let has = slot < 8 || crate::projectfile::user_path(&dir, slot - 8).is_file();
+                let has = slot < crate::factory::COUNT || crate::projectfile::user_path(&dir, slot - crate::factory::COUNT).is_file();
                 if has {
                     self.dup_src = Some(Dup::File(slot as u8));
                     self.ui.file_note = "copy: now touch one of your empty places".into();
@@ -1683,16 +1683,16 @@ impl Controller {
                 return;
             }
         };
-        if slot < 8 {
+        if slot < crate::factory::COUNT {
             self.ui.file_note = "the factory projects stay as they are".into();
             return;
         }
-        let to = crate::projectfile::user_path(&dir, slot - 8);
+        let to = crate::projectfile::user_path(&dir, slot - crate::factory::COUNT);
         if slot == src || to.is_file() {
             self.ui.file_note = if slot == src { "a copy goes in another place".into() } else { "that place has a project: ERASE it first".into() };
             return;
         }
-        let from = (src >= 8).then(|| crate::projectfile::user_path(&dir, src - 8));
+        let from = (src >= crate::factory::COUNT).then(|| crate::projectfile::user_path(&dir, src - crate::factory::COUNT));
         let file = match &from {
             None => Some(crate::factory::file(src)),
             Some(p) => crate::projectfile::load(p),
@@ -1702,7 +1702,7 @@ impl Controller {
                 let name = from.as_ref().and_then(|p| crate::projectfile::read_name(p)).unwrap_or_else(|| format!("copy {}", crate::projectfile::today()));
                 crate::projectfile::write_name(&to, &name);
                 self.dup_src = None;
-                format!("copied into user {}", slot - 7)
+                format!("copied into user {}", slot + 1 - crate::factory::COUNT)
             }
             Some(Err(e)) => format!("could not save: {e}"),
             None => "damaged: not copied".into(),
@@ -1713,7 +1713,8 @@ impl Controller {
     /// ERASE held and a pad of FILE or BROWSER: the player's own places are erased, but only on the second touch of the same one (the
     /// first marks it, in red, and says so; any other touch lets it be). Returns what to say and whether something was erased.
     fn erase_place(&mut self, slot: usize, path: Option<std::path::PathBuf>, what: &str) -> (String, bool) {
-        if slot < 8 {
+        let first = if what == "project" { crate::factory::COUNT } else { 8 };
+        if slot < first {
             self.ui.confirm = None;
             return (format!("the {what}s that come with it stay as they are"), false);
         }
@@ -1723,11 +1724,11 @@ impl Controller {
         };
         if self.ui.confirm == Some(slot) {
             self.ui.confirm = None;
-            let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot - 7));
+            let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot + 1 - first));
             return if crate::projectfile::erase(&path) { (format!("erased {name}"), true) } else { ("could not erase it".into(), false) };
         }
         self.ui.confirm = Some(slot);
-        let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot - 7));
+        let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot + 1 - first));
         (format!("erase {name}? touch it again"), false)
     }
 
@@ -2581,14 +2582,14 @@ impl Controller {
                 _ => s.ui.browse_note = text,
             }
         };
-        if slot < 8 {
+        if slot < if what == "project" { crate::factory::COUNT } else { 8 } {
             return say(self, format!("the {what}s that come with it keep their names"));
         }
         let Some(path) = path.filter(|p| p.is_file()) else {
             return say(self, format!("nothing there to name: save a {what} first"));
         };
         let current = crate::projectfile::read_name(&path).unwrap_or_default();
-        self.ui.naming = octachrome_ui::NameView::new(format!("{what} user {}", slot - 7), &current);
+        self.ui.naming = octachrome_ui::NameView::new(format!("{what} user {}", slot + 1 - if what == "project" { crate::factory::COUNT } else { 8 }), &current);
         self.name_target = Some((path, from));
         self.set_main(Main::Name, h);
     }
@@ -3145,7 +3146,7 @@ impl Controller {
             for pad in 0..16u8 {
                 let slot = Self::pad_to_step(pad) as usize;
                 let level = match self.ui.files.get(slot) {
-                    Some((_, true)) if slot < 8 => 2,
+                    Some((_, true)) if slot < crate::factory::COUNT => 2,
                     Some((_, true)) => 3,
                     _ => 1,
                 };

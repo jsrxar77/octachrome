@@ -38,7 +38,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 - In: plays the selected track or the track of each channel, REC writes it, program changes, pitch wheel, learned controllers and the outside clock (F-M04, F-M06, F-M07). Not tried with real gear; the Linux branch of the timestamps has not been compiled.
 
 **Projects and pieces**
-- FILE: the eight factory projects and the player's eight, saved, opened, named on the unit (SELECT + tap) and erased (ERASE + tap, twice). The unit starts empty.
+- FILE: the nine factory projects (the eighth styles and daybreak, 2026-12-19) and the player's seven, saved, opened, named on the unit (SELECT + tap) and erased (ERASE + tap, twice). The unit starts empty.
 - The eight factory pieces are whole songs in current styles: house, techno, garage, dnb, trance, amapiano, ambient and lo-fi (2026-11-18, F-F08, F-F10 to F-F18), each voiced by rendering every track alone and measuring it. Javi heard techno and found it right (2026-11-18); none of the others is recorded as heard by him.
 - What was saved under the old name OP-8 still opens (F-F19, F-F20).
 
@@ -55,7 +55,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 **Tools, site and releases**
 - Test bench, scripts and feature cases that run without hardware ([features.md](features.md)).
-- The Twin: the same screens, the real panel of the MK3 (from `guide/mk3.js`, F-F21), the eight pieces from a copy of `factory.rs` (F-F12) and an approximate sound in WebAudio.
+- The Twin: the same screens, the real panel of the MK3 (from `guide/mk3.js`, F-F21), the nine pieces from a copy of `factory.rs` (F-F12) and an approximate sound in WebAudio.
 - The name is Octachrome (2026-11-18; it was OP-8) and the brand mark is defined ([design.md §2.3–2.4](design.md)).
 - The public site, with the guide, the manual and the Twin, published on 2026-11-18 at https://jsrxar77.github.io/octachrome/; its button list and its panel come from [buttons.md](buttons.md), and `scripts/check-site.py` checks both (F-G05).
 - `v0.1.0`, released on 2026-11-19 with the macOS and Pi 5 binaries and the eight songs.
