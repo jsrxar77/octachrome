@@ -1693,6 +1693,51 @@ function txt(g, s, x, y, size, color, align = "left", base = "top") { g.font = F
 function box(g, x, y, w, h, c, lw = 1) { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw); }
 function fill(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 function dot(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+// the icons of the instruments (docs/design.md §2.7): a copy of crates/octachrome-ui/icons.txt, drawn as crates/octachrome-ui/src/icons.rs does
+const ICONS_TEXT = `# The icons of the instruments: one line of drawing for each, taken from the picture that the instrument has on the right screen.
+# Everybody reads this text: the unit (src/icons.rs), the twin (a copy, checked by a test) and the site (scripts/build-site.py).
+# A drawing on a grid of 24 x 24 with a stroke of 2 and round ends. Its parts, separated by ";":
+#   P x,y x,y ...        a line through those points
+#   Q x,y cx,cy x,y      a curve from the first point to the last, pulled towards the one in the middle
+#   A cx,cy r a b        an arc of a circle from the angle a to b (degrees, clockwise from three o'clock)
+#   O cx,cy r            a ring
+#   D cx,cy r            a dot
+#   B x,y w h            a filled bar
+drums     | D 7,7 4.4 ; O 17,7 3.6 ; P 3.5,15.6 10.5,15.6 ; P 3.5,19.6 10.5,19.6 ; D 13.8,19.4 1.5 ; D 17,14.8 1.5 ; D 20.2,19.4 1.5
+kicksyn   | O 11,13 6.4 ; D 11,13 2.3 ; A 11,13 10.2 -90 0
+fmbass    | O 12,12 9 ; D 12,12 3.2 ; P 12,12 18.4,5.6 ; D 18.4,5.6 3
+resonator | Q 2.5,12 12,1.5 21.5,12 ; Q 2.5,12 12,22.5 21.5,12 ; D 2.5,12 2.2 ; D 21.5,12 2.2
+sampler   | P 3,3 3,21 ; P 7.5,6 7.5,18 ; P 12,8.4 12,15.6 ; P 16.5,10 16.5,14 ; P 21,11.4 21,12.6
+granular  | D 4,12.5 1.7 ; D 8,7 1.5 ; D 8.6,17 2 ; D 12.4,11.6 3 ; D 13.4,4 1.3 ; D 14,19.8 1.4 ; D 17.6,7.2 2 ; D 18,15.2 1.7 ; D 21.6,11 1.3
+macro     | O 12,12 4 ; D 12,2.6 1.4 ; D 18.6,5.4 1.4 ; D 21.4,12 1.4 ; D 18.6,18.6 2.6 ; D 12,21.4 1.4 ; D 5.4,18.6 1.4 ; D 2.6,12 1.4 ; D 5.4,5.4 1.4
+midi out  | O 12,12 9.8 ; D 6.6,12.4 1.6 ; D 8.2,8.4 1.6 ; D 12,6.8 1.6 ; D 15.8,8.4 1.6 ; D 17.4,12.4 1.6 ; P 10,18.4 14,18.4
+pad       | P 2.5,20 6.5,10 6.5,20 ; P 9.5,20 14,4 14,20 ; P 17,20 21,10 21,20
+acid      | Q 2,14.5 10,14.5 12,4.5 ; Q 12,4.5 14.5,19 22,20 ; D 12,4 2.4
+keys      | B 2.4,10 3.6 11 ; B 7.6,3.5 3.6 17.5 ; B 12.8,12 3.6 9 ; B 18,7 3.6 14
+voice     | Q 2,11.5 8,3 12,7.6 ; Q 12,7.6 16,3 22,11.5 ; Q 2,11.5 12,28 22,11.5 ; Q 7,16.6 12,11.4 17,16.6
+riser     | Q 2,21 13.5,20 16.6,9.8 ; O 18,6 3.8
+poly      | P 2,13 11.5,3.5 11.5,13 21,3.5 21,13 ; P 2,20.5 7,20.5 7,17 16,17 16,20.5 22,20.5
+wind      | P 7.5,6 22,6 ; P 7.5,18 22,18 ; Q 8,12 11.5,7 15,12 ; Q 15,12 18.5,17 22,12 ; D 3.6,8.6 1.5 ; D 2,13 1.5 ; D 4.6,16 1.5
+bow       | P 2.5,4.5 2.5,14.5 ; P 2.5,9.5 21.5,9.5 ; Q 2.5,9.5 13,23 21.5,9.5 ; P 8,2 11.5,21.5
+`;
+const ICONS = Object.fromEntries(ICONS_TEXT.split("\n").filter(l => l.trim() && !l.startsWith("#")).map(l => { const [n, d] = l.split("|"); return [n.trim(), d.split(";").map(p => { const [k, ...v] = p.trim().split(/[ ,]+/); return [k, v.map(Number)]; })]; }));
+const instLabel = slot => { const f = FACTORY_INSTRUMENTS.find(f => f[1] === slot); return f ? f[0].toLowerCase() : slot || ""; };
+function icon(g, name, cx, cy, size, c) {
+  const parts = ICONS[name.toLowerCase()]; if (!parts) { dot(g, cx, cy, size * .27, c); return; }
+  const k = size / 24, X = x => cx - size / 2 + x * k, Y = y => cy - size / 2 + y * k, lw = Math.max(1.5, 2 * k);
+  g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = lw; g.lineCap = "round"; g.lineJoin = "round";
+  for (const [kind, v] of parts) {
+    if (kind === "D") { dot(g, X(v[0]), Y(v[1]), Math.max(1.1, v[2] * k), c); continue; }
+    if (kind === "B") { rrect(g, X(v[0]), Y(v[1]), v[2] * k, v[3] * k, k, c); continue; }
+    g.beginPath();
+    if (kind === "P") for (let i = 0; i < v.length; i += 2) g.lineTo(X(v[i]), Y(v[i + 1]));
+    else if (kind === "Q") { g.moveTo(X(v[0]), Y(v[1])); g.quadraticCurveTo(X(v[2]), Y(v[3]), X(v[4]), Y(v[5])); }
+    else if (kind === "O") g.arc(X(v[0]), Y(v[1]), v[2] * k, 0, Math.PI * 2);
+    else if (kind === "A") g.arc(X(v[0]), Y(v[1]), v[2] * k, v[3] * Math.PI / 180, v[4] * Math.PI / 180);
+    g.stroke();
+  }
+  g.restore();
+}
 function ring(g, x, y, r, c, lw = 1, a0 = 0, a1 = Math.PI * 2) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); }
 // ink over a colour (docs/design.md, crates/octachrome-gfx readable): a mid-tone fill is darkened until the theme's FG reads on it (4.5:1); a light one gets BG ink
 const rgbOf = c => { const m = c.startsWith("#") ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number); return m.slice(0, 3); };
@@ -1936,8 +1981,9 @@ function mixView(g) {
   P.tracks.forEach((tr, i) => {
     const cx = 44 + i * 56, col = isMuted(i) ? FAINT : TRACK_COLORS[i], top = 62, h = 100, fh = Math.max(2, h * tr.level / 127);
     rrect(g, cx - 10, top, 20, h, 4, FAINT); rrect(g, cx - 10, top + h - fh, 20, fh, 4, UI.shift ? mix(col, .4) : col);
-    fill(g, cx - 22, 182, 44, 1, FAINT); fill(g, cx, 178, 1, 9, DIM); dot(g, cx + (tr.pan - 64) / 64 * 22, 182.5, 5, UI.shift ? FG : DIM);
-    txt(g, String.fromCharCode(65 + i), cx, 206, "m", i === UI.track ? FG : DIM, "center", "middle");
+    fill(g, cx - 22, 176, 44, 1, FAINT); fill(g, cx, 172, 1, 9, DIM); dot(g, cx + (tr.pan - 64) / 64 * 22, 176.5, 5, UI.shift ? FG : DIM);
+    if (SLOTS[i]) icon(g, instLabel(SLOTS[i]), cx, 194, 18, i === UI.track ? FG : DIM);
+    txt(g, String.fromCharCode(65 + i), cx, 213, "m", i === UI.track ? FG : DIM, "center", "middle");
   });
 }
 function mixFooter(g, first) {
@@ -2236,9 +2282,9 @@ function brPad(pad) {
   const v = brGet(i); if (!v || v.length !== PARAMS[t].length) { UI.brNote = "empty: SHIFT + tap saves here"; return; }
   PARAMS[t] = v.slice(); UI.brNote = "loaded user " + (i - 7); audition(t, 60, .9, false);
 }
-function brLeft(g) { pickLeft(UI.shift ? "save preset" : "presets", Array.from({ length: 16 }, (_, i) => i < 8 ? (factoryPresets(SLOTS[UI.track])[i] ? [factoryPresets(SLOTS[UI.track])[i][0], true] : ["", false]) : [getName(brKey(i), i - 7), !!SLOTS[UI.track] && !!brGet(i)]), UI.brLast)(g); }
+function brLeft(g) { pickLeft(UI.shift ? "save preset" : "presets", Array.from({ length: 16 }, (_, i) => i < 8 ? (factoryPresets(SLOTS[UI.track])[i] ? [factoryPresets(SLOTS[UI.track])[i][0], true] : ["", false]) : [getName(brKey(i), i - 7), !!SLOTS[UI.track] && !!brGet(i)]), UI.brLast, true, SLOTS[UI.track])(g); }
 function brRight(g) {
-  fill(g, 0, 0, 480, 272, BG); dot(g, 16, 15, 6, FG); txt(g, "browser · " + (SLOTS[UI.track] ? CARTS[SLOTS[UI.track]].name : "empty track"), 30, 6, "mid", FG);
+  const slot = SLOTS[UI.track]; fill(g, 0, 0, 480, 272, BG); if (slot) icon(g, instLabel(slot), 18, 15, 20, TRACK_COLORS[UI.track]); else dot(g, 16, 15, 6, FG); txt(g, "browser · " + (slot ? instLabel(slot) : "empty track"), slot ? 36 : 30, 6, "mid", FG);
   [["tap a pad", "loads that preset"], ["shift + tap", "saves the knobs into your presets"], ["erase + tap twice", "erases one of yours"]].forEach(([a, b], k) => { txt(g, a, 30, 76 + k * 50, "mid", FG); txt(g, b, 30, 102 + k * 50, "m", DIM); });
   if (UI.brNote) txt(g, UI.brNote, 30, 236, "mid", FG);
 }
@@ -2258,16 +2304,17 @@ function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on trac
   return true;
 }
 function plugCells() { const cur = FACTORY_INSTRUMENTS.findIndex(f => f[1] === SLOTS[UI.track]); return { cells: Array.from({ length: 16 }, (_, i) => FACTORY_INSTRUMENTS[i] ? [FACTORY_INSTRUMENTS[i][0], FACTORY_INSTRUMENTS[i][2]] : ["", false]), cur }; }
-function pickLeft(title, cells, last, rows = true) {
+function pickLeft(title, cells, last, rows = true, slot = null, icons = false) { // slot: the instrument whose view it is; icons: the cells are the instruments
   return g => {
-    fill(g, 0, 0, 480, 272, BG); dot(g, 16, 15, 6, FG); txt(g, title, 30, 6, "mid", FG);
+    fill(g, 0, 0, 480, 272, BG); if (slot) icon(g, instLabel(slot), 18, 15, 20, TRACK_COLORS[UI.track]); else dot(g, 16, 15, 6, FG); txt(g, title, slot ? 36 : 30, 6, "mid", FG);
     if (S.playing) { g.fillStyle = FG; g.beginPath(); g.moveTo(460, 8); g.lineTo(470, 14); g.lineTo(460, 20); g.fill(); } else fill(g, 460, 9, 10, 10, DIM);
     cells.forEach(([name, has], i) => {
       const x = 12 + (i % 4) * 114, y = 44 + Math.floor(i / 4) * 48, on = last === i;
-      if (has) rrect(g, x, y, 108, 42, 8, rows && i >= 8 ? FAINT : PANEL);
+      if (has) rrect(g, x, y, 108, 42, 8, rows && i >= 8 && !icons ? FAINT : PANEL);
       rrect(g, x + .5, y + .5, 107, 41, 8, on ? FG : has ? DIM : FAINT, on ? 2 : 1);
       if (UI.confirm === i) { const [fill_, ink] = readable(REC); rrect(g, x, y, 108, 42, 8, fill_); txt(g, "erase?", x + 54, y + 21, "m", ink, "center", "middle"); } // the place ERASE has marked
       else if (name.includes("\n")) { const [a, b] = name.split("\n"); txt(g, a, x + 54, y + 14, "m", FG, "center", "middle"); txt(g, b, x + 54, y + 30, "s", DIM, "center", "middle"); } // two lines
+      else if (icons && name) { icon(g, name, x + 20, y + 21, 22, has ? FG : DIM); txt(g, name.toLowerCase(), x + 37, y + 21, "m", has ? FG : DIM, "left", "middle"); }
       else txt(g, name || "empty", x + 54, y + 21, "m", has ? FG : DIM, "center", "middle");
     });
     navRing(g, 0);
@@ -2380,7 +2427,7 @@ function arrangerRight(g) {
   else if (songPlays() && S.songPos < st.length) { const bars = st[S.songPos].bars, bar = Math.min(bars, Math.floor((S.tick - S.songStart) / 384) + 1); txt(g, `playing step ${S.songPos + 1} · bar ${bar} of ${bars}`, 30, 210, "m", FG); }
   [["scene", sel < st.length ? String(st[sel].scene + 1) : "-"], ["bars", sel < st.length ? String(st[sel].bars) : "-"], ["song", P.song.on ? "on" : "off"], ["steps", String(st.length)]].forEach(([a, b], i) => { txt(g, a, 60 + i * 120, 236, "s", DIM, "center"); txt(g, b, 60 + i * 120, 254, "m", FG, "center"); });
 }
-function plugLeft(g) { const { cells, cur } = plugCells(); pickLeft("instruments", cells, cur)(g); }
+function plugLeft(g) { const { cells, cur } = plugCells(); pickLeft("instruments", cells, cur, true, null, true)(g); }
 function plugRight(g) {
   fill(g, 0, 0, 480, 272, BG); dot(g, 16, 15, 6, FG); txt(g, "plug-in", 30, 6, "mid", FG);
   txt(g, "tap a pad", 30, 80, "mid", FG); txt(g, "puts that instrument on the selected track", 30, 110, "m", DIM);
@@ -2468,7 +2515,8 @@ function mixerLeft(g) {
   for (let c = 0; c < 4; c++) {
     const i = MIX.group * 4 + c, tr = P.tracks[i], cx = c * 120 + 60;
     txt(g, String.fromCharCode(65 + i), cx - 14, 62, "mid", TRACK_COLORS[i], "center", "middle");
-    if (isMuted(i)) txt(g, "mute", cx + 8, 62, "s", DIM, "left", "middle");
+    if (SLOTS[i]) icon(g, instLabel(SLOTS[i]), cx + 12, 61, 20, isMuted(i) ? DIM : TRACK_COLORS[i]);
+    if (isMuted(i)) txt(g, "mute", cx + 14, 86, "s", DIM, "left", "middle");
     rrect(g, cx - 9, 78, 18, 96, 9, FAINT);
     const shown = MIX.send === 1 ? tr.sendA : MIX.send === 2 ? tr.sendB : tr.level, h = shown > 0 ? Math.max(6, 96 * shown / 127) : 0; if (h) rrect(g, cx - 9, 78 + 96 - h, 18, h, 9, MIX.send ? FG : tr.muted ? DIM : TRACK_COLORS[i]);
     line(g, cx - 36, 192, cx + 36, 192, FAINT, 1); line(g, cx, 188, cx, 196, DIM, 1); dot(g, cx - 36 + 72 * tr.pan / 127, 192, 4, FG);
@@ -2887,10 +2935,10 @@ function drawRight(g) {
   if (UI.main === "browser") { brRight(g); return; }
   const t = UI.track, accent = TRACK_COLORS[t], slot = SLOTS[t];
   fill(g, 0, 0, 480, 272, BG);
-  dot(g, 16, 15 + HDR, 6, accent);
+  if (slot) icon(g, instLabel(slot), 18, 15 + HDR, 20, accent); else dot(g, 16, 15 + HDR, 6, accent);
   if (!slot) { txt(g, "empty", 30, 8 + HDR, "m", DIM); ring(g, 240, 126, 50, FAINT, 2); line(g, 205, 161, 275, 91, FAINT, 2); return; }
   const cart = CARTS[slot], p = PARAMS[t];
-  txt(g, cart.name.toLowerCase(), 30, 6 + HDR, "mid", FG);
+  txt(g, instLabel(slot), 36, 6 + HDR, "mid", FG);
   const pages = cart.params.length > 4 ? 2 : 1, rp = UI.page === 1 && pages < 2 ? 0 : UI.page;
   buttonStrip(g, [["sound", rp === 0], [pages > 1 ? "shape" : "", rp === 1], ["fx", rp === 2], [UI.lfoTwo ? "mod 2" : "mod", rp === 3]]);
   { const list = pages > 1 ? [0, 1, 2, 3] : [0, 2, 3]; list.forEach((pg, i) => dot(g, 456 - (list.length - 1 - i) * 12, 15 + HDR, 3, pg === rp ? FG : FAINT)); }

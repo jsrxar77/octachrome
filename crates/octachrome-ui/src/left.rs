@@ -58,8 +58,7 @@ fn draw_left_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &E
         return crate::files::draw_left(fb, ui, st);
     }
     if ui.main == crate::Main::Browser {
-        let title = if ui.shift { "save preset" } else { "presets" };
-        return crate::files::pick_left(fb, ui, st, title, &ui.browse, ui.browse_last);
+        return crate::files::presets_left(fb, ui, st);
     }
     if ui.main == crate::Main::Sampling {
         return crate::sampling::draw_left(fb, ui, st);
@@ -74,7 +73,7 @@ fn draw_left_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &E
         return crate::pattern::draw_left(fb, ui, p, st);
     }
     if ui.main == crate::Main::Plugin {
-        return crate::files::pick_left(fb, ui, st, "instruments", &ui.plugs, ui.plug_current);
+        return crate::files::instruments_left(fb, ui, st);
     }
     let t = theme();
     fb.clear(t.bg);
@@ -136,13 +135,17 @@ fn mixer_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &Engin
         let fill = (h * tr.level as f32 / 127.0).max(2.0);
         fill_round_rect(fb, cx - 10.0, top + h - fill, 20.0, fill, 4.0, if ui.shift { col.scale(0.4) } else { col });
         // the pan: a line, a tick in the middle, a marker where the track sits
-        let y = 182.0;
+        let y = 176.0;
         fb.fill_rect((cx - 22.0) as i32, y as i32, 44, 1, t.faint);
         fb.fill_rect(cx as i32, y as i32 - 4, 1, 9, t.dim);
         let mx = cx + (tr.pan as f32 - 64.0) / 64.0 * 22.0;
         fill_circle(fb, mx, y + 0.5, 5.0, if ui.shift { t.fg } else { t.dim });
         let sel = i == ui.track;
-        text_v(fb, &((b'A' + i as u8) as char).to_string(), cx as i32, 206, FontSize::Medium, if sel { t.fg } else { t.dim }, Align::Center, VAlign::Middle);
+        text_v(fb, &((b'A' + i as u8) as char).to_string(), cx as i32, 213, FontSize::Medium, if sel { t.fg } else { t.dim }, Align::Center, VAlign::Middle);
+        // the instrument of the track
+        if !ui.inst[i].is_empty() {
+            crate::icons::draw(fb, &ui.inst[i], cx, 194.0, 18.0, if sel { t.fg } else { t.dim });
+        }
     }
 }
 

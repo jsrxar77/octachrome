@@ -1,0 +1,25 @@
+# The icons of the instruments: one line of drawing for each, taken from the picture that the instrument has on the right screen.
+# Everybody reads this text: the unit (src/icons.rs), the twin (a copy, checked by a test) and the site (scripts/build-site.py).
+# A drawing on a grid of 24 x 24 with a stroke of 2 and round ends. Its parts, separated by ";":
+#   P x,y x,y ...        a line through those points
+#   Q x,y cx,cy x,y      a curve from the first point to the last, pulled towards the one in the middle
+#   A cx,cy r a b        an arc of a circle from the angle a to b (degrees, clockwise from three o'clock)
+#   O cx,cy r            a ring
+#   D cx,cy r            a dot
+#   B x,y w h            a filled bar
+drums     | D 7,7 4.4 ; O 17,7 3.6 ; P 3.5,15.6 10.5,15.6 ; P 3.5,19.6 10.5,19.6 ; D 13.8,19.4 1.5 ; D 17,14.8 1.5 ; D 20.2,19.4 1.5
+kicksyn   | O 11,13 6.4 ; D 11,13 2.3 ; A 11,13 10.2 -90 0
+fmbass    | O 12,12 9 ; D 12,12 3.2 ; P 12,12 18.4,5.6 ; D 18.4,5.6 3
+resonator | Q 2.5,12 12,1.5 21.5,12 ; Q 2.5,12 12,22.5 21.5,12 ; D 2.5,12 2.2 ; D 21.5,12 2.2
+sampler   | P 3,3 3,21 ; P 7.5,6 7.5,18 ; P 12,8.4 12,15.6 ; P 16.5,10 16.5,14 ; P 21,11.4 21,12.6
+granular  | D 4,12.5 1.7 ; D 8,7 1.5 ; D 8.6,17 2 ; D 12.4,11.6 3 ; D 13.4,4 1.3 ; D 14,19.8 1.4 ; D 17.6,7.2 2 ; D 18,15.2 1.7 ; D 21.6,11 1.3
+macro     | O 12,12 4 ; D 12,2.6 1.4 ; D 18.6,5.4 1.4 ; D 21.4,12 1.4 ; D 18.6,18.6 2.6 ; D 12,21.4 1.4 ; D 5.4,18.6 1.4 ; D 2.6,12 1.4 ; D 5.4,5.4 1.4
+midi out  | O 12,12 9.8 ; D 6.6,12.4 1.6 ; D 8.2,8.4 1.6 ; D 12,6.8 1.6 ; D 15.8,8.4 1.6 ; D 17.4,12.4 1.6 ; P 10,18.4 14,18.4
+pad       | P 2.5,20 6.5,10 6.5,20 ; P 9.5,20 14,4 14,20 ; P 17,20 21,10 21,20
+acid      | Q 2,14.5 10,14.5 12,4.5 ; Q 12,4.5 14.5,19 22,20 ; D 12,4 2.4
+keys      | B 2.4,10 3.6 11 ; B 7.6,3.5 3.6 17.5 ; B 12.8,12 3.6 9 ; B 18,7 3.6 14
+voice     | Q 2,11.5 8,3 12,7.6 ; Q 12,7.6 16,3 22,11.5 ; Q 2,11.5 12,28 22,11.5 ; Q 7,16.6 12,11.4 17,16.6
+riser     | Q 2,21 13.5,20 16.6,9.8 ; O 18,6 3.8
+poly      | P 2,13 11.5,3.5 11.5,13 21,3.5 21,13 ; P 2,20.5 7,20.5 7,17 16,17 16,20.5 22,20.5
+wind      | P 7.5,6 22,6 ; P 7.5,18 22,18 ; Q 8,12 11.5,7 15,12 ; Q 15,12 18.5,17 22,12 ; D 3.6,8.6 1.5 ; D 2,13 1.5 ; D 4.6,16 1.5
+bow       | P 2.5,4.5 2.5,14.5 ; P 2.5,9.5 21.5,9.5 ; Q 2.5,9.5 13,23 21.5,9.5 ; P 8,2 11.5,21.5

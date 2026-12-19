@@ -3111,6 +3111,19 @@ impl Controller {
         // what the 4D's list depends on: how many components the inspected step has; and when the inspector is closed the focus
         // is not on one of them any more
         self.ui.comp_count = self.inspected(h).map_or(0, |s| s.components.len());
+        if self.ui.main == Main::Mixer || self.ui.held == Some(octachrome_ui::Held::Volume) {
+            for t in 0..TRACKS {
+                // (one that the audio has at this moment is asked again at the next frame)
+                match &h.slots[t] {
+                    Some(c) => {
+                        if let Ok(c) = c.try_lock() {
+                            self.ui.inst[t] = c.info().name;
+                        }
+                    }
+                    None => self.ui.inst[t].clear(),
+                }
+            }
+        }
         self.ui.mix = std::array::from_fn(|i| (h.project.tracks[i].level, h.project.tracks[i].pan));
         if let (NavKind::Comp(i), Some(_)) = (self.ui.focus, self.ui.inspect_step) {
             // a component taken away leaves the focus on the `+` at the end of the stack

@@ -7,7 +7,7 @@ The site is a few static files: no server, no network at run time, no build step
 guide/site.json holds the placeholders for the day it is published (the address of the site and of the
 repository); the environment variables OCTACHROME_SITE_URL and OCTACHROME_REPO_URL override them (the Pages workflow sets them).
 """
-import json, os, pathlib, re, shutil
+import json, math, os, pathlib, re, shutil
 
 root = pathlib.Path(__file__).resolve().parent.parent
 guide, out = root / "guide", root / "site"
@@ -56,6 +56,37 @@ def piece_rows():
             rows.append(f"  <tr><td>{name}</td><td><b>{c[2].replace(', heavy swing', '')}</b> · {md_inline(c[3])}</td></tr>")
     return "\n".join(rows)
 
+def icons():
+    """The icons of the instruments as SVG, by name (crates/octachrome-ui/icons.txt, which says how the text is read)."""
+    out = {}
+    for line in (root / "crates/octachrome-ui/icons.txt").read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, parts = line.split("|")
+        svg = ""
+        for part in parts.split(";"):
+            kind, *v = re.split(r"[ ,]+", part.strip())
+            n = [float(x) for x in v]
+            if kind == "P":
+                svg += '<path d="M' + " L".join(f"{x:g} {y:g}" for x, y in zip(n[::2], n[1::2])) + '"/>'
+            elif kind == "Q":
+                svg += '<path d="M{:g} {:g} Q{:g} {:g} {:g} {:g}"/>'.format(*n)
+            elif kind == "A":
+                (x0, y0), (x1, y1) = [(n[0] + n[2] * math.cos(math.radians(a)), n[1] + n[2] * math.sin(math.radians(a))) for a in n[3:]]
+                svg += f'<path d="M{x0:.2f} {y0:.2f} A{n[2]:g} {n[2]:g} 0 {int(n[4] - n[3] > 180)} 1 {x1:.2f} {y1:.2f}"/>'
+            elif kind == "O":
+                svg += '<circle cx="{:g}" cy="{:g}" r="{:g}"/>'.format(*n)
+            elif kind == "D":
+                svg += '<circle class="f" cx="{:g}" cy="{:g}" r="{:g}"/>'.format(*n)
+            elif kind == "B":
+                svg += '<rect class="f" x="{:g}" y="{:g}" width="{:g}" height="{:g}" rx="1"/>'.format(*n)
+            else:
+                raise SystemExit(f"icons.txt: {name.strip()}: {part}")
+        out[name.strip()] = f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{svg}</svg>'
+    return out
+
+ICONS = icons()
+
 def preset_rows():
     """The manual's table of the presets that come with the instruments (crates/octachrome-cartridges/presets.txt)."""
     by = {}
@@ -64,7 +95,7 @@ def preset_rows():
             p = [x.strip() for x in line.split("|")]
             by.setdefault(p[0], []).append(p[1])
     names = [("drums", "drums"), ("KickSyn", "KickSyn"), ("FmBass", "FmBass"), ("resonator", "resonator"), ("sampler", "sampler"), ("macro", "macro"), ("pad", "pad"), ("acid", "acid"), ("keys", "keys"), ("voice", "voice"), ("riser", "riser"), ("poly", "poly"), ("wind", "wind"), ("bow", "bow")]
-    return "\n".join(f"  <tr><td>{label}</td><td>{', '.join(by.get(key, []))}</td></tr>" for label, key in names)
+    return "\n".join(f"  <tr><td class='inst'>{ICONS[label.lower()]}{label}</td><td>{', '.join(by.get(key, []))}</td></tr>" for label, key in names)
 
 # ---- the parts every page shares -----------------------------------------------------------------------------------
 NAV = [("index.html", "Home"), ("manual.html", "Manual"), ("twin/octachrome-twin.html", "Try it")]
@@ -112,6 +143,7 @@ def render(text, page, data=None):
     for key, n in (("N_Y", sum(r["t"] == "y" for r in rows)), ("N_P", sum(r["t"] == "p" for r in rows)),
                    ("N_N", sum(r["t"] == "n" for r in rows)), ("N_ALL", len(rows))):
         text = text.replace("{{" + key + "}}", str(n))
+    text = re.sub(r"\{\{icon:([^}]+)\}\}", lambda m: ICONS[m[1]], text).replace("__ICONS__", json.dumps(ICONS))
     text = text.replace("__PRESET_ROWS__", preset_rows()).replace("__PIECE_ROWS__", piece_rows())
     return text.replace("{{DOCS}}", docs_url).replace("{{REPO}}", repo_url).replace("{{SITE}}", site_url)
 
