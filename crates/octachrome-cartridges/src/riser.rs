@@ -1,7 +1,7 @@
 //! riser: a one-shot sweep of noise, the sound that builds a drop (a rise) or leaves one behind (a fall).
 //!
-//! A note starts the sweep and lets it run to its end: the note-off is ignored, and a new note restarts it. Noise (and, with TONE, a
-//! sawtooth) goes through a band-pass whose centre travels from FROM to TO over TIME (on a log axis, so the ear hears an even climb),
+//! A note starts the sweep and lets it run to its end: the note-off is ignored, and a new note restarts it. The path (DIR, TIME, FROM, TO)
+//! is the one the knobs say when the note starts. Noise (and, with TONE, two sawtooths at the note, so that it is in key) goes through a band-pass whose centre travels from FROM to TO over TIME (on a log axis, so the ear hears an even climb),
 //! while the loudness follows the sweep: a rise grows as the square of its progress, a fall dies away. IMPACT adds a sub boom and a
 //! burst of noise: at the end of a rise (the drop it announces) or at the start of a fall (the hit it follows).
 //!
@@ -9,7 +9,7 @@
 //! the filter is the topology-preserving state-variable band-pass of Zavalishin's *The Art of VA Filter Design*. Written here from those
 //! facts, with no other code in it.
 
-use crate::dsp::Scope;
+use crate::dsp::{midi_to_hz, Scope};
 use octachrome_cartridge::{
     state, FrameBuffer480x272, InstrumentCartridge, InstrumentInfo, NoteEvent, NoteKind, ParamDescriptor, ParamUnit, Rgb565, SAMPLE_RATE,
 };
@@ -74,8 +74,12 @@ pub struct Riser {
     /// Samples since the note.
     n: usize,
     velocity: f32,
+    note: u8,
+    /// The four knobs of the path as they were when the note started: a lock on them lasts as long as the sweep.
+    path: [f32; 4],
+    bend: f32,
     seed: u32,
-    saw: f32,
+    saw: [f32; 2],
     sub: f32,
     bands: [Band; 2],
     scope: Scope,
@@ -93,28 +97,38 @@ impl Riser {
         for (i, p) in PARAMS.iter().chain(SECONDARY.iter()).enumerate() {
             values[i] = p.default;
         }
-        Self { values, active: false, n: 0, velocity: 1.0, seed: 0x9e37_79b9, saw: 0.0, sub: 0.0, bands: [Band::default(); 2], scope: Scope::new(2) }
+        Self { values, active: false, n: 0, velocity: 1.0, note: 60, path: [values[0], values[1], values[2], values[3]], bend: 1.0, seed: 0x9e37_79b9, saw: [0.0, 0.5], sub: 0.0, bands: [Band::default(); 2], scope: Scope::new(2) }
     }
 
     fn val(&self, i: usize) -> f32 {
         if i < 4 {
-            PARAMS[i].denormalize(self.values[i])
+            PARAMS[i].denormalize(self.knob(i))
         } else {
             SECONDARY[i - 4].denormalize(self.values[i])
         }
     }
+    /// A knob of the path: the one the sweep started with while it runs, the knob itself when nothing plays.
+    fn knob(&self, i: usize) -> f32 {
+        if self.active {
+            self.path[i]
+        } else {
+            self.values[i]
+        }
+    }
     fn rising(&self) -> bool {
-        self.values[0] < 0.5
+        self.knob(0) < 0.5
     }
     fn noise(&mut self) -> f32 {
         self.seed = self.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         (self.seed >> 8) as f32 / (1u32 << 23) as f32 - 1.0
     }
-    fn start(&mut self, velocity: f32) {
+    fn start(&mut self, note: u8, velocity: f32) {
         self.active = true;
+        self.note = note;
+        self.path.copy_from_slice(&self.values[..4]);
         self.n = 0;
         self.velocity = velocity;
-        self.saw = 0.0;
+        self.saw = [0.0, 0.5];
         self.sub = 0.0;
         self.bands = [Band::default(); 2];
     }
@@ -137,17 +151,17 @@ impl InstrumentCartridge for Riser {
     }
 
     fn process(&mut self, output_l: &mut [f32], output_r: &mut [f32], events: &[NoteEvent]) {
-        let rising = self.rising();
-        let (from, to) = (self.val(2), self.val(3));
+        let (mut rising, mut from, mut to) = (self.rising(), self.val(2), self.val(3));
         let k = 1.0 / (0.7 + self.values[4] * 14.0);
         let (tone, impact, level) = (self.values[5], self.values[6], self.values[7]);
-        let (sweep, total) = self.lengths();
-        let boom_start = if rising { sweep } else { 0.0 };
+        let (mut sweep, mut total) = self.lengths();
         let mut ev = events.iter().peekable();
         for (i, (l, r)) in output_l.iter_mut().zip(output_r.iter_mut()).enumerate() {
             while let Some(e) = ev.next_if(|e| e.sample_offset as usize <= i) {
                 if e.kind == NoteKind::On {
-                    self.start(e.velocity);
+                    self.start(e.note, e.velocity);
+                    (rising, from, to) = (self.rising(), self.val(2), self.val(3));
+                    (sweep, total) = self.lengths();
                 }
             }
             if !self.active {
@@ -155,6 +169,7 @@ impl InstrumentCartridge for Riser {
                 self.scope.push(0.0);
                 continue;
             }
+            let boom_start = if rising { sweep } else { 0.0 };
             let nf = self.n as f32;
             let u = (nf / sweep).min(1.0);
             // the sweep: noise and a little saw through the travelling band-pass
@@ -162,15 +177,18 @@ impl InstrumentCartridge for Riser {
             if nf < sweep {
                 let amp = if rising { u * u } else { (1.0 - u) * (1.0 - u) } * (0.5 + 0.5 * self.velocity);
                 let hz = sweep_hz(from, to, if rising { u } else { 1.0 - u });
-                let dt = (hz / SAMPLE_RATE).clamp(1e-5, 0.45);
-                let saw = 2.0 * self.saw - 1.0 - poly_blep(self.saw, dt);
-                self.saw = (self.saw + dt).fract();
+                let mut saw = 0.0;
+                for (phase, ratio) in self.saw.iter_mut().zip([0.997, 1.003]) {
+                    let dt = (midi_to_hz(self.note as f32) * self.bend * ratio / SAMPLE_RATE).clamp(1e-5, 0.45);
+                    saw += 2.0 * *phase - 1.0 - poly_blep(*phase, dt);
+                    *phase = (*phase + dt).fract();
+                }
                 let g = (PI * hz.min(SAMPLE_RATE * 0.45) / SAMPLE_RATE).tan();
                 let a1 = 1.0 / (1.0 + g * (g + k));
                 let (a2, a3) = (g * a1, g * g * a1);
                 let (nl, nr) = (self.noise(), self.noise());
-                let xl = nl * (1.0 - 0.5 * tone) + saw * tone * 0.8;
-                let xr = nr * (1.0 - 0.5 * tone) + saw * tone * 0.8;
+                let xl = nl * (1.0 - 0.9 * tone) + saw * tone * 1.2;
+                let xr = nr * (1.0 - 0.9 * tone) + saw * tone * 1.2;
                 sl = self.bands[0].run(xl, a1, a2, a3, k) * amp * 3.0;
                 sr = self.bands[1].run(xr, a1, a2, a3, k) * amp * 3.0;
             }
@@ -207,6 +225,9 @@ impl InstrumentCartridge for Riser {
     }
     fn parameter_value(&self, index: usize) -> Option<f32> {
         self.values.get(index).copied()
+    }
+    fn set_pitch_bend(&mut self, semitones: f32) {
+        self.bend = 2f32.powf(semitones / 12.0);
     }
     fn all_notes_off(&mut self) {
         self.active = false;

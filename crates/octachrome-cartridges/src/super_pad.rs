@@ -38,9 +38,15 @@ const SECONDARY: [ParamDescriptor; 4] = [
 ];
 const STATE_VERSION: u8 = 1;
 
-/// How far the side saws are from the centre for a DETUNE knob position: a gentle start, so the first half of the knob is the useful one.
+/// How much of the measured spread the knob reaches: the whole of it is almost two semitones each way, which is out of tune, not wide.
+pub const MAX_DETUNE: f32 = 0.35;
+/// The filter's coefficients are worked out once every this many samples.
+const CONTROL: usize = 16;
+
+/// How far the side saws are from the centre for a DETUNE knob position, as a share of [`OFFSETS`]: about 19 cents at the middle of the
+/// knob and 65 at its end, so that the pad shimmers and stays in tune.
 pub fn detune_scale(knob: f32) -> f32 {
-    knob.clamp(0.0, 1.0).powf(1.6)
+    knob.clamp(0.0, 1.0).powf(1.8) * MAX_DETUNE
 }
 
 /// The levels of the centre saw and of each side saw for a MIX knob position (the two curves measured on the JP-8000).
@@ -103,6 +109,8 @@ pub struct SuperPad {
     voices: [Voice; VOICES],
     left: Filter,
     right: Filter,
+    /// How open the filter is, 0..=1: it follows the loudest note, so that a note opens as it swells and closes as it goes.
+    open: f32,
     /// The pitch wheel as a ratio of frequency (1 is centre).
     bend: f32,
     /// For the phases that every new note starts from: a note never starts with its saws lined up.
@@ -123,7 +131,7 @@ impl SuperPad {
         for (i, p) in PARAMS.iter().chain(SECONDARY.iter()).enumerate() {
             values[i] = p.default;
         }
-        Self { values, voices: [Voice::idle(); VOICES], left: Filter::default(), right: Filter::default(), bend: 1.0, seed: 0x9E37_79B9, clock: 0, scope: Scope::new(2) }
+        Self { values, voices: [Voice::idle(); VOICES], left: Filter::default(), right: Filter::default(), open: 0.0, bend: 1.0, seed: 0x9E37_79B9, clock: 0, scope: Scope::new(2) }
     }
 
     fn val(&self, i: usize) -> f32 {
@@ -194,10 +202,8 @@ impl InstrumentCartridge for SuperPad {
         }
         // the filter: the cutoff, and what the resonance asks of its damping (never so low that it rings out of control)
         let fc = self.val(2).clamp(20.0, SAMPLE_RATE * 0.45);
-        let g = (PI * fc / SAMPLE_RATE).tan();
         let k = 2.0 * (1.0 - self.values[3] * 0.88);
-        let a1 = 1.0 / (1.0 + g * (g + k));
-        let (a2, a3) = (g * a1, g * g * a1);
+        let (mut a1, mut a2, mut a3) = (0.0f32, 0.0f32, 0.0f32);
         let mut ev = events.iter().peekable();
         for (i, (l, r)) in output_l.iter_mut().zip(output_r.iter_mut()).enumerate() {
             while let Some(e) = ev.next_if(|e| e.sample_offset as usize <= i) {
@@ -206,11 +212,20 @@ impl InstrumentCartridge for SuperPad {
                     NoteKind::Off => self.note_off(e.note),
                 }
             }
+            if i % CONTROL == 0 {
+                // two octaves below CUTOFF when a note begins, at CUTOFF when it is all the way up
+                let g = (PI * (fc * 2f32.powf(-2.0 * (1.0 - self.open))).max(20.0) / SAMPLE_RATE).tan();
+                a1 = 1.0 / (1.0 + g * (g + k));
+                (a2, a3) = (g * a1, g * g * a1);
+            }
             let (mut sl, mut sr) = (0.0f32, 0.0f32);
             let mut any = false;
+            let mut loudest = 0.0f32;
             for v in self.voices.iter_mut().filter(|v| v.env.is_active()) {
                 any = true;
-                let amp = v.env.next() * v.velocity;
+                let env = v.env.next();
+                loudest = loudest.max(env);
+                let amp = env * v.velocity;
                 let hz = midi_to_hz(v.note as f32) * self.bend;
                 for k in 0..SAWS {
                     let dt = (hz * (1.0 + OFFSETS[k] * scale) / SAMPLE_RATE).clamp(1e-5, 0.45);
@@ -222,6 +237,7 @@ impl InstrumentCartridge for SuperPad {
                     sr += s * pans[k].1;
                 }
             }
+            self.open += (loudest - self.open) * 0.002; // (about 10 ms: no zipper when a voice is taken)
             let (fl, fr) = if any || self.left.ic1 != 0.0 || self.left.ic2 != 0.0 || self.right.ic1 != 0.0 || self.right.ic2 != 0.0 {
                 let fl = self.left.low_pass(sl, a1, a2, a3);
                 let fr = self.right.low_pass(sr, a1, a2, a3);
@@ -284,7 +300,7 @@ impl InstrumentCartridge for SuperPad {
         for k in 0..SAWS {
             let off = OFFSETS[k] * scale;
             // the spacing on the screen is the detune: a few pixels apart when it is nothing, wide when it is all the way up
-            let x = cx + OFFSETS[k] / 0.11 * (14.0 + 84.0 * scale);
+            let x = cx + OFFSETS[k] / 0.11 * (14.0 + 84.0 * scale / MAX_DETUNE);
             let gain = if k == 3 { centre } else { side };
             let h = 28.0 + gain.min(1.2) * 80.0;
             let colour = if k == 3 { knob(1) } else { knob(0) };
@@ -292,7 +308,7 @@ impl InstrumentCartridge for SuperPad {
             line_aa(frame, x - 5.0, base, x + 5.0, base - h, 2.5, colour);
             line_aa(frame, x + 5.0, base - h, x + 5.0, base, 1.5, colour.scale(0.45));
             // the dot: this saw's own phase, which drifts against the others
-            let ph = (clock * 0.45 * (1.0 + off * 6.0) + k as f32 * 0.37).fract();
+            let ph = (clock * 0.45 * (1.0 + off * 17.0) + k as f32 * 0.37).fract();
             fill_circle(frame, x - 5.0 + 10.0 * ph, base - h * ph, 3.0, t.fg);
         }
         line_aa(frame, 24.0, base, 232.0, base, 1.0, t.faint);
@@ -382,7 +398,7 @@ mod tests {
         let at = |sp: &[(f32, f32)], lo: f32, hi: f32| sp.iter().filter(|p| p.0 >= lo && p.0 <= hi).map(|p| p.1).sum::<f32>();
         let sp_w = spectrum(&wide[8000..16000], 190.0, 250.0, 2.0);
         let (near_n, near_w) = (at(&sp, 217.0, 223.0) / at(&sp, 200.0, 240.0), at(&sp_w, 217.0, 223.0) / at(&sp_w, 190.0, 250.0));
-        assert!(near_n > 0.5 && near_w < 0.3, "narrow keeps its energy at the pitch ({near_n:.2}), wide spreads it ({near_w:.2})");
+        assert!(near_n > 0.5 && near_w < near_n * 0.75, "narrow keeps its energy at the pitch ({near_n:.2}), wide spreads it ({near_w:.2})");
         // a chord: three pitches
         let mut ch = SuperPad::new();
         ch.set_parameter(0, 0.0);

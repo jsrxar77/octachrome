@@ -5,7 +5,7 @@
 
 use crate::projectfile::ProjectFile;
 use octachrome_seq::{
-    Brain, BrainMode, ChordKind, ChordSlot, ChordType, Command, FxKind, Lfo, LfoShape, PlayMode, Players, Project, Scale, Step,
+    Brain, BrainMode, ChordKind, ChordSlot, ChordType, Command, Division, FxKind, Lfo, LfoShape, PlayMode, Players, Project, Scale, Step,
     StepComponent as C, TrackFx,
 };
 
@@ -74,7 +74,7 @@ fn instruments(presets: [&str; 8], gain: f32) -> Vec<Option<(String, Vec<u8>)>> 
 /// with the new instruments.
 pub fn layout(i: usize) -> [&'static str; 8] {
     if i == 8 {
-        ["drums", "", "acid", "keys", "pad", "voice", "riser", ""]
+        ["drums", "keys", "acid", "pad", "pad", "voice", "riser", "acid"]
     } else {
         ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"]
     }
@@ -816,98 +816,283 @@ fn trance_song(p: &mut Project) {
     finish(p, &[(0, 8), (1, 8), (2, 16), (3, 16), (4, 4), (5, 4), (6, 1), (7, 16), (8, 8)], h(&[0]));
 }
 
-/// Daybreak, the piece made only with the new instruments (2026-12-19): about two minutes (68 bars at 124) in A minor, a melodic
-/// build-and-drop piece. A is the kit (the only thing here that is not new: the new instruments make no percussion), C an acid bass with
-/// accents and slides, D organ stabs on the off-beats, E a supersaw pad, F a choir whose vowel moves in the breakdown (a lock on VOWEL),
-/// G a riser that climbs over the four bars of the build and lands on the drop. The chords are Am, F, C and G.
+/// Notes on a quarter-note pattern (sixteen steps are four bars): (sixteenth, length in sixteenths, note, velocity), at most one note in a
+/// beat. A note that is not on the beat is a step that is late, so a phrase of four bars is as free as if it were played.
+fn phrase(p: &mut Project, track: usize, index: u8, list: &[(usize, usize, u8, u8)]) {
+    pattern(p, track, index);
+    p.tracks[track].division = Division::Quarter;
+    for &(at, len, note, velocity) in list {
+        let step = &mut p.tracks[track].steps[at / 4];
+        let hold = (len - 1) / 4;
+        *step = Step::on(note);
+        step.velocity = velocity;
+        step.gate = ((len - hold * 4) * 25) as u8;
+        if hold > 0 {
+            step.components.push(C::Hold(hold as u8));
+        }
+        if at % 4 > 0 {
+            step.components.push(C::Delay((at % 4 * 24) as u8));
+        }
+    }
+}
+
+/// A progression of chords, each as long as it says: (degree, kind, bars).
+fn chords(key: u8, list: &[(u8, ChordKind, u8)]) -> Brain {
+    let mut b = Brain { key, scale: Scale::Minor, mode: BrainMode::Scale, ..Brain::default() };
+    for (slot, &(degree, kind, bars)) in b.progression.iter_mut().zip(list) {
+        *slot = ChordSlot { degree, kind, length: 16 * bars };
+    }
+    b.len = list.len() as u8;
+    b
+}
+
+/// Daybreak, the piece made only with the new instruments (2026-12-19): a melodic song of 76 bars at 126 in A minor whose last chorus goes
+/// up a tone, to B minor. The tracks: A the kit (the new instruments make no percussion), B keys (tines, and an organ in the last chorus),
+/// C an acid as the sub bass, D a pad as an arpeggio that runs over two octaves of the chord while its filter opens, E a pad that holds
+/// the chords and then breaks them up, F the voice, which sings the melody (each note has its vowel) and, in the breakdown, builds each
+/// chord one voice at a time, G the riser (its tone is a note of the key) and H the acid line.
+///
+/// Two things keep it in tune and moving. Every chord is the Brain's own (`ChordType::Brain`), never a fixed chord type, which would put a
+/// minor third on a major chord; a test checks that every note of the song is in its key. And no section is another one again: there are
+/// sixteen scenes for sixteen steps of the song, the phrases are four bars long and the short patterns change from one time to the next.
 fn daybreak_song(p: &mut Project) {
-    const ACID: usize = CC;
-    const KEYS: usize = D;
+    use ChordKind::{Seventh, Sus2, Sus4, Triad};
+    const KEYS: usize = B;
+    const SUB: usize = CC;
+    const ARP: usize = D;
     const PAD: usize = 4;
     const VOICE: usize = 5;
     const RISER: usize = 6;
-    p.bpm = 124.0;
+    const ACID: usize = 7;
+    p.bpm = 126.0;
     p.swing = 0.5;
-    let h = |d: &[u8]| brain(9, Scale::Minor, ChordKind::Triad, d);
     let every = |n: u8, of: u8| C::Every { n, of };
-    for t in [ACID, KEYS, PAD, VOICE] {
+    for t in [SUB, ARP, PAD, ACID] {
         p.tracks[t].brain_link = true;
     }
-    p.tracks[KEYS].players = Players { mode: PlayMode::Chord, chord: ChordType::MinorSeventh, speed: 0, octaves: 1 };
-    p.tracks[KEYS].fx = TrackFx { kind: FxKind::Delay, a: 150, b: 100, c: 90 };
-    p.tracks[PAD].players = Players { mode: PlayMode::Chord, chord: ChordType::Sus2, speed: 0, octaves: 1 };
-    p.tracks[PAD].fx = TrackFx { kind: FxKind::Reverb, a: 200, b: 170, c: 100 };
-    p.tracks[VOICE].players = Players { mode: PlayMode::Chord, chord: ChordType::Minor, speed: 0, octaves: 1 };
-    p.tracks[VOICE].fx = TrackFx { kind: FxKind::Reverb, a: 210, b: 180, c: 110 };
+    // the sounds round the notes
+    p.tracks[KEYS].fx = TrackFx { kind: FxKind::Delay, a: 140, b: 130, c: 100 };
+    p.tracks[KEYS].send_b = 45;
+    p.tracks[KEYS].pan = 76;
+    p.tracks[ARP].players = Players { mode: PlayMode::UpDown, chord: ChordType::Brain, speed: 2, octaves: 2 };
+    p.tracks[ARP].fx = TrackFx { kind: FxKind::Delay, a: 110, b: 120, c: 80 };
+    p.tracks[ARP].pan = 50;
+    p.tracks[PAD].players = Players { mode: PlayMode::Chord, chord: ChordType::Brain, speed: 0, octaves: 1 };
+    p.tracks[PAD].fx = TrackFx { kind: FxKind::Chorus, a: 70, b: 110, c: 90 };
+    p.tracks[PAD].send_b = 50;
+    p.tracks[PAD].lfo = Lfo { shape: LfoShape::Sine, rate: 0, depth: 70, target: 4, sync: 1 }; // its filter breathes over four bars
+    p.tracks[PAD].lfo2 = Lfo { shape: LfoShape::Triangle, rate: 0, depth: 120, target: 1, sync: 5 }; // and it ducks on every beat
+    p.tracks[VOICE].fx = TrackFx { kind: FxKind::Reverb, a: 200, b: 150, c: 95 };
+    p.tracks[VOICE].send_a = 35;
+    p.tracks[RISER].fx = TrackFx { kind: FxKind::Reverb, a: 220, b: 150, c: 110 };
+    p.tracks[ACID].fx = TrackFx { kind: FxKind::Delay, a: 120, b: 100, c: 60 };
+    p.tracks[ACID].lfo = Lfo { shape: LfoShape::Triangle, rate: 0, depth: 90, target: 4, sync: 2 }; // RESONANCE over two bars
+    p.tracks[ACID].pan = 74;
+
     // ---- A, the kit ----
-    let groove = |p: &mut Project| {
-        for s in 0..16 {
-            hits(&mut p.tracks[A].steps, &[(s, if s % 4 == 2 { OHAT } else { CHAT }, [55, 30, 85, 40][s % 4])]);
-        }
-        hits(&mut p.tracks[A].steps, &[(0, KICK, 118), (4, KICK | CLAP, 115), (8, KICK, 116), (12, KICK | CLAP, 115)]);
+    let kit = |p: &mut Project, index: u8, list: &[(usize, u8, u8)]| {
+        pattern(p, A, index);
+        p.tracks[A].kit = true;
+        hits(&mut p.tracks[A].steps, list);
     };
-    pattern(p, A, 0); // the groove
-    p.tracks[A].kit = true;
-    groove(p);
-    pattern(p, A, 1); // intro and outro: the kick and the open hats
-    p.tracks[A].kit = true;
-    hits(&mut p.tracks[A].steps, &[(0, KICK, 112), (4, KICK, 110), (8, KICK, 112), (12, KICK, 110), (2, OHAT, 65), (6, OHAT, 65), (10, OHAT, 65), (14, OHAT, 70)]);
-    pattern(p, A, 2); // breakdown: a soft hat on the beats
-    p.tracks[A].kit = true;
-    hits(&mut p.tracks[A].steps, &[(0, CHAT, 30), (4, CHAT, 30), (8, CHAT, 30), (12, CHAT, 30)]);
-    pattern(p, A, 3); // build: a snare on every eighth, louder and louder
-    p.tracks[A].kit = true;
-    for s in (0..16).step_by(2) {
-        hits(&mut p.tracks[A].steps, &[(s, SNARE, 45 + 7 * s as u8)]);
+    // 0, the groove: ghost notes that come and go, and a fill of toms in every fourth bar
+    kit(p, 0, &[(0, KICK, 118), (2, OHAT, 70), (3, RIM, 50), (4, KICK | CLAP, 114), (5, CHAT, 40), (6, OHAT, 76), (7, RIM, 62), (8, KICK, 116), (9, CHAT, 45), (10, OHAT, 72), (11, CHAT, 38), (12, KICK | CLAP, 116), (13, TOM, 70), (14, OHAT, 80), (15, TOM, 92)]);
+    for (s, c) in [(3, every(2, 4)), (7, every(1, 2)), (9, C::Chance(70)), (11, every(2, 2)), (13, every(4, 4)), (15, every(4, 4)), (15, C::Ratchet(2))] {
+        p.tracks[A].steps[s].components.push(c);
     }
-    pattern(p, A, 4); // drop: the groove and a crash
-    p.tracks[A].kit = true;
-    groove(p);
-    hits(&mut p.tracks[A].steps, &[(0, CRASH, 110)]);
-    p.tracks[A].steps[0].components.push(every(1, 4));
-    // ---- C, the acid bass: accents on the beats, a slide (a note that overlaps the next) and an octave jump ----
-    pattern(p, ACID, 0);
-    notes(
-        &mut p.tracks[ACID].steps,
-        &[(0, 36, 120, 55), (3, 36, 80, 35), (6, 48, 100, 45), (7, 36, 78, 35), (10, 36, 112, 100), (11, 39, 95, 50), (14, 36, 100, 40)],
-    );
-    // ---- D, the organ: stabs on the off-beats, and held for the breakdown ----
-    pattern(p, KEYS, 0);
-    for s in [2, 6, 10, 14] {
-        notes(&mut p.tracks[KEYS].steps, &[(s, 60, if s == 14 { 85 } else { 100 }, 40)]);
+    // 1, before the kick comes: hats and rims
+    kit(p, 1, &[(0, CHAT, 60), (2, CHAT, 34), (3, RIM, 55), (4, CHAT, 66), (6, OHAT, 46), (7, CHAT, 30), (8, CHAT, 60), (10, RIM, 60), (11, CHAT, 36), (12, CHAT, 70), (14, OHAT, 50), (15, RIM, 48)]);
+    for (s, c) in [(3, every(1, 2)), (7, C::Chance(60)), (11, every(2, 2)), (15, every(2, 2)), (12, C::Ratchet(2)), (12, every(4, 4))] {
+        p.tracks[A].steps[s].components.push(c);
     }
-    pattern(p, KEYS, 1);
-    notes(&mut p.tracks[KEYS].steps, &[(0, 60, 80, 100)]);
-    p.tracks[KEYS].steps[0].components.push(C::Hold(15));
-    // ---- E, the pad: held for the bar ----
+    // 2, the breakdown: almost nothing
+    kit(p, 2, &[(4, RIM, 34), (7, CHAT, 26), (11, RIM, 40), (14, CHAT, 30)]);
+    for (s, c) in [(4, every(1, 2)), (7, C::Chance(55)), (11, every(2, 2)), (14, C::Chance(70))] {
+        p.tracks[A].steps[s].components.push(c);
+    }
+    // 3, the build, four bars: claps on the beat that double, and double again, and the last beat empty
+    kit(p, 3, &[]);
+    p.tracks[A].division = Division::Quarter;
+    for s in 0..15usize {
+        hits(&mut p.tracks[A].steps, &[(s, if s < 8 { KICK | CLAP } else { SNARE | CLAP }, 58 + 4 * s as u8)]);
+        let roll = [1, 1, 2, 4][s / 4];
+        if roll > 1 {
+            p.tracks[A].steps[s].components.push(C::Ratchet(roll));
+        }
+    }
+    // 4, the chorus: the kick never leaves, the hats run, the claps answer
+    kit(p, 4, &[(0, KICK, 122), (1, CHAT, 48), (2, OHAT, 88), (3, CHAT, 60), (4, KICK | CLAP, 120), (5, CHAT, 44), (6, OHAT, 92), (7, CHAT, 66), (8, KICK, 120), (9, CHAT, 48), (10, OHAT, 88), (11, RIM, 72), (12, KICK | CLAP, 120), (13, CHAT, 46), (14, OHAT, 96), (15, CLAP, 80)]);
+    for (s, c) in [(11, every(2, 2)), (15, every(4, 4)), (15, C::Ratchet(3)), (7, C::Ratchet(2)), (7, every(3, 4))] {
+        p.tracks[A].steps[s].components.push(c);
+    }
+    // 5, the last chorus: the same drive with a second kick and toms that roll into the next bar
+    kit(p, 5, &[(0, KICK, 124), (1, CHAT, 56), (2, OHAT, 92), (3, CHAT, 70), (4, KICK | CLAP, 122), (5, RIM, 66), (6, OHAT, 96), (7, KICK, 84), (8, KICK, 122), (9, CHAT, 56), (10, OHAT, 92), (11, TOM, 84), (12, KICK | CLAP, 122), (13, TOM, 92), (14, OHAT, 100), (15, TOM, 104)]);
+    for (s, c) in [(5, every(1, 2)), (7, every(2, 2)), (11, every(2, 4)), (13, every(4, 4)), (15, every(2, 2)), (15, C::Ratchet(2))] {
+        p.tracks[A].steps[s].components.push(c);
+    }
+
+    // ---- F, the voice: the melody. Each note has its vowel (0 a, 64 e, 128 i, 191 o, 255 u) ----
+    let sing = |p: &mut Project, index: u8, up: u8, list: &[(usize, usize, u8, u8)], vowels: &[u8]| {
+        let notes: Vec<_> = list.iter().map(|&(a, l, n, v)| (a, l, n + up, v)).collect();
+        phrase(p, VOICE, index, &notes);
+        for (&(at, ..), &vowel) in list.iter().zip(vowels) {
+            lock(&mut p.tracks[VOICE].steps[at / 4], 0, vowel);
+        }
+    };
+    // the first half of the melody (over F, G, Em, Am) and its answer (over Dm, Em, F, G), which climbs to the top note
+    let first = [(0, 6, 76, 112), (6, 2, 74, 88), (8, 6, 72, 104), (14, 2, 74, 86), (16, 6, 74, 110), (22, 2, 71, 84), (24, 6, 67, 100), (30, 2, 69, 88), (32, 6, 71, 106), (38, 2, 74, 92), (40, 6, 79, 118), (46, 2, 76, 92), (48, 8, 76, 112), (56, 4, 72, 94), (60, 4, 74, 98)];
+    let answer = [(0, 6, 77, 112), (6, 2, 76, 88), (8, 6, 74, 104), (14, 2, 72, 86), (16, 6, 74, 108), (22, 2, 76, 92), (24, 8, 79, 116), (32, 6, 81, 122), (38, 2, 79, 94), (40, 6, 76, 106), (46, 2, 72, 90), (48, 8, 74, 112), (56, 4, 71, 96), (60, 4, 74, 102)];
+    let open = [0, 64, 191, 64, 0, 191, 230, 191, 0, 64, 0, 64, 20, 191, 64];
+    // 0, the first call: a few words, with room round them
+    sing(p, 0, 0, &[(8, 6, 76, 90), (14, 2, 74, 76), (24, 8, 71, 86), (40, 6, 72, 92), (46, 2, 74, 78), (56, 7, 74, 90)], &[191, 64, 230, 0, 64, 191]);
+    sing(p, 1, 0, &first, &open);
+    sing(p, 2, 0, &answer, &open);
+    sing(p, 3, 2, &first, &open);
+    sing(p, 4, 2, &answer, &open);
+    // 5 and 6, the choir of the breakdown: one voice more on every beat, until the chord is whole, as the mouth opens
+    let mouth = [255, 215, 150, 30];
+    let choir = |bars: [[u8; 4]; 4]| -> Vec<(usize, usize, u8, u8)> { (0..16).map(|k| (k * 4, 15 - k % 4 * 4, bars[k / 4][k % 4], 72 + 8 * (k % 4) as u8)).collect() };
+    let vowels: Vec<u8> = (0..16).map(|k| mouth[k % 4]).collect();
+    sing(p, 5, 0, &choir([[65, 69, 72, 76], [67, 71, 74, 79], [64, 67, 71, 74], [64, 69, 72, 76]]), &vowels);
+    sing(p, 6, 0, &choir([[62, 69, 72, 77], [64, 67, 74, 79], [65, 72, 76, 81], [62, 67, 71, 74]]), &vowels);
+    for index in [5, 6] {
+        pattern(p, VOICE, index);
+        for s in 0..16 {
+            lock(&mut p.tracks[VOICE].steps[s], 7, 15); // four voices are one choir, not four soloists
+        }
+    }
+    // 7, far away, in the first bars: two long notes, and others the second time
+    sing(p, 7, 0, &[(0, 14, 76, 60), (20, 10, 74, 56), (32, 14, 72, 62), (52, 10, 67, 58)], &[255, 230, 255, 191]);
+    // 8, the last word
+    sing(p, 8, 2, &[(0, 8, 76, 92), (8, 8, 72, 84), (16, 14, 74, 88), (32, 8, 71, 74), (40, 20, 69, 80)], &[0, 64, 191, 230, 255]);
+
+    // ---- B, the tines ----
+    let eighths = |p: &mut Project, index: u8, up: u8, list: &[(usize, u8, u8, C)]| {
+        pattern(p, KEYS, index);
+        p.tracks[KEYS].division = Division::Eighth;
+        for &(s, n, v, c) in list {
+            notes(&mut p.tracks[KEYS].steps, &[(s, n + up, v, 90)]);
+            p.tracks[KEYS].steps[s].components.push(c);
+        }
+    };
+    // 0, the motif that opens it: two bars that are never the same two
+    let motif = [(0, 76, 96, C::None), (2, 79, 78, every(1, 2)), (3, 74, 84, C::None), (4, 84, 70, every(3, 4)), (5, 72, 88, C::None), (6, 81, 80, every(2, 2)), (8, 76, 92, C::None), (10, 74, 76, every(1, 2)), (11, 67, 84, C::None), (12, 88, 66, every(4, 4)), (13, 72, 82, every(2, 2)), (14, 79, 74, every(1, 4)), (15, 81, 64, every(4, 4))];
+    eighths(p, 0, 0, &motif);
+    // 1, short answers to the bass
+    eighths(p, 1, 0, &[(1, 72, 84, every(1, 2)), (3, 76, 72, every(2, 2)), (4, 67, 80, every(1, 2)), (7, 74, 92, C::None), (9, 79, 74, every(2, 4)), (10, 76, 84, every(1, 2)), (12, 84, 70, every(4, 4)), (14, 69, 76, every(3, 4)), (15, 72, 88, every(2, 2))]);
+    // 2, high over the chorus
+    eighths(p, 2, 0, &[(1, 84, 80, C::None), (3, 88, 70, every(1, 2)), (5, 79, 78, every(2, 2)), (6, 81, 72, every(1, 2)), (9, 84, 80, every(2, 2)), (11, 91, 66, every(1, 2)), (13, 88, 74, C::None), (15, 86, 70, every(2, 2))]);
+    // 3 and 4, alone with the melody in the breakdown, an octave under and slower than it is sung
+    phrase(p, KEYS, 3, &[(0, 8, 76, 92), (8, 8, 72, 80), (16, 6, 74, 88), (24, 8, 67, 78), (32, 6, 71, 86), (40, 8, 79, 98), (48, 8, 76, 90), (56, 4, 72, 78), (62, 2, 74, 80)]);
+    phrase(p, KEYS, 4, &[(0, 8, 77, 94), (8, 8, 74, 82), (16, 6, 76, 90), (24, 8, 79, 98), (32, 8, 81, 106), (42, 4, 76, 86), (48, 6, 74, 92), (56, 4, 71, 84), (60, 4, 79, 96)]);
+    // 5, over the chorus a tone up; 6 and 7, the melody with the voice, on the organ (a lock on MODEL)
+    eighths(p, 5, 2, &[(1, 84, 84, C::None), (2, 91, 66, every(4, 4)), (3, 88, 74, every(1, 2)), (5, 79, 82, every(2, 2)), (6, 81, 76, every(1, 2)), (9, 84, 84, every(2, 2)), (11, 91, 70, every(1, 2)), (13, 88, 78, C::None), (15, 86, 74, every(2, 2))]);
+    for (index, melody) in [(6u8, &first[..]), (7, &answer[..])] {
+        let low: Vec<_> = melody.iter().map(|&(a, l, n, v)| (a, l, n + 2 - 12, v)).collect();
+        phrase(p, KEYS, index, &low);
+        for &(at, ..) in melody {
+            lock(&mut p.tracks[KEYS].steps[at / 4], 0, 0);
+            lock(&mut p.tracks[KEYS].steps[at / 4], 1, 210);
+        }
+    }
+    // 8, the motif goes away
+    eighths(p, 8, 2, &[(0, 76, 88, C::None), (3, 74, 76, every(1, 2)), (5, 72, 78, C::None), (8, 79, 72, every(1, 2)), (11, 67, 70, every(1, 2)), (13, 81, 58, every(2, 2))]);
+
+    // ---- C, the sub: between the kicks, on the roots, with the fifth and the octave now and then ----
+    pattern(p, SUB, 0);
+    notes(&mut p.tracks[SUB].steps, &[(2, 36, 100, 80), (3, 36, 70, 50), (6, 36, 104, 90), (7, 48, 78, 40), (9, 36, 66, 40), (10, 36, 100, 80), (11, 43, 76, 45), (13, 43, 84, 100), (14, 36, 104, 80), (15, 46, 80, 60)]);
+    for (s, c) in [(3, every(2, 2)), (7, every(1, 2)), (9, every(2, 2)), (11, every(3, 4)), (13, every(2, 4)), (15, every(4, 4))] {
+        p.tracks[SUB].steps[s].components.push(c);
+    }
+    pattern(p, SUB, 1); // the chorus: it runs
+    notes(&mut p.tracks[SUB].steps, &[(1, 36, 70, 40), (2, 36, 108, 90), (3, 36, 80, 50), (5, 48, 72, 40), (6, 36, 108, 90), (7, 36, 78, 50), (9, 36, 70, 40), (10, 36, 108, 90), (11, 48, 84, 50), (13, 43, 80, 60), (14, 36, 108, 90), (15, 41, 84, 60)]);
+    for (s, c) in [(5, every(2, 2)), (11, every(1, 2)), (13, every(2, 2)), (15, every(4, 4))] {
+        p.tracks[SUB].steps[s].components.push(c);
+    }
+    pattern(p, SUB, 2); // long roots
+    notes(&mut p.tracks[SUB].steps, &[(0, 36, 84, 100)]);
+    p.tracks[SUB].steps[0].components.push(C::Hold(13));
+
+    // ---- D, the arpeggio: four notes a beat, up and down two octaves of the chord; where it starts from, how hard and how open, by the beat ----
+    let arp = |p: &mut Project, index: u8, from: [u8; 16], gate: u8, shape: &dyn Fn(usize) -> (u8, u8)| {
+        pattern(p, ARP, index);
+        p.tracks[ARP].division = Division::Quarter;
+        for (s, &n) in from.iter().enumerate() {
+            let (velocity, cutoff) = shape(s);
+            notes(&mut p.tracks[ARP].steps, &[(s, n, velocity, gate)]);
+            lock(&mut p.tracks[ARP].steps[s], 2, cutoff);
+        }
+    };
+    let wander = [60, 60, 67, 60, 60, 64, 60, 72, 60, 60, 67, 64, 60, 72, 67, 60];
+    arp(p, 0, wander, 45, &|s| (70 + 14 * (s % 3) as u8, [105, 115, 130, 150, 140, 125, 115, 135, 150, 165, 150, 130, 120, 140, 165, 180][s]));
+    arp(p, 1, wander, 55, &|s| (64 + 4 * s as u8, 95 + 9 * s as u8)); // the build: it opens, beat by beat, to the top
+    arp(p, 2, [72, 60, 67, 60, 72, 64, 60, 67, 72, 60, 67, 72, 60, 64, 67, 72], 60, &|s| (if s % 4 == 0 { 112 } else { 90 }, [225, 190, 205, 180][s % 4]));
+    arp(p, 3, wander, 70, &|s| (58 + 10 * (s % 2) as u8, 90 + 4 * (s % 8) as u8)); // the breakdown: far behind
+
+    // ---- E, the chords: held; and broken up, three against four, with an answer in every other bar ----
     pattern(p, PAD, 0);
-    notes(&mut p.tracks[PAD].steps, &[(0, 48, 80, 100)]);
+    notes(&mut p.tracks[PAD].steps, &[(0, 60, 92, 90)]);
     p.tracks[PAD].steps[0].components.push(C::Hold(15));
-    // ---- F, the choir: held; in the breakdown it sings a, e, i, o in turn ----
-    pattern(p, VOICE, 0);
-    notes(&mut p.tracks[VOICE].steps, &[(0, 72, 85, 100)]);
-    p.tracks[VOICE].steps[0].components.push(C::Hold(15));
-    pattern(p, VOICE, 1);
-    for (k, s) in [0usize, 4, 8, 12].into_iter().enumerate() {
-        notes(&mut p.tracks[VOICE].steps, &[(s, 72, 85, 100)]);
-        p.tracks[VOICE].steps[s].components.push(C::Hold(3));
-        lock(&mut p.tracks[VOICE].steps[s], 0, [0, 64, 128, 192][k]);
+    pattern(p, PAD, 1);
+    notes(&mut p.tracks[PAD].steps, &[(0, 60, 116, 100), (3, 60, 100, 100), (6, 60, 108, 100), (9, 60, 96, 60), (10, 60, 104, 100), (13, 60, 98, 80), (14, 60, 92, 60), (15, 60, 112, 60)]);
+    for (s, c) in [(0, C::Hold(1)), (3, C::Hold(1)), (6, C::Hold(1)), (9, every(2, 2)), (10, C::Hold(1)), (13, every(1, 2)), (14, every(2, 2)), (15, every(4, 4))] {
+        p.tracks[PAD].steps[s].components.push(c);
     }
-    // ---- G, the riser: one note on the first bar of the build; it climbs for the four bars and lands on the drop ----
-    pattern(p, RISER, 0);
-    notes(&mut p.tracks[RISER].steps, &[(0, 60, 110, 100)]);
-    p.tracks[RISER].steps[0].components.push(every(1, 4)); // once in four bars
+
+    // ---- G, the riser: the fifth of the key through a band that climbs for four bars; and what is left of it when it lands ----
+    pattern(p, RISER, 1);
+    p.tracks[RISER].division = Division::Quarter;
+    notes(&mut p.tracks[RISER].steps, &[(0, 52, 100, 100)]);
+    pattern(p, RISER, 2);
+    p.tracks[RISER].division = Division::Quarter;
+    notes(&mut p.tracks[RISER].steps, &[(0, 45, 110, 100)]);
+    lock(&mut p.tracks[RISER].steps[0], 0, 255); // it falls
+    lock(&mut p.tracks[RISER].steps[0], 1, 205); // for two bars
+    pattern(p, RISER, 3); // the climb into the last chorus, on its own fifth
+    p.tracks[RISER].division = Division::Quarter;
+    notes(&mut p.tracks[RISER].steps, &[(0, 54, 112, 100)]);
+
+    // ---- H, the acid line: 16 steps that take four bars to come round, each note with its own brightness ----
+    let line = |p: &mut Project, index: u8, list: &[(usize, u8, u8, u8, u8, C)]| {
+        pattern(p, ACID, index);
+        for &(s, n, v, gate, cutoff, c) in list {
+            notes(&mut p.tracks[ACID].steps, &[(s, n, v, gate)]);
+            p.tracks[ACID].steps[s].components.push(c);
+            lock(&mut p.tracks[ACID].steps[s], 1, cutoff);
+        }
+    };
+    line(p, 0, &[(0, 48, 96, 50, 70, C::None), (2, 60, 112, 40, 96, every(1, 2)), (3, 55, 82, 100, 74, C::None), (4, 58, 90, 50, 84, every(2, 4)), (5, 48, 78, 40, 64, every(1, 2)), (6, 60, 116, 100, 104, C::None), (7, 63, 92, 60, 90, every(2, 2)), (9, 48, 84, 45, 72, C::None), (10, 67, 114, 40, 112, every(3, 4)), (11, 55, 88, 100, 80, every(2, 2)), (12, 58, 98, 50, 92, C::None), (14, 60, 112, 45, 100, every(2, 2)), (15, 62, 84, 60, 84, every(4, 4))]);
+    line(p, 1, &[(0, 48, 100, 100, 110, C::None), (1, 60, 112, 40, 130, C::None), (3, 55, 96, 100, 116, C::None), (4, 60, 116, 50, 140, C::Ratchet(2)), (6, 63, 100, 100, 130, every(1, 2)), (7, 67, 116, 40, 150, every(2, 2)), (8, 48, 96, 50, 110, C::None), (9, 60, 112, 100, 136, C::None), (10, 70, 118, 50, 160, every(2, 4)), (11, 67, 104, 60, 140, C::None), (12, 60, 112, 50, 130, C::Ratchet(2)), (14, 72, 120, 100, 165, every(2, 2)), (15, 67, 100, 50, 150, C::None)]);
+
     // ---- the scenes ----
-    let prog = h(&[0, 5, 2, 6]); // Am, F, C, G
+    let a = 9; // the key, and the last chorus a tone higher
+    let b = 11;
+    let opening = [(0, Sus2, 2), (5, Seventh, 2), (2, Seventh, 2), (6, Sus4, 1), (6, Triad, 1)];
+    let verse = [(0, Seventh, 1), (4, Seventh, 1), (5, Seventh, 1), (6, Triad, 1), (0, Seventh, 1), (2, Triad, 1), (3, Seventh, 1), (6, Sus4, 1)];
+    let chorus = [(5, Seventh, 1), (6, Triad, 1), (4, Seventh, 1), (0, Seventh, 1)];
+    let reply = [(3, Seventh, 1), (4, Seventh, 1), (5, Seventh, 1), (6, Triad, 1)];
+    let lift = [(5, Seventh, 1), (6, Triad, 1), (0, Seventh, 1), (6, Sus4, 1)];
     //                      A  B  C  D  E  F  G  H
-    scene(p, 0, [1, 0, 0, 0, 0, 0, 0, 0], &[B, ACID, KEYS, VOICE, RISER, 7], h(&[0])); // intro: the kick, the open hats and the pad
-    scene(p, 1, [0, 0, 0, 0, 0, 0, 0, 0], &[B, VOICE, RISER, 7], prog); // the bass and the organ come in
-    scene(p, 2, [0, 0, 0, 0, 0, 0, 0, 0], &[B, RISER, 7], prog); // main: the choir too
-    scene(p, 3, [2, 0, 0, 1, 0, 1, 0, 0], &[B, ACID, RISER, 7], prog); // breakdown: the organ held, the choir changes vowel
-    scene(p, 4, [3, 0, 0, 1, 0, 0, 0, 0], &[B, ACID, KEYS, VOICE, 7], prog); // build: the snare on eighths and the pad, the riser climbs
-    scene(p, 5, [4, 0, 0, 0, 0, 0, 0, 0], &[B, RISER, 7], prog); // drop: everything
-    scene(p, 6, [1, 0, 0, 1, 0, 1, 0, 0], &[B, ACID, RISER, 7], prog); // outro
-    finish(p, &[(0, 8), (1, 8), (2, 16), (3, 8), (4, 4), (5, 16), (6, 8)], h(&[0]));
+    scene(p, 0, [1, 0, 2, 0, 0, 7, 0, 0], &[A, SUB, ARP, RISER, ACID], chords(a, &opening)); // the chords, the motif, a voice far away
+    scene(p, 1, [1, 0, 2, 3, 0, 7, 1, 0], &[VOICE, ACID], chords(a, &lift)); // the hats, the sub, the arpeggio behind, the first climb
+    scene(p, 2, [0, 1, 0, 3, 0, 0, 2, 0], &[ARP, VOICE], chords(a, &verse)); // the groove: the sub and the acid line talk, the tines answer
+    scene(p, 3, [0, 1, 0, 0, 0, 0, 0, 0], &[], chords(a, &verse)); // the voice calls, the arpeggio comes forward
+    scene(p, 4, [3, 0, 2, 1, 0, 0, 1, 1], &[SUB, VOICE, ACID], chords(a, &lift)); // the build: the arpeggio opens
+    scene(p, 5, [4, 2, 1, 2, 1, 1, 2, 0], &[ACID], chords(a, &chorus)); // the chorus: the melody
+    scene(p, 6, [4, 2, 1, 2, 1, 2, 0, 0], &[], chords(a, &reply)); // its answer, with the acid line under it
+    scene(p, 7, [2, 3, 2, 3, 0, 5, 2, 0], &[SUB, ARP, ACID, RISER], chords(a, &chorus)); // the breakdown: the tines and the choir
+    scene(p, 8, [2, 4, 2, 3, 0, 6, 0, 0], &[ACID], chords(a, &reply)); // the sub and the arpeggio come back under them
+    scene(p, 9, [1, 0, 2, 0, 0, 0, 0, 0], &[VOICE], chords(a, &lift)); // something is coming
+    scene(p, 10, [3, 5, 2, 1, 1, 0, 3, 1], &[SUB, KEYS, VOICE], chords(b, &[(5, Seventh, 1), (3, Seventh, 1), (4, Seventh, 1), (6, Sus4, 1)])); // the build, a tone up already
+    scene(p, 11, [5, 5, 1, 2, 1, 3, 2, 0], &[ACID], chords(b, &chorus)); // the last chorus, in B minor
+    scene(p, 12, [4, 5, 1, 2, 1, 4, 0, 1], &[], chords(b, &reply));
+    scene(p, 13, [5, 6, 1, 2, 1, 3, 0, 1], &[], chords(b, &chorus)); // the organ sings with the voice
+    scene(p, 14, [5, 7, 1, 2, 1, 4, 0, 1], &[], chords(b, &reply)); // everything
+    scene(p, 15, [2, 8, 2, 3, 0, 8, 2, 0], &[ACID], chords(b, &[(5, Seventh, 1), (6, Triad, 1), (0, Sus2, 2)])); // and it goes away
+    for t in 0..8 {
+        p.tracks[t].level = (p.tracks[t].level as f32 * 0.88) as u8; // room at the top for the last chorus, where everything plays
+    }
+    finish(p, &[(0, 8), (1, 4), (2, 8), (3, 8), (4, 4), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4), (10, 4), (11, 4), (12, 4), (13, 4), (14, 4), (15, 4)], chords(a, &opening));
 }
 
 /// Ambient as a slow piece of about two and a quarter minutes (40 bars at 70, six sections) in F Lydian, the major key with a raised fourth that
@@ -1200,7 +1385,7 @@ const PRESETS: [([&str; 8], f32); 9] = [
     (["", "deep", "sub", "nylon", "voice", "bells", "", ""], 0.7),
     (["", "soft", "sub", "harp", "glass", "bells", "", ""], 0.8),
     (["", "soft", "sub", "nylon", "voice", "glitch", "", ""], 0.7),
-    (["tight", "", "classic", "full", "trance", "choir", "build", ""], 0.7),
+    (["tight", "bell", "sub", "stab", "pad", "oh", "tonal", "squelch"], 0.7),
 ];
 
 /// A new, empty project: the standard instruments as they come and nothing in the steps (a tap on an empty place of FILE).
@@ -1345,8 +1530,17 @@ const LOFI_KIT: Kit = &[
 const KNOBS: [Knobs; 9] = [HOUSE_KNOBS, TECHNO_KNOBS, GARAGE_KNOBS, DNB_KNOBS, TRANCE_KNOBS, AMAPIANO_KNOBS, AMBIENT_KNOBS, LOFI_KNOBS, DAYBREAK_KNOBS];
 const KITS: [Kit; 9] = [HOUSE_KIT, TECHNO_KIT, GARAGE_KIT, DNB_KIT, TRANCE_KIT, AMAPIANO_KIT, AMBIENT_KIT, LOFI_KIT, DAYBREAK_KIT];
 
-const DAYBREAK_KNOBS: Knobs = &[(2, &[(7, 0.3)]), (3, &[(7, 0.2)]), (4, &[(7, 0.22)]), (5, &[(7, 0.12)]), (6, &[(1, 0.9926), (6, 0.75), (7, 0.45)])];
+const DAYBREAK_KNOBS: Knobs = &[
+    (1, &[(1, 0.5), (2, 0.5), (4, 0.6), (5, 0.45), (7, 0.36)]),
+    (2, &[(1, 0.22), (7, 0.3)]),
+    (3, &[(0, 0.4), (4, 0.0), (5, 0.3), (7, 0.38)]),
+    (4, &[(0, 0.45), (2, 0.62), (4, 0.4), (5, 0.45), (7, 0.22)]),
+    (5, &[(2, 0.08), (4, 0.22), (5, 0.45), (6, 0.5), (7, 0.15)]),
+    (6, &[(1, 0.988), (4, 0.6), (5, 0.9), (6, 0.8), (7, 0.24)]),
+    (7, &[(7, 0.2)]),
+];
 const DAYBREAK_KIT: Kit = &[
+    (0, [0.45, 0.42, 0.45, 0.65, 0.6, 1.0, 0.5]),
     (1, [0.5, 0.35, 0.55, 0.70, 0.5, 1.0, 0.5]),
     (2, [0.5, 0.10, 0.50, 0.5, 0.5, 0.45, 0.42]),
     (3, [0.5, 0.30, 0.50, 0.5, 0.5, 0.55, 0.58]),

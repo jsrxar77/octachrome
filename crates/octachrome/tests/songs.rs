@@ -290,27 +290,52 @@ fn f_f18_lofi_is_a_whole_song() {
     assert!(keys.iter().filter(|s| s.active).all(|s| s.components.iter().any(|c| matches!(c, octachrome_seq::StepComponent::Delay(_)))), "every chord a little late");
 }
 
-// F-F23: daybreak, the ninth piece, is a whole song (F-F08) made only with the new instruments (acid, keys, pad, voice and riser, over the
-// kit), the choir changes vowel in its breakdown (a lock on VOWEL), the riser climbs over the build and the drop that follows is fuller.
+// F-F23: daybreak, the ninth piece, is a whole song (F-F08) made only with the new instruments over the kit: its chorus is fuller than what
+// is before it, its breakdown is not, the last chorus is a tone up, and the build rises.
 #[test]
 fn f_f23_daybreak_is_a_whole_song_of_the_new_instruments() {
     assert_eq!(octachrome::factory::NAMES[8], "daybreak");
     let (b, starts, levels) = whole_song(8, "daybreak");
-    let names: Vec<_> = (0..8).map(|t| b.instrument(t)).collect();
-    let want = [Some("drums"), None, Some("acid"), Some("keys"), Some("pad"), Some("voice"), Some("riser"), Some("MidiOutBridge")];
-    assert!(names.iter().zip(want).all(|(a, w)| a.as_deref() == w), "{names:?}");
+    let names: Vec<_> = (0..8).map(|t| b.instrument(t).unwrap_or_default()).collect();
+    assert_eq!(names, ["drums", "keys", "acid", "pad", "pad", "voice", "riser", "acid"]);
     let p = b.project();
-    let choir = &p.tracks[5];
-    let locked = |k: u8| {
-        let mut p = p.clone();
-        p.apply(&octachrome_seq::Command::SetPattern { track: 5, index: k, now: false });
-        p.tracks[5].steps.iter().filter(|s| s.components.iter().any(|c| matches!(c, octachrome_seq::StepComponent::ParamLock { index: 0, .. }))).count()
-    };
-    let _ = choir;
-    assert!(locked(1) >= 3, "the breakdown moves the vowel");
-    // the build is the fifth section: the sound at its end is much louder than at its start, and the drop is fuller than the build
+    let key = |i: usize| p.scenes[p.song.steps[i].scene as usize].brain.key;
+    assert_eq!((key(5), key(11)), (9, 11), "the last chorus is a tone higher");
+    assert!(levels[5] > levels[4] + 2.0 && levels[11] > levels[10] + 2.0, "each chorus is fuller than its build: {levels:?}");
+    assert!(levels[7] < levels[6] - 3.0, "the breakdown lets go: {levels:?}");
     let (from, to) = (starts[4] as u64, starts[5] as u64);
-    let third = (to - from) / 4;
-    assert!(b.rms_db(to - third, to - 100) > b.rms_db(from + 200, from + third) + 3.0, "the riser climbs over the build");
-    assert!(levels[5] > levels[4], "the drop is fuller than the build: {levels:?}");
+    assert!(b.zero_crossings(to - 1_500, to) > b.zero_crossings(from, from + 1_500), "the build gets brighter");
+}
+
+// F-F24: every note of daybreak is in the key of its section (a chord of a fixed type on the notes of another is how it was out of tune),
+// and it does not repeat itself: of its seventy-six bars hardly any is the same as another.
+#[test]
+fn f_f24_daybreak_is_in_key_and_does_not_repeat() {
+    let p = octachrome::factory::project(8);
+    let keys: Vec<u8> = p.song.steps[..p.song.len as usize].iter().flat_map(|s| vec![p.scenes[s.scene as usize].brain.key; s.bars as usize]).collect();
+    let kit: Vec<bool> = p.tracks.iter().map(|t| t.kit).collect();
+    let bpm = p.bpm as f64;
+    let mut seq = octachrome_seq::Sequencer::new(p, 48_000.0);
+    seq.play();
+    let bar = 4.0 * 60.0 / bpm * 48_000.0;
+    let (mut bars, mut out, mut at) = (vec![Vec::new(); keys.len()], octachrome_seq::BlockEvents::default(), 0usize);
+    while (at as f64) < bar * keys.len() as f64 - 64.0 {
+        seq.process(64, &mut out);
+        for (t, notes) in out.notes.iter().enumerate() {
+            for e in notes.iter().filter(|e| e.kind == octachrome_cartridge::NoteKind::On) {
+                let when = (at + e.sample_offset as usize) as f64 + 2.0;
+                let n = ((when / bar) as usize).min(keys.len() - 1);
+                let sixteenth = ((when % bar) / bar * 16.0) as u8;
+                if !kit[t] {
+                    assert!(octachrome_seq::Scale::Minor.mask(keys[n]) & (1 << (e.note % 12)) != 0, "bar {n}, track {t}: the note {} is not in the key", e.note);
+                }
+                bars[n].push((t, sixteenth, e.note));
+            }
+        }
+        at += 64;
+    }
+    assert!(bars.iter().all(|b| !b.is_empty()));
+    let different: std::collections::HashSet<_> = bars.iter().collect();
+    eprintln!("daybreak: {} different bars of {}", different.len(), bars.len());
+    assert!(different.len() >= 70, "{} different bars of {}", different.len(), bars.len());
 }

@@ -540,6 +540,7 @@ impl Engine {
             b[..n].fill(0.0);
         }
 
+        let starts = self.events.sync.iter().any(|e| e.kind == octachrome_seq::SyncKind::Start);
         for t in 0..TRACKS {
             let Some(slot) = &self.slots[t] else { continue };
             let Ok(mut c) = slot.lock() else { continue };
@@ -559,6 +560,9 @@ impl Engine {
             let mut delta = [0.0f32; PARAMS_PER_SLOT];
             let mut moved = 0u8;
             for (k, lfo) in lfos.iter().enumerate() {
+                if lfo.sync > 0 && starts {
+                    self.lfo[t][k].phase = 0.0; // one that follows the tempo begins its cycle with the music
+                }
                 if !lfo.is_on() {
                     continue;
                 }
