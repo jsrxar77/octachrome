@@ -33,22 +33,22 @@ fn f_f08_what_is_saved_has_a_name() {
     b.set_projects_dir(d.clone());
     b.press(Button::File);
     let bpm = format!(" {:.0}", b.project().bpm);
-    shift_tap(&mut b, pad_of(8));
-    let name = b.ui().files[8].0.clone();
+    shift_tap(&mut b, pad_of(9));
+    let name = b.ui().files[9].0.clone();
     assert!(name.ends_with(&bpm) && name.len() >= 7, "the day and the tempo: {name:?}");
     assert_eq!(std::fs::read_to_string(d.join("user-1.name")).unwrap().trim(), name);
     // the player writes a name of their own
     std::fs::write(d.join("user-1.name"), "my groove\n").unwrap();
     b.press(Button::File);
     b.press(Button::File);
-    assert_eq!(b.ui().files[8].0, "my groove");
-    shift_tap(&mut b, pad_of(8)); // saving again keeps it
-    assert_eq!(b.ui().files[8].0, "my groove");
+    assert_eq!(b.ui().files[9].0, "my groove");
+    shift_tap(&mut b, pad_of(9)); // saving again keeps it
+    assert_eq!(b.ui().files[9].0, "my groove");
     // a place with a file but no name file is `user N`
     std::fs::remove_file(d.join("user-1.name")).unwrap();
     b.press(Button::File);
     b.press(Button::File);
-    assert_eq!(b.ui().files[8].0, "user 1");
+    assert_eq!(b.ui().files[9].0, "user 1");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -60,31 +60,31 @@ fn f_f09_erasing_a_project_asks_twice() {
     let mut b = Bench::demo();
     b.set_projects_dir(d.clone());
     b.press(Button::File);
-    shift_tap(&mut b, pad_of(8));
     shift_tap(&mut b, pad_of(9));
-    assert!(b.ui().files[8].1 && b.ui().files[9].1);
-    erase_tap(&mut b, pad_of(8));
-    assert_eq!(b.ui().confirm, Some(8), "the first touch marks it");
+    shift_tap(&mut b, pad_of(10));
+    assert!(b.ui().files[9].1 && b.ui().files[10].1);
+    erase_tap(&mut b, pad_of(9));
+    assert_eq!(b.ui().confirm, Some(9), "the first touch marks it");
     assert!(b.ui().file_note.starts_with("erase ") && b.ui().file_note.ends_with("touch it again"), "{}", b.ui().file_note);
     assert!(d.join("user-1.ocp").is_file(), "and nothing is erased yet");
     b.run_ms(50);
     b.capture("f-f09-erase-marked");
-    erase_tap(&mut b, pad_of(9)); // another place: the mark moves
-    assert_eq!(b.ui().confirm, Some(9));
+    erase_tap(&mut b, pad_of(10)); // another place: the mark moves
+    assert_eq!(b.ui().confirm, Some(10));
     assert!(d.join("user-1.ocp").is_file() && d.join("user-2.ocp").is_file());
-    erase_tap(&mut b, pad_of(9));
+    erase_tap(&mut b, pad_of(10));
     assert!(!d.join("user-2.ocp").exists() && !d.join("user-2.name").exists(), "the second touch erases the file and its name");
     assert!(b.ui().file_note.starts_with("erased"), "{}", b.ui().file_note);
-    assert!(!b.ui().files[9].1 && b.ui().files[8].1, "only that place is empty now");
+    assert!(!b.ui().files[10].1 && b.ui().files[9].1, "only that place is empty now");
     assert_eq!(b.ui().confirm, None);
-    erase_tap(&mut b, pad_of(9));
+    erase_tap(&mut b, pad_of(10));
     assert!(b.ui().file_note.contains("nothing to erase"), "{}", b.ui().file_note);
     erase_tap(&mut b, pad_of(2)); // a project that comes with it
     assert!(b.ui().file_note.contains("stay as they are"), "{}", b.ui().file_note);
     // a tap that is not ERASE lets a marked place be
-    erase_tap(&mut b, pad_of(8));
-    assert_eq!(b.ui().confirm, Some(8));
-    b.tap(pad_of(8)); // it opens the project: no mark, nothing erased
+    erase_tap(&mut b, pad_of(9));
+    assert_eq!(b.ui().confirm, Some(9));
+    b.tap(pad_of(9)); // it opens the project: no mark, nothing erased
     assert_eq!(b.ui().confirm, None);
     assert!(d.join("user-1.ocp").is_file());
     let _ = std::fs::remove_dir_all(&d);

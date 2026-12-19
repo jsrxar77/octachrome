@@ -339,7 +339,7 @@ fn recipe_12_save_and_come_back() {
     b.run_ms(100);
     b.capture("r12-file");
     b.button_down(Button::Shift);
-    b.tap(pad(9)); // the first of your own
+    b.tap(pad(10)); // the first of your own
     b.button_up(Button::Shift);
     assert!(b.ui().file_note.starts_with("saved"));
     let own_bpm = b.project().bpm;
@@ -347,14 +347,14 @@ fn recipe_12_save_and_come_back() {
     assert_eq!(b.project().bpm, octachrome::factory::project(6).bpm);
     assert_ne!(b.project().bpm, own_bpm);
     b.press(Button::File);
-    b.tap(pad(9));
+    b.tap(pad(10));
     assert_eq!(b.project().bpm, own_bpm, "your project is back");
     assert!(b.project().tracks[1].steps[0].active, "with its kick");
     assert!(dir.join("user-1.name").is_file(), "it carries a name, the day and the tempo");
     // to name it: SELECT and the place
     b.press(Button::File);
     b.button_down(Button::Select);
-    b.tap(pad(9));
+    b.tap(pad(10));
     b.button_up(Button::Select);
     assert_eq!(b.ui().main, octachrome_ui::Main::Name);
     b.tap(pad(13)); // clear
@@ -373,7 +373,7 @@ fn recipe_12_save_and_come_back() {
     b.press(Button::File);
     for _ in 0..2 {
         b.button_down(Button::Erase);
-        b.tap(pad(9));
+        b.tap(pad(10));
         b.button_up(Button::Erase);
     }
     assert!(!dir.join("user-1.ocp").exists() && !dir.join("user-1.name").exists(), "erased");

@@ -27,7 +27,7 @@ pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineSt
         })
         .collect();
     let playing = st.playing.load(Relaxed).then(|| st.song_step.load(Relaxed) as usize).filter(|&p| p < octachrome_seq::SONG_STEPS);
-    crate::files::pick_left_rows(fb, ui, st, "song", &cells, playing, false);
+    crate::files::pick_left_rows(fb, ui, st, "song", &cells, playing, 0);
     // where the step that plays is in its bars: a bar along the bottom of its cell that grows, so it can be seen going
     if let Some(p) = playing {
         if let Some((_, bars)) = ui.arr.steps.get(p) {

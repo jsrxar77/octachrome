@@ -8,7 +8,7 @@ use octachrome_seq::{Project, SCENES};
 
 pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, p: &Project, st: &EngineStatus) {
     let cells: Vec<(String, bool)> = (0..SCENES).map(|i| ((i + 1).to_string(), p.scenes[i].used)).collect();
-    crate::files::pick_left_rows(fb, ui, st, "scenes", &cells, ui.scene_last, false);
+    crate::files::pick_left_rows(fb, ui, st, "scenes", &cells, ui.scene_last, 0);
 }
 
 pub fn draw_right(fb: &mut FrameBuffer480x272, ui: &crate::UiState) {

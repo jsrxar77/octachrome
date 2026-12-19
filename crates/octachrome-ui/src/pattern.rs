@@ -15,7 +15,7 @@ pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, p: &Project, 
     let track = ui.track;
     let cells: Vec<(String, bool)> = (0..PATTERNS).map(|i| ((i + 1).to_string(), p.pattern(track, i).is_some_and(|x| !x.is_empty()))).collect();
     let title = format!("patterns · {}", TRACK_NAMES[track]);
-    crate::files::pick_left_rows(fb, ui, st, &title, &cells, Some(p.current[track] as usize), false);
+    crate::files::pick_left_rows(fb, ui, st, &title, &cells, Some(p.current[track] as usize), 0);
     let playing = st.pattern[track].load(Relaxed) as usize;
     if st.playing.load(Relaxed) {
         let (col, row) = ((playing % 4) as f32, (playing / 4) as f32);

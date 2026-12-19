@@ -18,18 +18,21 @@ pub(crate) fn bar(fb: &mut FrameBuffer480x272, title: &str) {
     text_v(fb, title, 30, 15, FontSize::Large, t.fg, Align::Left, VAlign::Middle);
 }
 
+/// The projects that come with it (the first places of FILE; `octachrome::factory::COUNT` says the same, and a test checks it).
+pub const FACTORY_PROJECTS: usize = 9;
+
 pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus) {
-    pick_left(fb, ui, st, if ui.shift { "save" } else { "open" }, &ui.files, ui.file_last);
+    pick_left_rows(fb, ui, st, if ui.shift { "save" } else { "open" }, &ui.files, ui.file_last, FACTORY_PROJECTS);
 }
 
 /// A grid of sixteen choices as the pads are (reading order), the top two rows the factory ones: used by
 /// FILE (projects) and PLUG-IN (instruments). A cell is `(name, available)`; the one in `last` is outlined.
 pub fn pick_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, title: &str, cells: &[(String, bool)], last: Option<usize>) {
-    pick_left_rows(fb, ui, st, title, cells, last, true)
+    pick_left_rows(fb, ui, st, title, cells, last, 8)
 }
 
 /// The same, with the first two rows told apart from the rest (what comes with the machine) or not.
-pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, title: &str, cells: &[(String, bool)], last: Option<usize>, factory_rows: bool) {
+pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, title: &str, cells: &[(String, bool)], last: Option<usize>, factory_rows: usize) {
     let t = theme();
     fb.clear(t.bg);
     bar(fb, title);
@@ -44,7 +47,7 @@ pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &Eng
         let (col, row) = ((i % 4) as f32, (i / 4) as f32);
         let (x, y) = (12.0 + col * (CELL_W + GAP), 44.0 + row * (CELL_H + GAP));
         let (name, has) = cells.get(i).cloned().unwrap_or_default();
-        let factory = factory_rows && i < 8;
+        let factory = i < factory_rows;
         let last = last == Some(i);
         if has {
             fill_round_rect(fb, x, y, CELL_W, CELL_H, 8.0, if factory { t.panel } else { t.faint });
