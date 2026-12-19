@@ -22,7 +22,8 @@ fn f_i01_a_pad_puts_the_instrument_on_the_track() {
     assert_eq!(b.ui().main, Main::Plugin);
     assert_eq!(b.ui().plugs.len(), 16);
     assert_eq!(b.ui().plug_current, Some(3), "the resonator is the fourth factory instrument");
-    assert!(b.ui().plugs[8..].iter().all(|p| !p.1 && p.0.is_empty()), "the places for installed ones are empty");
+    assert_eq!(b.ui().plugs[8], ("pad".to_string(), true), "the first place of the player's row comes with the pad in it");
+    assert!(b.ui().plugs[9..].iter().all(|p| !p.1 && p.0.is_empty()), "the other places for installed ones are empty");
     b.tap(pad_of(0)); // drums
     assert_eq!(b.ui().main, Main::Instrument, "choosing goes back to composing");
     assert_eq!(name_of(&b, 3).as_deref(), Some("drums"));
@@ -153,4 +154,29 @@ fn f_i07_the_standard_tracks_hold_the_eight_instruments_in_order() {
     b.tap(pad_of(10)); // an empty place of the player's: a new empty project
     b.run_ms(50);
     check(&b, "a new empty project");
+}
+
+// F-I08: the pad comes in the ninth place of PLUG-IN: a pad puts it on the track, it plays from a step, and it has eight presets in BROWSER.
+#[test]
+fn f_i08_the_pad_is_the_ninth_place_and_plays_from_a_step() {
+    let mut b = Bench::empty();
+    b.press(Button::Group(5));
+    b.press(Button::PlugIn);
+    b.tap(pad_of(8));
+    assert_eq!(b.ui().main, Main::Instrument);
+    assert_eq!(name_of(&b, 5).as_deref(), Some("pad"));
+    b.press(Button::PlugIn);
+    assert_eq!(b.ui().plug_current, Some(8), "it is the marked one when PLUG-IN opens again");
+    b.press(Button::PlugIn);
+    b.run_ms(600);
+    b.capture("f-i08-pad");
+    assert!(b.ui().has_second, "it has a second page");
+    assert_eq!(octachrome_cartridges::presets::factory("pad").len(), 8, "eight presets in BROWSER");
+    b.tap(0);
+    let before = b.status().note_count[5].load(std::sync::atomic::Ordering::Relaxed);
+    b.press(Button::Play);
+    b.run_ms(2500);
+    assert!(b.status().note_count[5].load(std::sync::atomic::Ordering::Relaxed) > before);
+    let to = b.now_ms();
+    assert!(b.rms_db(to - 2500, to) > -50.0, "the sound is heard: {} dB", b.rms_db(to - 2500, to));
 }

@@ -123,9 +123,10 @@ fn stamp_of(path: &std::path::Path) -> Option<SampleStamp> {
     Some((path.to_path_buf(), m.len(), m.modified().unwrap_or(std::time::UNIX_EPOCH)))
 }
 
-/// The factory instruments in the order of the PLUG-IN pads (the top two rows), from the most guttural to the
-/// most refined: the name shown, the name the registry knows, and whether it exists yet.
-pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 8] = [
+/// The instruments in the order of the PLUG-IN pads: the factory eight (the top two rows), from the most guttural to the most refined,
+/// and then the first of the player's eight places, which comes with the pad already in it (2026-12-18). The name shown, the name the
+/// registry knows, and whether it exists yet.
+pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 9] = [
     ("drums", "drums", true),
     ("KickSyn", "KickSyn", true),
     ("FmBass", "FmBass", true),
@@ -134,6 +135,7 @@ pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 8] = [
     ("granular", "granular", true),
     ("macro", "macro", true),
     ("midi out", "MidiOutBridge", true),
+    ("pad", "pad", true),
 ];
 
 /// The notes of a chord, ascending from its root in the octave below middle C (C3 = 48).
@@ -2628,7 +2630,7 @@ impl Controller {
                     h.send(EngineCommand::LiveNote { track, note, velocity: 0.0, on: false });
                 }
             }
-            // a program change picks the instrument of that place of PLUG-IN for the track (0..=7 are the eight that come with it); a place
+            // a program change picks the instrument of that place of PLUG-IN for the track (0..=7 are the eight that come with it, 8 is the pad); a place
             // with nothing in it, or the instrument that is already there, changes nothing
             0xC0 => {
                 if self.put_instrument(target, data(1) as usize, h).is_ok() && target == self.ui.track {
