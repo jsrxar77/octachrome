@@ -1,0 +1,32 @@
+# reese: the moving bass of drum and bass: two saws that beat against each other over a deep sine, through a filter that sways.
+name reese
+icon P 2,9 8,4 8,13 15,5 15,14 22,6 ; Q 2,19 7,14.5 12,19 ; Q 12,19 17,23.5 22,19
+
+knob cutoff hz 60 6000 0.45
+knob detune percent 0.40
+knob sub percent 0.60
+knob move percent 0.40
+knob speed hz 0.05 12 0.30
+knob reso percent 0.25
+knob grit percent 0.35
+knob level percent 0.70
+
+voices 1
+osc saw level 0.6 semis detune*-0.35
+osc saw level 0.6 semis detune*0.35
+osc sine level sub semis -12
+lfo sine hz speed
+filter low hz cutoff semis lfo*move*18+vel*6 reso reso
+amp attack 3 decay 200 sustain 1 release 70
+drive grit
+level level
+
+#      name   cutoff detune sub move speed reso grit level
+preset deep    0.45 0.40 0.60 0.40 0.30 0.25 0.35 0.70
+preset neuro   0.60 0.55 0.50 0.85 0.72 0.55 0.75 0.60
+preset wobble  0.50 0.20 0.70 1.00 0.80 0.50 0.40 0.65
+preset still   0.40 0.15 0.80 0.00 0.00 0.10 0.10 0.80
+preset hoover  0.80 0.90 0.30 0.20 0.50 0.15 0.50 0.55
+preset growl   0.35 0.30 0.50 0.70 0.95 0.75 0.80 0.60
+preset under   0.15 0.10 1.00 0.10 0.20 0.00 0.15 0.85
+preset storm   0.70 1.00 0.60 0.60 0.10 0.35 1.00 0.50

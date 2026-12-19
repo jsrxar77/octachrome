@@ -277,15 +277,15 @@ impl InstrumentCartridge for VoiceSynth {
         let (cx, cy) = (118.0f32, 130.0f32);
         let (rx, ry) = ((34.0 + 62.0 * wide) * wob, (8.0 + 58.0 * open) * wob);
         let pts: Vec<(f32, f32)> = (0..=72).map(|i| { let a = i as f32 / 72.0 * TAU; (cx + a.cos() * rx, cy + a.sin() * ry) }).collect();
-        path(frame, &pts, 3.0, true, knob(0));
+        path(frame, &pts, 3.0, true, knob(4));
         // the tongue: it rises for the vowels with a high second formant
         let tongue: Vec<(f32, f32)> = (0..=20).map(|i| { let u = i as f32 / 20.0 * 2.0 - 1.0; (cx + u * rx * 0.7, cy + ry * 0.75 - (1.0 - u * u) * ry * (0.2 + 0.5 * wide)) }).collect();
-        path(frame, &tongue, 2.0, false, knob(1));
+        path(frame, &tongue, 2.0, false, knob(5));
         // the breath: dots round the mouth
         for k in 0..((self.values[2] * 14.0) as usize) {
             let a = k as f32 * 2.399 + ui::clock() * 0.6;
             let r = rx.max(ry) + 12.0 + (k % 5) as f32 * 5.0;
-            fill_circle(frame, cx + a.cos() * r, cy + a.sin() * r * 0.8, 2.0, knob(2));
+            fill_circle(frame, cx + a.cos() * r, cy + a.sin() * r * 0.8, 2.0, knob(6));
         }
         // the spectrum: three peaks at the formants, on a log axis from 200 Hz to 4 kHz
         let (sx, sy, sw, sh) = (252.0f32, 70.0f32, 200.0f32, 130.0f32);
@@ -302,9 +302,9 @@ impl InstrumentCartridge for VoiceSynth {
                 (sx + u * sw, sy + sh - (m / 2.0).min(1.0) * sh)
             })
             .collect();
-        path(frame, &pts, 2.0, false, knob(0));
+        path(frame, &pts, 2.0, false, knob(4));
         for k in 0..3 {
-            fill_circle(frame, x_of(fm[k]), sy + sh + 8.0, 3.5, knob(k));
+            fill_circle(frame, x_of(fm[k]), sy + sh + 8.0, 3.5, knob(4 + k));
         }
         line_aa(frame, sx, sy + sh, sx + sw, sy + sh, 1.0, t.faint);
     }

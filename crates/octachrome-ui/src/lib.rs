@@ -193,6 +193,8 @@ pub struct UiState {
     /// rows are the factory instruments), and the one the selected track has now.
     pub plugs: Vec<(String, bool)>,
     pub plug_current: Option<usize>,
+    /// Which sixteen they are: 0 the ones that come with it, 1 the installed ones (PAGE ◀ ▶).
+    pub plug_bank: usize,
     /// The instrument of each track (the name the registry knows; empty when there is none), for the views that show their icons.
     pub inst: [String; 8],
     pub plug_note: String,

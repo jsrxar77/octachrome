@@ -44,6 +44,17 @@ pub fn default_presets_dir() -> Option<std::path::PathBuf> {
     crate::settings::default_path().and_then(|p| p.parent().map(|d| d.join("presets")))
 }
 
+/// Where the instruments the player installs are: next to the settings file, in `instruments/`.
+pub fn default_instruments_dir() -> Option<std::path::PathBuf> {
+    if let Some(p) = std::env::var_os("OCTACHROME_INSTRUMENTS").filter(|p| !p.is_empty()) {
+        return Some(std::path::PathBuf::from(p));
+    }
+    crate::settings::default_path().and_then(|p| p.parent().map(|d| d.join("instruments")))
+}
+
+/// How often the folder of the installed instruments is looked at while their bank is open.
+const INSTALL_LOOK_MS: u64 = 1500;
+
 pub const HOLD_MS: u64 = 300;
 /// The velocity a pad plays and REC writes while FIXED VEL is on.
 const FIXED_VELOCITY: u8 = 100;
@@ -166,6 +177,13 @@ pub struct Controller {
     sample_stamps: Vec<Option<SampleStamp>>,
     /// Where the player's presets are saved, one folder per instrument (`<name>/user-1.preset` …), if anywhere.
     pub presets_dir: Option<std::path::PathBuf>,
+    /// Where the instruments the player installs are (`*.txt`, see `octachrome_cartridges::patch`), if anywhere.
+    pub instruments_dir: Option<std::path::PathBuf>,
+    /// The second bank of PLUG-IN: the file and the name of each installed instrument, in the order of the places.
+    installed: Vec<(std::path::PathBuf, String)>,
+    /// When the folder of the instruments was last looked at, and what was wrong in it.
+    installed_at: u64,
+    installed_wrong: Vec<String>,
     /// How many samples of the take the drawing of its wave was made from.
     smp_drawn: usize,
     /// NAME: the file that is being named and the view it came from (it goes back there).
@@ -739,6 +757,7 @@ impl Controller {
                     match self.ui.main {
                         Main::Instrument => self.ui.right_page = p,
                         Main::Settings => self.set_settings_page(p as u8),
+                        Main::Plugin => self.open_bank(p, h),
                         _ => self.ui.mixer.page = p as u8,
                     }
                 }
@@ -1326,13 +1345,84 @@ impl Controller {
 
     fn refresh_plugs(&mut self, h: &EngineHandle) {
         self.ui.plugs = (0..16)
-            .map(|i| match FACTORY_INSTRUMENTS.get(i) {
-                Some((name, _, built)) => (name.to_string(), *built),
-                None => (String::new(), false),
+            .map(|i| match (self.ui.plug_bank, FACTORY_INSTRUMENTS.get(i), self.installed.get(i)) {
+                (0, Some((name, _, built)), _) => (name.to_string(), *built),
+                (1, _, Some((_, name))) => (name.clone(), true),
+                _ => (String::new(), false),
             })
             .collect();
-        let now = h.slots[self.ui.track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name));
-        self.ui.plug_current = now.and_then(|n| FACTORY_INSTRUMENTS.iter().position(|f| f.1 == n));
+        self.ui.plug_current = self.instrument_name(h).and_then(|n| match self.ui.plug_bank {
+            0 => FACTORY_INSTRUMENTS.iter().position(|f| f.1 == n),
+            _ => self.installed.iter().position(|f| f.1 == n),
+        });
+    }
+
+    /// PAGE ◀ ▶ in PLUG-IN: the sixteen that come with it (0) or the sixteen places for the installed ones (1).
+    fn open_bank(&mut self, bank: usize, h: &EngineHandle) {
+        self.ui.plug_bank = bank;
+        self.ui.confirm = None;
+        self.ui.plug_note.clear();
+        if bank == 1 {
+            self.look_at_instruments();
+            self.tell_wrong();
+        }
+        self.refresh_plugs(h);
+        self.ui.grabbed = false;
+        self.ui.focus = NavKind::Cell(self.ui.plug_current.unwrap_or(0) as u8);
+    }
+
+    /// Read the folder of the installed instruments: what is in it is what the second bank of PLUG-IN has, and what `create()`, BROWSER and
+    /// the icons know. Returns whether it is different from the last time.
+    pub fn look_at_instruments(&mut self) -> bool {
+        self.installed_at = self.now;
+        let Some(dir) = &self.instruments_dir else { return false };
+        let scan = octachrome_cartridges::patch::scan(dir);
+        octachrome_ui::icons::install(scan.found.iter().map(|(_, p)| (p.name.clone(), p.icon.clone())).collect());
+        let found: Vec<_> = scan.found.iter().map(|(path, p)| (path.clone(), p.name.clone())).collect();
+        octachrome_cartridges::patch::install(scan.found.into_iter().map(|f| f.1).collect());
+        let changed = found != self.installed || scan.wrong != self.installed_wrong;
+        (self.installed, self.installed_wrong) = (found, scan.wrong);
+        changed
+    }
+
+    /// Say what is wrong with the first text that could not be read, if there is one.
+    fn tell_wrong(&mut self) {
+        if let Some(w) = self.installed_wrong.first() {
+            self.ui.plug_note = w.clone();
+        }
+    }
+
+    /// While the bank of the installed ones is open, a file that is copied into the folder (or taken out of it) is seen by itself.
+    fn watch_instruments(&mut self, h: &EngineHandle) {
+        if self.ui.main != Main::Plugin || self.ui.plug_bank != 1 || self.now.saturating_sub(self.installed_at) < INSTALL_LOOK_MS {
+            return;
+        }
+        let before = self.installed.len();
+        if self.look_at_instruments() {
+            self.ui.confirm = None;
+            self.ui.plug_note = if self.installed.len() > before { "a new instrument is here".into() } else { String::new() };
+            self.tell_wrong();
+            self.refresh_plugs(h);
+        }
+    }
+
+    /// ERASE held and a pad of the installed ones: the second touch takes its file away (the first marks it). A track that has the
+    /// instrument keeps it until it gets another.
+    fn erase_installed(&mut self, slot: usize, h: &EngineHandle) {
+        let Some((path, name)) = self.installed.get(slot).cloned() else {
+            self.ui.confirm = None;
+            self.ui.plug_note = "nothing to erase there".into();
+            return;
+        };
+        if self.ui.confirm != Some(slot) {
+            self.ui.confirm = Some(slot);
+            self.ui.plug_note = format!("erase {name}? touch it again");
+            return;
+        }
+        self.ui.confirm = None;
+        self.ui.plug_note = if std::fs::remove_file(&path).is_ok() { format!("erased {name}") } else { "could not erase it".into() };
+        self.look_at_instruments();
+        self.refresh_plugs(h);
     }
 
     /// PLUG-IN: a pad puts that instrument on the selected track. The MIDI out is one bridge that owns the MIDI
@@ -1346,7 +1436,16 @@ impl Controller {
         }
         self.pad_down_at[pad as usize] = Some(0);
         let slot = Self::pad_to_step(pad) as usize;
-        if let Err(note) = self.put_instrument(self.ui.track, slot, h) {
+        if self.held.erase {
+            if self.ui.plug_bank == 1 {
+                self.erase_installed(slot, h);
+            } else {
+                self.ui.plug_note = "the instruments that come with it stay".into();
+            }
+            return;
+        }
+        self.ui.confirm = None;
+        if let Err(note) = self.put_instrument(self.ui.track, self.ui.plug_bank * 16 + slot, h) {
             self.ui.plug_note = note;
             return;
         }
@@ -1357,17 +1456,22 @@ impl Controller {
         self.pad_down_at[pad as usize] = None;
     }
 
-    /// Put the instrument of place `slot` of PLUG-IN on `track` (what a pad of PLUG-IN does, and a program change). The MIDI out is one
+    /// Put the instrument of place `slot` of PLUG-IN (0..16 the first bank, 16..32 the installed ones) on `track` (what a pad of PLUG-IN
+    /// does, and a program change). The MIDI out is one
     /// bridge that owns the MIDI queue, so choosing it moves the bridge from the track that has it. The reason, if it cannot.
     fn put_instrument(&mut self, track: usize, slot: usize, h: &mut EngineHandle) -> Result<(), String> {
-        let Some(&(label, name, built)) = FACTORY_INSTRUMENTS.get(slot) else {
-            return Err("empty: installed instruments will go here".into());
+        let own = slot.checked_sub(16).and_then(|i| self.installed.get(i)).map(|i| i.1.clone());
+        let (label, name, built) = match (FACTORY_INSTRUMENTS.get(slot), &own) {
+            (Some(&f), _) => f,
+            (None, Some(n)) => (n.as_str(), n.as_str(), true),
+            (None, None) => return Err("empty: copy a file into the instruments folder".into()),
         };
         if !built {
             return Err(format!("{label} is not built yet"));
         }
-        let current = h.slots[track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name));
-        if current.as_deref() != Some(name) {
+        // (one that was missing when its project opened has the name but not the sound)
+        let current = h.slots[track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info())).filter(|i| i.category != octachrome_cartridges::patch::Missing::CATEGORY);
+        if current.map(|i| i.name).as_deref() != Some(name) {
             if name == "MidiOutBridge" {
                 // move the running bridge here
                 let from = (0..TRACKS).find(|&t| h.slots[t].as_ref().is_some_and(|c| c.lock().is_ok_and(|c| c.info().name == name)));
@@ -2034,6 +2138,10 @@ impl Controller {
             }
         }
         if m == Main::Plugin {
+            // it opens on the bank where the instrument of the track is
+            self.ui.confirm = None;
+            self.look_at_instruments();
+            self.ui.plug_bank = self.instrument_name(h).is_some_and(|n| self.installed.iter().any(|i| i.1 == n)) as usize;
             self.refresh_plugs(h);
             self.ui.plug_note = heard(news);
         }
@@ -2638,7 +2746,7 @@ impl Controller {
                     h.send(EngineCommand::LiveNote { track, note, velocity: 0.0, on: false });
                 }
             }
-            // a program change picks the instrument of that place of PLUG-IN for the track (0..=7 are the eight that come with it, 8 is the pad); a place
+            // a program change picks the instrument of that place of PLUG-IN for the track (0..=15 the ones that come with it, 16..=31 the installed ones); a place
             // with nothing in it, or the instrument that is already there, changes nothing
             0xC0 => {
                 if self.put_instrument(target, data(1) as usize, h).is_ok() && target == self.ui.track {
@@ -3003,6 +3111,7 @@ impl Controller {
         self.now = now_ms;
         self.ui.locked = self.lock_snap[self.ui.track].is_some();
         self.ui.master = h.master;
+        self.watch_instruments(h);
         self.repeat_tick(h);
         // What is shown follows what plays while the song goes: each track shows the pattern it is playing (it changes at the start of the
         // track's own loop, so the steps, PATTERN and the lights move by themselves, section after section).

@@ -29,13 +29,34 @@ The track's effect and modulation (buttons 7 and 8) are not the instrument's: th
 
 ## 3. How an instrument is added (extension mechanism)
 
-In three stages, from the simplest to the most open:
+In three stages. **The one for players is the third, built on 2026-12-19: an instrument is a text file.**
 
 | Stage | How | For whom | Status |
 | :-- | :-- | :-- | :-- |
 | **1. In code** | A Rust crate that implements `InstrumentCartridge` and is registered in `builtin_names()` / `create()` (`crates/octachrome-cartridges/src/lib.rs`). Compiled with Octachrome. It can wrap MIT-licensed C/C++ code (like macro) | Us and anyone who knows Rust | ◐ (contract and list done; choosing them with PLUG-IN is missing) |
 | **2. Separate package** (decided 2026-12-18: not for now, instruments are added in code) | The instrument is compiled as a library (`.so` on the Pi, `.dylib` on Mac) and copied to a `cartridges/` folder. Octachrome loads it at start-up | Anyone who programs, without touching Octachrome | ○ |
-| **3. Without compiling** | Instruments described in a patch language (for example Faust or a format of our own) that Octachrome converts | People who design sound but do not program | ○ (to investigate) |
+| **3. Without compiling** | A small text in a format of our own (below), copied into `~/.config/octachrome/instruments/`. It appears by itself in the second bank of PLUG-IN, with its icon, its drawing, its knobs and its presets; the same file works on the Mac and on the Pi | People who design sound but do not program | ✓ |
+
+### The text of an installed instrument
+
+`crates/octachrome-cartridges/src/patch.rs` reads it and plays it; `crates/octachrome-cartridges/instruments/` has the three examples (**comet**, **glass**, **reese**), which are also written in the player's folder the first time it is made. One thing per line, `#` begins a comment, and the knobs come before the sound:
+
+| Line | What it says |
+| :-- | :-- |
+| `name reese` | One word of at most ten small letters, digits or `-`, not the name of one that ships |
+| `icon P 2,9 8,4 ; D 12,7 2` | Its icon, in the words of `crates/octachrome-ui/icons.txt` (§2.7 of [design.md](design.md)); without it, a dot |
+| `knob cutoff hz 60 6000 0.45` | A knob: name, unit (`percent`, `hz`, `ms` with a lowest and a highest value, or `semis`) and the value it starts from, 0 to 1. **Four or eight knobs**: one page or two |
+| `voices 6` | Notes at once, 1 to 8 |
+| `osc saw level 0.6 semis detune*0.3` | Up to four oscillators: `sine`, `triangle`, `saw` or `square`, with `level`, `semis`, `ratio`, `width` (square) and `fm` (a sine bent by the oscillator on the line before) |
+| `noise level dust*env` | White noise |
+| `filter low hz cutoff semis env*24 reso 0.3` | Up to two filters in a row: `low`, `high` or `band` |
+| `amp attack 3 decay 200 sustain 1 release 70` | The envelope of the loudness, in milliseconds |
+| `env attack 1 decay 300 sustain 0 release 200` | A second envelope, for anything |
+| `lfo sine hz speed` | One slow wave per note |
+| `drive grit` · `chorus 0.4` · `echo ms 340 feedback 0.4 mix echo` · `level level` | What happens to the whole sound |
+| `preset deep 0.45 0.40 …` | Up to eight presets for BROWSER, with a value for each knob |
+
+A value is a sum of products, with no spaces: numbers, knobs, and `env`, `lfo`, `vel` (how hard), `key` (semitones from C4) and `random` (its own for each note), such as `0.2+depth*env*0.5`. Nothing in the text is a program: a text that is wrong is refused with its line and the reason (PLUG-IN says it), every value is kept inside safe limits, and what it can cost is bounded (four oscillators, two filters, eight voices). The **drawing** is made from the text: the wave the oscillators add up to, the echoes, the filter at rest and opened, and the envelope, each in the colour of the knob that moves it. What it cannot do is a new kind of synthesis: that is stage 1.
 
 **Its icon:** a new instrument brings a line in `crates/octachrome-ui/icons.txt` (and in the copy of the twin): its own drawing in three or four strokes ([design.md §2.7](design.md)).
 
@@ -99,11 +120,11 @@ It has to be measured on the real Pi, but the target is: 8 tracks sounding at on
 
 ## 7. Eight and eight
 
-Everything in Octachrome is built on eight, and the MK3 has sixteen pads. So the library is **16 instruments that ship** (the first eight are the standard tracks; **pad**, **acid**, **keys**, **voice**, **riser**, **poly**, **wind** and **bow** came on 2026-12-18 and 19 and fill the sixteen pads of PLUG-IN; the ones you install will have a bank of sixteen of their own, decided by Javi on 2026-12-19, not built yet), and the projects are **9 factory projects plus 7 of your own** (the ninth, **daybreak**, was added on 2026-12-19 and takes the first place of the bottom row: it is made only with the new instruments, see [§9](#9-the-nine-pieces-that-come-with-it)). On the pads: the instruments are the sixteen; the projects that ship are pads 1–9 (the top two rows and the first of the third) and the places after are yours. Decided by Javi on 2026-11-13.
+Everything in Octachrome is built on eight, and the MK3 has sixteen pads. So the library is **16 instruments that ship** (the first eight are the standard tracks; **pad**, **acid**, **keys**, **voice**, **riser**, **poly**, **wind** and **bow** came on 2026-12-18 and 19 and fill the sixteen pads of PLUG-IN; the ones you install will have a bank of sixteen of their own, PAGE ▶ in PLUG-IN, built on 2026-12-19), and the projects are **9 factory projects plus 7 of your own** (the ninth, **daybreak**, was added on 2026-12-19 and takes the first place of the bottom row: it is made only with the new instruments, see [§9](#9-the-nine-pieces-that-come-with-it)). On the pads: the instruments are the sixteen; the projects that ship are pads 1–9 (the top two rows and the first of the third) and the places after are yours. Decided by Javi on 2026-11-13.
 
 | | Factory (pads 1–8) | Yours (pads 9–16) |
 | :-- | :-- | :-- |
-| **Instruments** (PLUG-IN) | 16 that always ship and cannot be removed: the eight of the standard tracks on pads 1–8 and eight more on pads 9–16 | a second bank of 16 places for instruments installed as separate packages (stage 2 and 3 of §3), not built yet |
+| **Instruments** (PLUG-IN) | 16 that always ship and cannot be removed: the eight of the standard tracks on pads 1–8 and eight more on pads 9–16 | a second bank of 16 places (PAGE ▶) for the ones you install as text files (§3); three examples come in it |
 | **Projects** (FILE) | 9 music projects that always ship (done: eight songs in eight styles: house, techno, garage, dnb, trance, amapiano, ambient, lo-fi, and daybreak, made with the new instruments; [§9](#9-the-nine-pieces-that-come-with-it)) | 7 places for the player's own projects (done) |
 
 The factory eight, confirmed by Javi on 2026-11-14 (all exist since 2026-11-16). **They are ordered from the most guttural to the most refined, drums first, the leads next to last and the MIDI out last (decided by Javi on 2026-11-15)**; that order is the order of the pads of PLUG-IN and of the standard tracks: A drums, B KickSyn, C FmBass, D resonator, E sampler, F granular, G macro, H MIDI out. The MIDI out is last because it makes no sound of its own, and because the MK3 will eventually also take input: MIDI out and sound in. The order of work is drums and resonator (done), sampler (stage 1 done), granular.

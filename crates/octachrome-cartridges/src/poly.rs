@@ -254,19 +254,19 @@ impl InstrumentCartridge for Poly {
             path(frame, &shape(far, -far * 0.6), 1.5, false, t.knobs[6].scale(0.45));
             path(frame, &shape(-far, far * 0.6), 1.5, false, t.knobs[6].scale(0.45));
         }
-        path(frame, &shape(0.0, 0.0), 3.0, false, knob(0));
+        path(frame, &shape(0.0, 0.0), 3.0, false, knob(4));
         let sub: Vec<(f32, f32)> = (0..=104).map(|i| { let u = i as f32 / 104.0; (wx + u * ww, 188.0 - if (u + roll * 0.5).fract() < 0.5 { 1.0 } else { -1.0 } * 18.0 * v[1]) }).collect();
-        path(frame, &sub, 2.0, false, knob(1));
+        path(frame, &sub, 2.0, false, knob(5));
         // the filter
         let (fx, fy, fw, fh) = (262.0f32, 62.0f32, 186.0f32, 66.0f32);
         let curve = |cut: f32| -> Vec<(f32, f32)> {
             (0..=93).map(|i| { let u = i as f32 / 93.0; let r = 2f32.powf((u - cut) * 7.2); let m = 1.0 / ((1.0 - r * r).powi(2) + (0.95 * r).powi(2)).sqrt() / (1.0 + r * r).sqrt(); (fx + u * fw, fy + fh - (m * 0.62).clamp(0.0, 1.0) * fh) }).collect()
         };
         let top = (v[2] + v[3] * 0.69).min(1.0);
-        path(frame, &curve(top), 1.5, false, knob(3).scale(0.6));
-        path(frame, &curve(v[2]), 2.5, false, knob(2));
-        fill_circle(frame, fx + v[2] * fw, fy + fh + 8.0, 3.5, knob(2));
-        fill_circle(frame, fx + top * fw, fy + fh + 8.0, 3.5, knob(3));
+        path(frame, &curve(top), 1.5, false, knob(7).scale(0.6));
+        path(frame, &curve(v[2]), 2.5, false, knob(6));
+        fill_circle(frame, fx + v[2] * fw, fy + fh + 8.0, 3.5, knob(6));
+        fill_circle(frame, fx + top * fw, fy + fh + 8.0, 3.5, knob(7));
         ui::draw_adsr(frame, SECONDARY[0].denormalize(v[4]), 1.0, 1.0, SECONDARY[1].denormalize(v[5]), 262, 150, 186, 60, knob(4));
     }
 

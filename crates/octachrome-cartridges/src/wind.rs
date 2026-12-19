@@ -290,8 +290,8 @@ impl InstrumentCartridge for Wind {
         line_aa(frame, x0, y0 + half, x1, y0 + half, 2.5, t.fg);
         // the far end: open, or closed as much as the tube is a clarinet's
         let shut = half * v[0];
-        line_aa(frame, x1, y0 - half, x1, y0 - half + shut, 3.0, knob(0));
-        line_aa(frame, x1, y0 + half, x1, y0 + half - shut, 3.0, knob(0));
+        line_aa(frame, x1, y0 - half, x1, y0 - half + shut, 3.0, knob(4));
+        line_aa(frame, x1, y0 + half, x1, y0 + half - shut, 3.0, knob(4));
         for k in 0..6 {
             arc(frame, x0 + 120.0 + k as f32 * 38.0, y0 - half, 4.0, 1.5, 0.0, TAU, t.faint);
         }
@@ -306,20 +306,20 @@ impl InstrumentCartridge for Wind {
                     (x0 + u * (x1 - x0), y0 - (y * 15.0 * swing * side).clamp(-half + 3.0, half - 3.0))
                 })
                 .collect();
-            path(frame, &pts, 2.0, false, if side > 0.0 { knob(0) } else { knob(0).scale(0.45) });
+            path(frame, &pts, 2.0, false, if side > 0.0 { knob(4) } else { knob(4).scale(0.45) });
         }
         // the air going in
         for k in 0..(2 + (v[1] * 16.0) as usize) {
             let u = (clock * (0.5 + 0.05 * (k % 4) as f32) + k as f32 * 0.618).fract();
             let spread = ((k * 7 % 11) as f32 / 10.0 - 0.5) * 34.0 * (1.0 - u * 0.75);
-            fill_circle(frame, 28.0 + u * 62.0, y0 + spread, 2.0, knob(1));
+            fill_circle(frame, 28.0 + u * 62.0, y0 + spread, 2.0, knob(5));
         }
         arc(frame, x0, y0, 6.0 + 12.0 * v[6], 2.0, 0.0, TAU, knob(6));
         // the harmonics
         let (hx, base) = (92.0f32, 204.0f32);
         for (k, a) in h.iter().enumerate() {
             let x = hx + k as f32 * 29.5;
-            line_aa(frame, x, base - 4.0 - a * 50.0, x, base - 4.0, 8.0, knob(2));
+            line_aa(frame, x, base - 4.0 - a * 50.0, x, base - 4.0, 8.0, knob(6));
         }
         line_aa(frame, hx - 6.0, base + 1.0, x1, base + 1.0, 1.0, t.faint);
     }

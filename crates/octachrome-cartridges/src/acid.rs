@@ -270,7 +270,7 @@ impl InstrumentCartridge for Acid {
             pts.push((wx + i as f32 / 120.0 * ww, wy + wh / 2.0 - y * wh * 0.38));
         }
         // a square and a saw jump: draw the jumps as vertical lines
-        path(frame, &pts, 2.5, false, knob(0));
+        path(frame, &pts, 2.5, false, knob(4));
         line_aa(frame, wx, wy + wh / 2.0, wx + ww, wy + wh / 2.0, 1.0, t.faint);
         // the filter's curve, with the cutoff marker moved by the envelope
         let (fx, fy, fw, fh) = (256.0f32, 62.0f32, 196.0f32, 70.0f32);
@@ -289,12 +289,12 @@ impl InstrumentCartridge for Acid {
                 (fx + i as f32 * 2.0, fy + fh - y * fh)
             })
             .collect();
-        path(frame, &pts, 2.0, false, knob(1));
-        fill_circle(frame, fx + swept * fw, fy + 4.0, 4.0, knob(2));
+        path(frame, &pts, 2.0, false, knob(5));
+        fill_circle(frame, fx + swept * fw, fy + 4.0, 4.0, knob(6));
         let _ = cutoff_knob;
         // the sweep: how the cutoff falls after a note
         let (sx, sy, sw, sh) = (256.0f32, 150.0f32, 196.0f32, 60.0f32);
-        ui::draw_curve(frame, |u| (-u * (6.0 - self.values[4] * 4.0)).exp() * (0.15 + 0.85 * self.values[3]), sx as i32, sy as i32, sw as i32, sh as i32, 2, knob(3));
+        ui::draw_curve(frame, |u| (-u * (6.0 - self.values[4] * 4.0)).exp() * (0.15 + 0.85 * self.values[3]), sx as i32, sy as i32, sw as i32, sh as i32, 2, knob(7));
         line_aa(frame, sx, sy + sh, sx + sw, sy + sh, 1.0, t.faint);
     }
 

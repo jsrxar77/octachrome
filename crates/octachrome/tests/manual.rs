@@ -867,6 +867,35 @@ fn recipe_22_settings_audio_midi_and_light() {
     b.press(Button::ChannelMidi);
 }
 
+// F-G04
+#[test]
+fn recipe_27_install_an_instrument() {
+    let _one_at_a_time = serial();
+    let d = std::env::temp_dir().join(format!("octachrome-manual-instruments-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    octachrome_cartridges::patch::make_folder(&d).unwrap();
+    let mut b = Bench::empty();
+    b.set_instruments_dir(d.clone());
+    b.press(Button::Group(3));
+    b.press(Button::PlugIn);
+    b.press(Button::ArrowRight);
+    b.run_ms(100);
+    b.capture("r27-installed");
+    for (slot, file) in ["comet", "glass", "reese"].iter().enumerate() {
+        b.tap(pad(slot as u8 + 1));
+        assert_eq!(b.instrument(3).as_deref(), Some(*file));
+        if slot == 0 {
+            b.tap(pad(1));
+            b.press(Button::Play);
+        }
+        b.run_ms(1500);
+        assert!(b.rms_db(b.now_ms() - 1400, b.now_ms()) > -60.0, "{file} makes a sound");
+        b.capture(&format!("r27-{file}"));
+        b.press(Button::PlugIn);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 // F-G04: the pictures of the instruments (the manual's "The instruments"): each one is put on a track from PLUG-IN, plays a step, and
 // both of its pages are saved, so that the picture shown is the real screen. Each one must also make a sound.
 #[test]

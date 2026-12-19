@@ -303,7 +303,7 @@ impl InstrumentCartridge for SuperPad {
             let x = cx + OFFSETS[k] / 0.11 * (14.0 + 84.0 * scale / MAX_DETUNE);
             let gain = if k == 3 { centre } else { side };
             let h = 28.0 + gain.min(1.2) * 80.0;
-            let colour = if k == 3 { knob(1) } else { knob(0) };
+            let colour = if k == 3 { knob(5) } else { knob(4) };
             // the ramp of one saw: it climbs and falls back
             line_aa(frame, x - 5.0, base, x + 5.0, base - h, 2.5, colour);
             line_aa(frame, x + 5.0, base - h, x + 5.0, base, 1.5, colour.scale(0.45));
@@ -329,9 +329,9 @@ impl InstrumentCartridge for SuperPad {
             fw,
             fh,
             2,
-            knob(2),
+            knob(6),
         );
-        fill_circle(frame, fx as f32 + cutoff * fw as f32, fy as f32 + 4.0, 3.5, knob(3));
+        fill_circle(frame, fx as f32 + cutoff * fw as f32, fy as f32 + 4.0, 3.5, knob(7));
         // the envelope of a note
         ui::draw_adsr(frame, self.val(4), 1.0, 1.0, self.val(5), 262, 146, 186, 64, knob(4));
     }

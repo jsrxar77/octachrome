@@ -92,10 +92,10 @@ impl ProjectFile {
             match slot {
                 Some((name, _)) if name == MIDI_BRIDGE => {} // the running bridge stays
                 Some((name, state)) => {
-                    if let Some(mut c) = octachrome_cartridges::create(name) {
-                        c.load_state(state);
-                        h.load_cartridge(t, c);
-                    }
+                    // (an instrument that is not installed here leaves the track silent, with its name and its knobs kept)
+                    let mut c = octachrome_cartridges::create(name).unwrap_or_else(|| Box::new(octachrome_cartridges::patch::Missing::new(name)));
+                    c.load_state(state);
+                    h.load_cartridge(t, c);
                 }
                 None if current_is_bridge => {}
                 None => {

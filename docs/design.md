@@ -123,6 +123,8 @@ Every button follows one rule, the same for all of them (`crates/octachrome/src/
 
 **Duplicating (2026-12-17):** DUPLICATE is faint while composing and in PATTERN, and strong while it is held; the first thing touched is the source and shows nothing else (the PATTERN view says `pattern 3: tap where to copy it`), the next one is where the copy goes.
 
+**Erasing (2026-12-19):** ERASE is faint wherever there is something to erase: composing, FILE, BROWSER, PATTERN, SCENE, ARRANGER and the bank of the installed instruments; strong while held.
+
 **Repeating a section (2026-12-17):** while SHIFT + RESTART holds the step of the song, the tag after the tempo reads `s3 rep` and RESTART is strong.
 
 **Choosing effects (2026-12-18):** SHIFT + PERFORM turns the sixteen pads of PERFORM into a chooser: the top bar says `pick`, a press changes the effect on the pad and the screen shows its new name and glyph at once; nothing sounds, so nothing can be left ringing. Every effect stays on some pad (a press swaps two), so the set is never smaller than sixteen.
@@ -170,7 +172,7 @@ Asked for by Javi on 2026-12-19: **every instrument has its name and an icon, an
 - **One colour, flat.** The icon takes the **colour of its track** where it stands for a track (the header of the instrument, BROWSER, MIXER) and the ink of the text (`fg`, or `dim`) where it stands for the instrument itself (PLUG-IN) or where the colour is already in the fader (the mix).
 - **Sizes:** 22 px in PLUG-IN, 20 px in headers and in MIXER, 18 px in the mix. Never smaller: the dots of granular and macro stop being read.
 - **The icon goes with the name** (header, PLUG-IN, BROWSER) **or with the track's letter** (MIXER, the mix), never alone. The name is in lower case, and the MIDI out is called `midi out` everywhere on screen.
-- **A new instrument** brings its line in `icons.txt` in the same change: the idea of its drawing in three or four strokes, different at a glance from the others (the test compares them). One that was installed and has none is shown with a dot.
+- **A new instrument** brings its line in `icons.txt` in the same change: the idea of its drawing in three or four strokes, different at a glance from the others (the test compares them). One that was installed has its icon in its own text, drawn with the same words; if it has none, it is shown with a dot.
 
 ## 3. Typography
 
@@ -247,7 +249,7 @@ FILE is a main mode like settings: both screens, no footer, no strip. **Left:** 
 
 ### Instruments view (PLUG-IN)
 
-Like FILE (above): both screens, no footer, no strip. **Left:** the sixteen places as the pads are, with the same cells, all filled alike (`panel`), each with the icon of its instrument (§2.7) and its name; the top two rows are the factory instruments in the order of [instruments.md §7](instruments.md), the instrument of the selected track has the 2 px `fg` outline, and the bottom two rows are the eight instruments that came after (pad, acid, keys, voice, riser, poly, wind, bow). **Right:** `plug-in`, what a tap does, and what just happened. The pad LEDs are white: level 3 for the track's instrument, 2 for the others that can be chosen, off for the rest.
+Like FILE (above): both screens, no footer, no strip. **Left:** the sixteen places as the pads are, with the same cells, all filled alike (`panel`), each with the icon of its instrument (§2.7) and its name; the top two rows are the factory instruments in the order of [instruments.md §7](instruments.md), the instrument of the selected track has the 2 px `fg` outline, and the bottom two rows are the eight instruments that came after (pad, acid, keys, voice, riser, poly, wind, bow). **Right:** `plug-in`, what a tap does, what PAGE does, two dots at the top right for the two banks (the open one in `fg`), and what just happened. **The second bank** (PAGE ▶, 2026-12-19) is the same view with the title `installed`: the instruments the player copied into the folder, each with its icon and name, and `empty` in the free places; ERASE marks a place in `rec` before it takes it away. A project that asks for an instrument that is not there shows its name in the header and `not installed` in the middle. The pad LEDs are white: level 3 for the track's instrument, 2 for the others that can be chosen, off for the rest.
 
 ### Patterns view (PATTERN)
 

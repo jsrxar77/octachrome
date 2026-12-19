@@ -733,7 +733,8 @@ function audition(t, note, vel, throttle) {
   if (!actx || !SLOTS[t]) return;
   const now = performance.now(); if (throttle && now - lastAudition < 160) return; lastAudition = now;
   const at = actx.currentTime + 0.01;
-  if (SLOTS[t] === "drums") playDrums(t, at, note, vel);
+  if (PATCHES[SLOTS[t]]) playPatch(t, at, note + BEND[t], vel, 0.4);
+  else if (SLOTS[t] === "drums") playDrums(t, at, note, vel);
   else if (SLOTS[t] === "kick") playKick(t, at, note, vel);
   else if (SLOTS[t] === "resonator") playResonator(t, at, note + BEND[t], vel);
   else if (SLOTS[t] === "sampler") playSampler(t, at, note, vel, 0.2);
@@ -1238,7 +1239,8 @@ function voice(t, at, note, vel, gate) {
     if (l.target >= 2 && l.depth > 0 && p && l.target - 2 < p.length) { const i = l.target - 2; saved.push([i, p[i]]); p[i] = clamp(p[i] + lfoNow(l, at * 1000) * l.depth / 255 * 0.5, 0, 1); }
     else if (l.target === 1 && l.depth > 0) v *= 1 - l.depth / 255 * (0.5 - 0.5 * lfoNow(l, at * 1000));
   }
-  if (SLOTS[t] === "sampler") playSampler(t, at, note, v, Math.max(0.02, gate));
+  if (PATCHES[SLOTS[t]]) playPatch(t, at, note, v, Math.max(0.02, gate));
+  else if (SLOTS[t] === "sampler") playSampler(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "granular") playGranular(t, at, note, v, Math.max(0.02, gate));
   else if (SLOTS[t] === "resonator") playResonator(t, at, note, v);
   else if (SLOTS[t] === "kick") playKick(t, at, note, v);
@@ -1347,7 +1349,7 @@ function setMode(m) {
 // Main modes: CHANNEL composes (sequencer left, instrument right); SETTINGS
 // takes both screens for the machine's settings (theme for now).
 const THEME_IDS = ["chrome", "matte", "glossy"]; // chrome is the default (Javi, 2026-11-16), then matte and glossy
-function setMain(m) { UI.grabbed = false; UI.focus = m === "file" ? { k: "cell", i: UI.fileLast ?? 0 } : m === "plugin" ? { k: "cell", i: Math.max(0, plugCells().cur) } : m === "pattern" ? { k: "cell", i: P.tracks[UI.track].cur } : m === "scene" ? { k: "cell", i: UI.sceneLast ?? 0 } : m === "arranger" ? { k: "cell", i: 0 } : m === "instrument" ? { k: "track", i: UI.track } : m === "mixer" ? { k: "value", i: 0 } : { k: "cell", i: 0 }; if (m === "browser") { UI.brNote = ""; UI.brLast = null; } if (UI.main === "sampling" && m !== "sampling") { SMP.rec = false; SMP.armed = false; smpCountStop(); } if (m === "sampling") SMP.note = ""; UI.main = m; UI.inspect = null; inspectorPad = null; if (m === "file") { UI.fileNote = ""; } if (m === "plugin") UI.plugNote = ""; if (m === "scene") UI.sceneNote = ""; if (m === "arranger") UI.arrNote = ""; }
+function setMain(m) { UI.grabbed = false; UI.focus = m === "file" ? { k: "cell", i: UI.fileLast ?? 0 } : m === "plugin" ? (UI.plugBank = INSTALLED.includes(SLOTS[UI.track]) ? 1 : 0, UI.confirm = null, 0) || { k: "cell", i: Math.max(0, plugCells().cur) } : m === "pattern" ? { k: "cell", i: P.tracks[UI.track].cur } : m === "scene" ? { k: "cell", i: UI.sceneLast ?? 0 } : m === "arranger" ? { k: "cell", i: 0 } : m === "instrument" ? { k: "track", i: UI.track } : m === "mixer" ? { k: "value", i: 0 } : { k: "cell", i: 0 }; if (m === "browser") { UI.brNote = ""; UI.brLast = null; } if (UI.main === "sampling" && m !== "sampling") { SMP.rec = false; SMP.armed = false; smpCountStop(); } if (m === "sampling") SMP.note = ""; UI.main = m; UI.inspect = null; inspectorPad = null; if (m === "file") { UI.fileNote = ""; } if (m === "plugin") UI.plugNote = ""; if (m === "scene") UI.sceneNote = ""; if (m === "arranger") UI.arrNote = ""; }
 function themeStep(d) { LOOK.theme = THEME_IDS[((THEME_IDS.indexOf(LOOK.theme) + d) % 3 + 3) % 3]; applyLook(); }
 // DUPLICATE (Controller::dup_src): the first step, group or pattern touched is the source, the next one the destination
 function dupTrack(g) {
@@ -2258,6 +2260,7 @@ bow     | rosin    | 0.55 0.95 0.25 0.35 0.25 0.35 0.15 0.60
 `;
 const PRESET_NAMES = { kick: "KickSyn", fm: "FmBass", resonator: "resonator", drums: "drums", sampler: "sampler", granular: "granular", macro: "macro", pad: "pad", acid: "acid", keys: "keys", voice: "voice", riser: "riser", poly: "poly", wind: "wind", bow: "bow" };
 function factoryPresets(slot) {
+  if (PATCHES[slot]) return PATCHES[slot].presets;
   const inst = PRESET_NAMES[slot]; if (!inst) return [];
   return FACTORY_PRESETS_TEXT.split("\n").filter(l => l.trim() && !l.trim().startsWith("#")).map(l => l.split("|").map(x => x.trim()))
     .filter(p => p[0] === inst).slice(0, 8).map(p => [p[1], p[2].split(/\s+/).map(v => v === "-" ? null : +v)]);
@@ -2290,10 +2293,212 @@ function brRight(g) {
 }
 // ---- PLUG-IN: the instrument of the selected track (Controller::plugin_pad). Sixteen places, all with an instrument in them.
 const FACTORY_INSTRUMENTS = [["drums", "drums", true], ["KickSyn", "kick", true], ["FmBass", "fm", true], ["resonator", "resonator", true], ["sampler", "sampler", true], ["granular", "granular", true], ["macro", "macro", true], ["midi out", "midi", true], ["pad", "pad", true], ["acid", "acid", true], ["keys", "keys", true], ["voice", "voice", true], ["riser", "riser", true], ["poly", "poly", true], ["wind", "wind", true], ["bow", "bow", true]];
-function plugPad(pad) { if (plugPut(UI.track, padToStep(pad))) { UI.page = 0; UI.main = "instrument"; UI.plugNote = ""; } }
+// ---- the installed instruments (crates/octachrome-cartridges/src/patch.rs): texts that say which knobs there are and how the sound is made.
+// The twin has no folder: it has copies of the three examples (a test keeps them the same), and what is erased comes back with the page.
+const INSTALLED_TEXTS = [`# comet: a sound that falls from the sky and leaves its tail: lasers, zaps, toms and drops.
+name comet
+icon D 18,6 3.4 ; P 13.5,8 3,13 ; P 15.5,11 5,21 ; P 12,5 6,6.5
+
+knob fall percent 0.55
+knob dust percent 0.25
+knob length ms 60 4000 0.45
+knob echo percent 0.35
+knob buzz percent 0.20
+knob colour hz 200 14000 0.75
+knob time ms 60 700 0.60
+knob level percent 0.75
+
+voices 4
+osc sine level 0 ratio 1.5
+osc sine level 1.4 semis env*fall*60 fm buzz*0.6
+noise level dust*env
+env attack 1 decay length*0.45 sustain 0 release length*0.3
+amp attack 1 decay length sustain 0 release length
+filter low hz colour semis env*12 reso 0.2
+echo ms time feedback echo*0.75 mix echo*0.8
+level level
+
+#      name   fall dust length echo buzz colour time level
+preset falling 0.55 0.25 0.45 0.35 0.20 0.75 0.60 0.75
+preset laser   0.90 0.00 0.25 0.20 0.35 0.95 0.40 0.65
+preset tom     0.20 0.10 0.35 0.00 0.00 0.45 0.40 0.90
+preset meteor  0.75 0.70 0.80 0.55 0.30 0.65 0.75 0.65
+preset zap     0.65 0.15 0.10 0.00 0.60 0.90 0.30 0.70
+preset drop    0.40 0.00 0.95 0.30 0.10 0.50 0.80 0.80
+preset rain    0.30 0.60 0.05 0.90 0.00 0.85 0.45 0.75
+preset alarm   0.15 0.00 0.60 0.70 0.90 0.80 0.25 0.60
+`, `# glass: bells and glasses that ring, made of two pairs of sines (one bends the other).
+name glass
+icon P 5,3 7.5,12 12,14.5 16.5,12 19,3 ; P 12,14.5 12,20.5 ; P 7.5,20.5 16.5,20.5 ; D 12,7 1.6
+
+knob tone percent 0.35
+knob bell percent 0.30
+knob decay ms 200 8000 0.55
+knob echo percent 0.35
+knob attack ms 1 800 0.00
+knob release ms 60 5000 0.60
+knob chorus percent 0.45
+knob level percent 0.70
+
+voices 8
+osc sine level 0 ratio 2+bell*5.07
+osc sine level 0.9 semis random*0.04 fm tone*env*0.75
+osc sine level 0 ratio 1.003
+osc sine level 0.4*env semis 12 fm tone*0.3
+env attack 1 decay decay*0.5 sustain 0 release release
+amp attack attack decay decay sustain 0 release release
+chorus chorus
+echo ms 340 feedback 0.25+echo*0.45 mix echo*0.7
+level level
+
+#      name    tone bell decay echo attack release chorus level
+preset crystal 0.35 0.30 0.55 0.35 0.00 0.60 0.45 0.70
+preset musicbox 0.15 0.00 0.35 0.20 0.00 0.40 0.10 0.80
+preset temple  0.70 0.83 0.90 0.30 0.00 0.85 0.30 0.60
+preset tines   0.45 0.00 0.50 0.00 0.00 0.30 0.60 0.75
+preset icicle  0.60 1.00 0.15 0.75 0.00 0.30 0.20 0.70
+preset breath  0.25 0.00 0.95 0.40 0.95 0.90 1.00 0.75
+preset gamelan 0.55 0.55 0.45 0.15 0.00 0.50 0.15 0.65
+preset dream   0.20 0.20 0.80 0.90 0.30 0.90 0.80 0.70
+`, `# reese: the moving bass of drum and bass: two saws that beat against each other over a deep sine, through a filter that sways.
+name reese
+icon P 2,9 8,4 8,13 15,5 15,14 22,6 ; Q 2,19 7,14.5 12,19 ; Q 12,19 17,23.5 22,19
+
+knob cutoff hz 60 6000 0.45
+knob detune percent 0.40
+knob sub percent 0.60
+knob move percent 0.40
+knob speed hz 0.05 12 0.30
+knob reso percent 0.25
+knob grit percent 0.35
+knob level percent 0.70
+
+voices 1
+osc saw level 0.6 semis detune*-0.35
+osc saw level 0.6 semis detune*0.35
+osc sine level sub semis -12
+lfo sine hz speed
+filter low hz cutoff semis lfo*move*18+vel*6 reso reso
+amp attack 3 decay 200 sustain 1 release 70
+drive grit
+level level
+
+#      name   cutoff detune sub move speed reso grit level
+preset deep    0.45 0.40 0.60 0.40 0.30 0.25 0.35 0.70
+preset neuro   0.60 0.55 0.50 0.85 0.72 0.55 0.75 0.60
+preset wobble  0.50 0.20 0.70 1.00 0.80 0.50 0.40 0.65
+preset still   0.40 0.15 0.80 0.00 0.00 0.10 0.10 0.80
+preset hoover  0.80 0.90 0.30 0.20 0.50 0.15 0.50 0.55
+preset growl   0.35 0.30 0.50 0.70 0.95 0.75 0.80 0.60
+preset under   0.15 0.10 1.00 0.10 0.20 0.00 0.15 0.85
+preset storm   0.70 1.00 0.60 0.60 0.10 0.35 1.00 0.50
+`];
+const P_WORDS = ["env", "lfo", "vel", "key", "random"];
+function patchValue(text, knobs) { // a sum of products of numbers, knobs and words
+  const sum = []; let at = 0, sign = 1; const cut = i => { let k = sign; const by = []; text.slice(at, i).split("*").forEach(f => { const n = knobs.findIndex(x => x.id === f), w = P_WORDS.indexOf(f); if (n >= 0) by.push(n); else if (w >= 0) by.push(8 + w); else k *= +f; }); sum.push([k, by]); };
+  for (let i = 1; i < text.length; i++) if ((text[i] === "+" || text[i] === "-") && text[i - 1] !== "*" && i > at) { cut(i); sign = text[i] === "-" ? -1 : 1; at = i + 1; }
+  cut(text.length); return sum;
+}
+const pv = (v, s) => v.reduce((a, [k, by]) => a + by.reduce((x, i) => x * s[i], k), 0), pKnob = (...vs) => { for (const v of vs) for (const [, by] of v) for (const i of by) if (i < 8) return i; return null; };
+function parsePatch(text) {
+  const p = { knobs: [], presets: [], voices: 6, oscs: [], filters: [], icon: "" }, V = x => patchValue(String(x), p.knobs);
+  const pairs = (w, d) => { const o = {}; for (const k in d) o[k] = V(d[k]); for (let i = 0; i < w.length; i += 2) o[w[i]] = V(w[i + 1]); return o; };
+  const adsr = { attack: 5, decay: 400, sustain: .7, release: 300 }; Object.assign(p, { noise: V(0), amp: pairs([], adsr), env: pairs([], { ...adsr, sustain: 0 }), lfo: { shape: "sine", hz: V(1) }, drive: V(0), chorus: V(0), level: V(.7), echo: null });
+  for (const raw of text.split("\n")) {
+    const line = raw.split("#")[0].trim(); if (!line) continue; const [word, ...w] = line.split(/\s+/);
+    if (word === "name") p.name = w[0]; else if (word === "icon") p.icon = w.join(" ");
+    else if (word === "knob") { const pc = w[1] === "percent", [a, b] = [+w[2], +w[3]]; p.knobs.push({ id: w[0], def: +w[pc ? 2 : 4], to: pc ? v => v : w[1] === "semis" ? v => a + (b - a) * v : v => expMap(v, a, b), fmt: pc ? v => Math.round(v * 100) + "%" : w[1] === "semis" ? v => (a + (b - a) * v).toFixed(0) + "st" : v => { const x = expMap(v, a, b), hz = w[1] === "hz"; return x >= 1000 ? (x / 1000).toFixed(hz ? 1 : 2) + (hz ? "k" : "s") : x.toFixed(0) + (hz ? "Hz" : "ms"); } }); }
+    else if (word === "preset") p.presets.push([w[0], w.slice(1).map(Number)]);
+    else if (word === "voices") p.voices = +w[0];
+    else if (word === "osc") p.oscs.push({ shape: w[0], ...pairs(w.slice(1), { level: 1, semis: 0, ratio: 1, width: .5, fm: 0 }) });
+    else if (word === "noise") p.noise = V(w[1]);
+    else if (word === "filter") p.filters.push({ kind: w[0], ...pairs(w.slice(1), { hz: 1000, semis: 0, reso: .2 }) });
+    else if (word === "amp" || word === "env") p[word] = pairs(w, word === "amp" ? adsr : { ...adsr, sustain: 0 });
+    else if (word === "lfo") p.lfo = { shape: w[0], ...pairs(w.slice(1), { hz: 1 }) };
+    else if (word === "echo") p.echo = pairs(w, { ms: 300, feedback: .4, mix: .3 });
+    else p[word] = V(w[0]);
+  }
+  return p;
+}
+const PATCHES = {}; let INSTALLED = [];
+INSTALLED_TEXTS.map(parsePatch).forEach(p => {
+  PATCHES[p.name] = p; INSTALLED.push(p.name); CARTS[p.name] = { name: p.name.toUpperCase(), cat: "INSTALLED", params: p.knobs.map(k => [k.id.toUpperCase(), k.def, k.fmt]) };
+  ICONS[p.name] = p.icon.split(";").map(x => { const [k, ...v] = x.trim().split(/[ ,]+/); return [k, v.map(Number)]; });
+});
+const pWave = (shape, p, w, bend) => shape === "sine" ? Math.sin((p + bend) * 2 * Math.PI) : shape === "triangle" ? 1 - 4 * Math.abs(p - .5) : shape === "saw" ? 2 * p - 1 : p < 1 - w ? 2 * w : 2 * w - 2;
+const pBlep = (t, dt) => t < dt ? (t /= dt, t + t - t * t - 1) : t > 1 - dt ? (t = (t - 1) / dt, t * t + t + t + 1) : 0;
+const pSources = (p, knobs, vel, note) => { const s = p.knobs.map((k, i) => k.to(knobs[i])); while (s.length < 8) s.push(0); return [...s, 0, 0, vel, note - 60, 0]; };
+// one note, worked out sample by sample as the unit does (the same order and the same limits), without the chorus and the echo
+function patchNote(p, knobs, note, vel, dur, sr) {
+  const s = pSources(p, knobs, vel, note), n = Math.min(sr * 7, 1e6) | 0, out = new Float32Array(n), N = p.oscs.length, ph = new Float64Array(4), dt = new Float64Array(4), lv = new Float64Array(4), lt = new Float64Array(4), fm = new Float64Array(4), wd = new Float64Array(4), saw = (x, d) => 2 * x - 1 - pBlep(x, d);
+  s[12] = Math.random() * 2 - 1; const E = e => ({ e, v: 0, st: 0 }), amp = E(p.amp), env = E(p.env), gate = dur * sr; let lfo = 0, hiss = 0, i = 0;
+  const step = (x, off) => { if (off && x.st < 2) x.st = 2; if (x.st === 0) { x.v += x.a; if (x.v >= 1) { x.v = 1; x.st = 1; } } else if (x.st === 1) x.v = x.sus + (x.v - x.sus) * x.d; else x.v *= x.r; return x.v; };
+  const co = ms => Math.exp(-6.9 / (Math.max(ms, .1) / 1000 * sr)), fl = p.filters.map(() => ({ a: 0, b: 0, a1: 0, a2: 0, a3: 0, k: 1 }));
+  for (; i < n; i++) {
+    if (i % 16 === 0) {
+      s[8] = env.v; s[9] = pWave(p.lfo.shape, lfo, .5, 0); lfo = (lfo + clamp(pv(p.lfo.hz, s), 0, 100) * 16 / sr) % 1;
+      for (const x of [amp, env]) { x.a = 1 / (clamp(pv(x.e.attack, s), .5, 2e4) / 1000 * sr); x.d = co(clamp(pv(x.e.decay, s), 1, 2e4)); x.sus = clamp(pv(x.e.sustain, s), 0, 1); x.r = co(clamp(pv(x.e.release, s), 3, 1e4)); }
+      p.oscs.forEach((o, k) => { dt[k] = clamp(440 * Math.pow(2, (note + clamp(pv(o.semis, s), -96, 96) - 69) / 12) * clamp(pv(o.ratio, s), 0, 32) / sr, 1e-6, .45); lt[k] = clamp(pv(o.level, s), -2, 2); if (!i) lv[k] = lt[k]; fm[k] = clamp(pv(o.fm, s), -4, 4); wd[k] = clamp(pv(o.width, s), .03, .97); });
+      hiss = clamp(pv(p.noise, s), 0, 2);
+      p.filters.forEach((f, k) => { const hz = clamp(clamp(pv(f.hz, s), 10, 2e4) * Math.pow(2, clamp(pv(f.semis, s), -120, 120) / 12), 16, 18000), c = fl[k], g = Math.tan(Math.PI * Math.min(hz, sr * .45) / sr); c.k = 2 - 1.92 * clamp(pv(f.reso, s), 0, 1); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2; });
+    }
+    let x = 0, before = 0;
+    for (let k = 0; k < N; k++) {
+      const o = p.oscs[k], q = ph[k], d = dt[k]; lv[k] += (lt[k] - lv[k]) * .06;
+      before = o.shape === "saw" ? saw(q, d) : o.shape === "square" ? saw((q + wd[k]) % 1, d) - saw(q, d) : pWave(o.shape, q, .5, before * fm[k]); ph[k] = (q + d) % 1; x += before * lv[k];
+    }
+    if (hiss > 0) x += (Math.random() * 2 - 1) * hiss;
+    for (let k = 0; k < fl.length; k++) { const c = fl[k], v3 = x - c.b, v1 = c.a1 * c.a + c.a2 * v3, v2 = c.b + c.a2 * c.a + c.a3 * v3; c.a = 2 * v1 - c.a; c.b = 2 * v2 - c.b; const kind = p.filters[k].kind; x = kind === "low" ? v2 : kind === "high" ? x - c.k * v1 - v2 : v1 * c.k; }
+    step(env, i > gate); x *= step(amp, i > gate) * (.3 + .7 * vel); out[i] = x;
+    if (amp.st && amp.v < 1e-3 && (amp.st === 2 || amp.sus < 1e-3)) break;
+  }
+  const dr = clamp(pv(p.drive, s), 0, 1), out2 = out.subarray(0, i), g = 1 + dr * 9, m = Math.min(1, dr * 8);
+  for (let k = 0; k < i; k++) { const x = out2[k] * .4; out2[k] = x + (Math.tanh(x * g) / Math.sqrt(g) - x) * m; }
+  return out2;
+}
+const pMono = {};
+function playPatch(t, time, note, vel, dur) {
+  const p = PATCHES[SLOTS[t]], k = PARAMS[t], s = pSources(p, k, vel, note), x = patchNote(p, k, note, vel, dur, actx.sampleRate), b = actx.createBuffer(1, Math.max(1, x.length), actx.sampleRate); b.copyToChannel(x, 0);
+  const src = actx.createBufferSource(), lvl = actx.createGain(), out = trackOut[t], ch = clamp(pv(p.chorus, s), 0, 1); src.buffer = b; lvl.gain.value = 1.3 * clamp(pv(p.level, s), 0, 1);
+  if (p.voices === 1) { const was = pMono[t]; if (was) was.gain.setTargetAtTime(0, time, .003); pMono[t] = lvl; } // one voice: the new note takes the old one's place
+  const dry = actx.createGain(); dry.gain.value = 1 - .35 * ch; src.connect(lvl); lvl.connect(dry).connect(out);
+  if (ch > .01) [[-1, 1.8], [1, -1.8]].forEach(([side, way]) => { const d = actx.createDelay(.05), g = actx.createGain(), pan = actx.createStereoPanner(), o = actx.createOscillator(), og = actx.createGain(); d.delayTime.value = .005; o.type = "triangle"; o.frequency.value = .5; og.gain.value = way / 1000; o.connect(og).connect(d.delayTime); o.start(time); o.stop(time + b.duration + .1); g.gain.value = .5 * ch; pan.pan.value = side; lvl.connect(d).connect(g).connect(pan).connect(out); });
+  if (p.echo) { const ms = clamp(pv(p.echo.ms, s), 1, 990), fb = clamp(pv(p.echo.feedback, s), 0, .9); let a = clamp(pv(p.echo.mix, s), 0, 1); for (let i = 1; i < 12 && a > .02; i++, a *= Math.max(fb, .3)) { const d = actx.createDelay(12), g = actx.createGain(), pan = actx.createStereoPanner(); d.delayTime.value = i * ms / 1000; g.gain.value = a * .8; pan.pan.value = i % 2 ? -.7 : .7; lvl.connect(d).connect(g).connect(pan).connect(out); } }
+  src.start(time);
+}
+function patchArt(g, t, p) { // the picture is made from the text (PatchSynth::draw_ui)
+  const d = PATCHES[SLOTS[t]], s = pSources(d, p, .8, 60), now = performance.now() / 1000, col = k => k == null ? FG : KC[4 + k % 4], path = (pts, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  s[8] = .5; s[9] = pWave(d.lfo.shape, now * clamp(pv(d.lfo.hz, s), 0, 8) % 1, .5, 0); const wx = 24, wy = 112, ww = 208, lines = d.oscs.map(() => []), sum = [];
+  line(g, wx, wy, wx + ww, wy, FAINT, 1);
+  const pitch = d.oscs.map(o => Math.pow(2, clamp(pv(o.semis, s), -24, 36) / 12) * clamp(pv(o.ratio, s), 0, 16)), all = Math.max(1, d.oscs.reduce((a, o) => a + Math.abs(pv(o.level, s)), 0));
+  for (let i = 0; i <= 104; i++) { const u = i / 104; let x = 0, before = 0; d.oscs.forEach((o, k) => { before = pWave(o.shape, u * 2 * pitch[k] % 1, clamp(pv(o.width, s), .03, .97), before * pv(o.fm, s)); x += before * pv(o.level, s) / all; lines[k].push([wx + u * ww, wy - before * 30]); }); sum.push([wx + u * ww, wy - x * 46]); }
+  if (d.oscs.length > 1) d.oscs.forEach((o, k) => path(lines[k], mix(col(pKnob(o.fm, o.semis, o.ratio, o.level, o.width)), .4), 1.5));
+  if (d.oscs.length) path(sum, col([...d.oscs].reverse().reduce((a, o) => a ?? pKnob(o.fm, o.semis, o.ratio, o.width, o.level), null)), 3);
+  for (let i = 0; i < clamp(pv(d.noise, s), 0, 1) * 90; i++) dot(g, wx + Math.random() * ww, wy + (Math.random() * 2 - 1) * 46, 1.4, col(pKnob(d.noise)));
+  if (d.echo) { const ms = clamp(pv(d.echo.ms, s), 1, 990), by = clamp(pv(d.echo.feedback, s), 0, .9); let z = clamp(pv(d.echo.mix, s), 0, 1); dot(g, wx + 6, 194, 5, FG); for (let i = 1; i < 24; i++, z *= by) { const x = wx + 6 + i * ms * .09; if (x > wx + ww || z < .03) break; dot(g, x, 194 + (i % 2 ? -5 : 5), 1 + 5 * z, col(pKnob(d.echo.ms, d.echo.mix, d.echo.feedback))); } }
+  if (d.filters.length) {
+    const curve = env => { const e = [...s]; e[8] = env; return Array.from({ length: 94 }, (_, i) => { const hz = 30 * Math.pow(600, i / 93); let m = 1; d.filters.forEach(f => { const c = clamp(clamp(pv(f.hz, e), 10, 2e4) * Math.pow(2, pv(f.semis, e) / 12), 16, 18000), r = hz / c, k = 2 - 1.92 * clamp(pv(f.reso, e), 0, 1), q = Math.hypot(1 - r * r, k * r); m *= f.kind === "low" ? 1 / q : f.kind === "high" ? r * r / q : k * r / q; }); return [262 + i * 2, 128 - clamp(m * .55, 0, 1) * 66]; }); }, f = d.filters[0], moved = pKnob(f.semis);
+    if (moved != null) path(curve(1), mix(col(moved), .6), 1.5); path(curve(0), col(pKnob(f.hz, f.reso, f.semis)), 2.5);
+  }
+  const a = d.amp, L = v => Math.log(1 + v), [A, D, R] = [L(pv(a.attack, s)), L(pv(a.decay, s)), L(pv(a.release, s))], H = L(300), k = 178 / (A + D + H + R), top = 154, base = 206, sy = base - (base - top) * clamp(pv(a.sustain, s), 0, 1), xa = 266 + A * k, xd = xa + D * k, xs = xd + H * k;
+  box(g, 262, 150, 186, 60, FAINT); path([[266, base], [xa, top], [xd, sy], [xs, sy], [xs + R * k, base]], FG, 2); [[xa, top], [xd, sy], [xs, sy]].forEach(([x, y]) => fill(g, x - 2, y - 2, 5, 5, col(pKnob(a.attack, a.release, a.decay, a.sustain))));
+}
+const BANK = () => UI.plugBank || 0; // PLUG-IN has two banks: the sixteen that come with it (0) and the installed ones (1)
+function plugBank(b) { UI.plugBank = b; UI.confirm = null; UI.plugNote = ""; UI.grabbed = false; UI.focus = { k: "cell", i: Math.max(0, plugCells().cur) }; }
+function plugPad(pad) {
+  const i = padToStep(pad);
+  if (UI.erase) {
+    if (!BANK()) UI.plugNote = "the instruments that come with it stay";
+    else if (!INSTALLED[i]) { UI.confirm = null; UI.plugNote = "nothing to erase there"; }
+    else if (UI.confirm !== i) { UI.confirm = i; UI.plugNote = `erase ${INSTALLED[i]}? touch it again`; }
+    else { UI.confirm = null; UI.plugNote = "erased " + INSTALLED[i]; INSTALLED.splice(i, 1); }
+    return;
+  }
+  UI.confirm = null; if (plugPut(UI.track, BANK() * 16 + i)) { UI.page = 0; UI.main = "instrument"; UI.plugNote = ""; }
+}
 function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on track `t` (a pad of PLUG-IN, or a program change); false, with the reason, if it cannot
-  const f = FACTORY_INSTRUMENTS[slot];
-  if (!f) { UI.plugNote = "empty: installed instruments will go here"; return false; }
+  const own = INSTALLED[slot - 16], f = FACTORY_INSTRUMENTS[slot] || (own && [own, own, true]);
+  if (!f) { UI.plugNote = "empty: copy a file into the instruments folder"; return false; }
   if (!f[2]) { UI.plugNote = f[0] + " is not built yet"; return false; }
   if (SLOTS[t] !== f[1]) {
     if (f[1] === "midi") { const from = SLOTS.indexOf("midi"); if (from < 0) { UI.plugNote = "no MIDI out is running"; return false; } PARAMS[t] = PARAMS[from]; SLOTS[from] = null; PARAMS[from] = null; }
@@ -2303,7 +2508,7 @@ function plugPut(t, slot) { // the instrument of place `slot` of PLUG-IN on trac
   }
   return true;
 }
-function plugCells() { const cur = FACTORY_INSTRUMENTS.findIndex(f => f[1] === SLOTS[UI.track]); return { cells: Array.from({ length: 16 }, (_, i) => FACTORY_INSTRUMENTS[i] ? [FACTORY_INSTRUMENTS[i][0], FACTORY_INSTRUMENTS[i][2]] : ["", false]), cur }; }
+function plugCells() { if (BANK()) return { cells: Array.from({ length: 16 }, (_, i) => [INSTALLED[i] || "", !!INSTALLED[i]]), cur: INSTALLED.indexOf(SLOTS[UI.track]) }; const cur = FACTORY_INSTRUMENTS.findIndex(f => f[1] === SLOTS[UI.track]); return { cells: Array.from({ length: 16 }, (_, i) => FACTORY_INSTRUMENTS[i] ? [FACTORY_INSTRUMENTS[i][0], FACTORY_INSTRUMENTS[i][2]] : ["", false]), cur }; }
 function pickLeft(title, cells, last, rows = true, slot = null, icons = false) { // slot: the instrument whose view it is; icons: the cells are the instruments
   return g => {
     fill(g, 0, 0, 480, 272, BG); if (slot) icon(g, instLabel(slot), 18, 15, 20, TRACK_COLORS[UI.track]); else dot(g, 16, 15, 6, FG); txt(g, title, slot ? 36 : 30, 6, "mid", FG);
@@ -2427,11 +2632,12 @@ function arrangerRight(g) {
   else if (songPlays() && S.songPos < st.length) { const bars = st[S.songPos].bars, bar = Math.min(bars, Math.floor((S.tick - S.songStart) / 384) + 1); txt(g, `playing step ${S.songPos + 1} · bar ${bar} of ${bars}`, 30, 210, "m", FG); }
   [["scene", sel < st.length ? String(st[sel].scene + 1) : "-"], ["bars", sel < st.length ? String(st[sel].bars) : "-"], ["song", P.song.on ? "on" : "off"], ["steps", String(st.length)]].forEach(([a, b], i) => { txt(g, a, 60 + i * 120, 236, "s", DIM, "center"); txt(g, b, 60 + i * 120, 254, "m", FG, "center"); });
 }
-function plugLeft(g) { const { cells, cur } = plugCells(); pickLeft("instruments", cells, cur, true, null, true)(g); }
+function plugLeft(g) { const { cells, cur } = plugCells(); pickLeft(BANK() ? "installed" : "instruments", cells, cur, true, null, true)(g); }
 function plugRight(g) {
   fill(g, 0, 0, 480, 272, BG); dot(g, 16, 15, 6, FG); txt(g, "plug-in", 30, 6, "mid", FG);
-  txt(g, "tap a pad", 30, 80, "mid", FG); txt(g, "puts that instrument on the selected track", 30, 110, "m", DIM);
-  if (UI.plugNote) txt(g, UI.plugNote, 30, 208, "mid", FG);
+  [["tap a pad", "puts that instrument on the selected track"], ...(BANK() ? [["erase + tap twice", "takes one of them away"], ["page <", "the ones that come with it"]] : [["page >", "the ones you installed"]])].forEach(([a, b], k) => { txt(g, a, 30, 68 + k * 50, "mid", FG); txt(g, b, 30, 94 + k * 50, "m", DIM); });
+  [0, 1].forEach(i => dot(g, 444 + i * 12, 15, 3, i === BANK() ? FG : FAINT));
+  if (UI.plugNote) txt(g, UI.plugNote, 30, 228, "mid", FG);
 }
 function fileLeft(g) {
   fill(g, 0, 0, 480, 272, BG); dot(g, 16, 15, 6, FG); txt(g, UI.shift ? "save" : "open", 30, 6, "mid", FG);
@@ -2944,6 +3150,7 @@ function drawRight(g) {
   { const list = pages > 1 ? [0, 1, 2, 3] : [0, 2, 3]; list.forEach((pg, i) => dot(g, 456 - (list.length - 1 - i) * 12, 15 + HDR, 3, pg === rp ? FG : FAINT)); }
   if (rp === 2) fxView(g, t);
   else if (rp === 3) lfoView(g, t);
+  else if (PATCHES[slot]) patchArt(g, t, p);
   else if (slot === "kick") kickArt(g, t, p);
   else if (slot === "fm") fmArt(g, t, p);
   else if (slot === "pad") padArt(g, t, p);
@@ -3122,16 +3329,16 @@ function kickArt(g, t, p) {
 // acid: the wave, the filter's curve with the cutoff marker that the envelope sweeps on every note, and the sweep itself (crates/octachrome-cartridges/src/acid.rs `draw_ui`).
 function acidArt(g, t, p) {
   const sq = p[0] >= .5, wx = 24, wy = 70, ww = 200, wh = 110;
-  g.strokeStyle = KC[0]; g.lineWidth = 2.5; g.beginPath();
+  g.strokeStyle = KC[4]; g.lineWidth = 2.5; g.beginPath();
   for (let i = 0; i <= 120; i++) { const u = i / 120 * 2, ph = u % 1, y = sq ? (ph < .5 ? 1 : -1) : 2 * ph - 1; const px = wx + i / 120 * ww, py = wy + wh / 2 - y * wh * .38; i ? g.lineTo(px, py) : g.moveTo(px, py); }
   g.stroke(); line(g, wx, wy + wh / 2, wx + ww, wy + wh / 2, FAINT, 1);
   const fx = 256, fy = 62, fw = 196, fh = 70, q = 0.5 + p[2] * 6, hit = A.hit[t] || 0;
   const swept = clamp(p[1] + hit * p[3] * 0.5, 0, 1);
-  g.strokeStyle = KC[1]; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = KC[5]; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= fw / 2; i++) { const u = i * 2 / fw, r = Math.max(0.001, u / Math.max(0.02, swept)), mag = 1 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(r / q, 2)); const y = fy + fh - clamp(0.1 + 0.4 * Math.min(mag, 2.4), 0, 1) * fh; i ? g.lineTo(fx + i * 2, y) : g.moveTo(fx + i * 2, y); }
-  g.stroke(); dot(g, fx + swept * fw, fy + 4, 4, KC[2]);
+  g.stroke(); dot(g, fx + swept * fw, fy + 4, 4, KC[6]);
   const sx = 256, sy = 150, sw = 196, sh = 60;
-  g.strokeStyle = KC[3]; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = KC[7]; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= sw / 2; i++) { const u = i * 2 / sw, y = Math.exp(-u * (6 - p[4] * 4)) * (0.15 + 0.85 * p[3]); const py = sy + sh - clamp(y, 0, 1) * sh; i ? g.lineTo(sx + i * 2, py) : g.moveTo(sx + i * 2, py); }
   g.stroke(); line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
 }
@@ -3140,17 +3347,17 @@ function keysArt(g, t, p) {
   const tines = p[0] >= .5, tone = p[1], perc = p[2];
   if (!tines) {
     const reg = keysReg(tone), x0 = 28, base = 200, bw = 22, gap = 9;
-    reg.forEach((r, k) => { const x = x0 + k * (bw + gap), h = 14 + r * 118, col = k < 2 ? KC[0] : k < 6 ? KC[1] : KC[2]; g.fillStyle = col; g.globalAlpha = 0.55; g.fillRect(x, base - h, bw, h); g.globalAlpha = 1; line(g, x, base - h, x + bw, base - h, col, 3); });
+    reg.forEach((r, k) => { const x = x0 + k * (bw + gap), h = 14 + r * 118, col = k < 2 ? KC[4] : k < 6 ? KC[5] : KC[6]; g.fillStyle = col; g.globalAlpha = 0.55; g.fillRect(x, base - h, bw, h); g.globalAlpha = 1; line(g, x, base - h, x + bw, base - h, col, 3); });
     line(g, x0 - 6, base, x0 + 9 * (bw + gap), base, FAINT, 1);
-    dot(g, x0 + 5 * (bw + gap) + bw / 2, base - 150 - perc * 20, 4 + perc * 6, KC[3]);
+    dot(g, x0 + 5 * (bw + gap) + bw / 2, base - 150 - perc * 20, 4 + perc * 6, KC[7]);
   } else {
     const x0 = 24, y0 = 70, w = 214, h = 130, decay = p[4];
-    g.strokeStyle = KC[0]; g.lineWidth = 2; g.beginPath();
+    g.strokeStyle = KC[4]; g.lineWidth = 2; g.beginPath();
     for (let i = 0; i <= 220; i++) { const u = i / 220, env = Math.exp(-u * (5 - decay * 3.8)), bark = Math.exp(-u * 9) * (0.3 + 2.2 * tone) / 2.5, ping = Math.exp(-u * 40) * perc * 0.35; const y = env * (Math.sin(u * 70) * (0.55 + bark) + Math.sin(u * 600) * ping); const px = x0 + u * w, py = y0 + h / 2 - clamp(y, -1, 1) * h * 0.46; i ? g.lineTo(px, py) : g.moveTo(px, py); }
     g.stroke(); line(g, x0, y0 + h / 2, x0 + w, y0 + h / 2, FAINT, 1);
   }
   const cx = 292, cy = 70, cw = 150, ch = 70, k = 1 + 4 * p[3];
-  g.strokeStyle = KC[3]; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = KC[7]; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= 60; i++) { const u = i / 60 * 2 - 1; const px = cx + (u + 1) / 2 * cw, py = cy + ch / 2 - Math.tanh(u * k * 0.5) / Math.tanh(k * 0.5) * ch * 0.45; i ? g.lineTo(px, py) : g.moveTo(px, py); }
   g.stroke();
   for (let s = 0; s < 2; s++) { const a = performance.now() / 1000 * 3 + s * Math.PI; dot(g, 330 + s * 74, 176, 10 + (Math.sin(a) * .5 + .5) * 18 * p[6], KC[6]); }
@@ -3162,42 +3369,42 @@ function polyArt(g, t, p) {
   const osc = u => { const q = u * 2 + roll; return saw(q) * (1 - p[0]) + (saw(q) - saw(q + w)) * p[0] * 0.8; }, shape = (dx, dy, c, lw) => artPath(g, 208, u => [24 + u * 208 + dx, 112 + dy - osc(u) * 34], c, lw), far = p[6] * 9;
   line(g, 24, 112, 232, 112, FAINT, 1);
   if (far > 0.5) { g.globalAlpha = 0.45; shape(far, -far * 0.6, KC[6], 1.5); shape(-far, far * 0.6, KC[6], 1.5); g.globalAlpha = 1; }
-  shape(0, 0, KC[0], 3); artPath(g, 208, u => [24 + u * 208, 188 - ((u + roll * 0.5) % 1 < 0.5 ? 1 : -1) * 18 * p[1]], KC[1], 2);
+  shape(0, 0, KC[4], 3); artPath(g, 208, u => [24 + u * 208, 188 - ((u + roll * 0.5) % 1 < 0.5 ? 1 : -1) * 18 * p[1]], KC[5], 2);
   const curve = cut => u => { const r = Math.pow(2, (u - cut) * 7.2), m = 1 / Math.hypot(1 - r * r, 0.95 * r) / Math.sqrt(1 + r * r); return [262 + u * 186, 128 - clamp(m * 0.62, 0, 1) * 66]; }, top = Math.min(1, p[2] + p[3] * 0.69);
-  g.globalAlpha = 0.6; artPath(g, 93, curve(top), KC[3], 1.5); g.globalAlpha = 1; artPath(g, 93, curve(p[2]), KC[2], 2.5); dot(g, 262 + p[2] * 186, 136, 3.5, KC[2]); dot(g, 262 + top * 186, 136, 3.5, KC[3]);
+  g.globalAlpha = 0.6; artPath(g, 93, curve(top), KC[7], 1.5); g.globalAlpha = 1; artPath(g, 93, curve(p[2]), KC[6], 2.5); dot(g, 262 + p[2] * 186, 136, 3.5, KC[6]); dot(g, 262 + top * 186, 136, 3.5, KC[7]);
   const T = ms => Math.log(1 + ms), a = T(expMap(p[4], 2, 3000)), r = T(expMap(p[5], 20, 4000)), k = 178 / (a + T(300) + r), xa = 266 + a * k, xs = xa + T(300) * k;
   g.strokeStyle = "#1e1e1e"; g.lineWidth = 1; g.strokeRect(262, 150, 186, 60); g.strokeStyle = FG; g.lineWidth = 2; g.beginPath(); g.moveTo(266, 206); g.lineTo(xa, 154); g.lineTo(xs, 154); g.lineTo(xs + r * k, 206); g.stroke(); dot(g, xa, 154, 3, KC[4]);
 }
 // wind: the tube with the air that goes in, its far end open (a flute) or closed (a clarinet), the wave inside and the twelve harmonics (crates/octachrome-cartridges/src/wind.rs `draw_ui`).
 function windArt(g, t, p) {
   const clock = performance.now() / 1000, x0 = 92, x1 = 440, y0 = 96, half = 24, shut = half * p[0], h = windHarmonics(p[0], p[2], 0.8), swing = Math.sin(clock * 3) * (1 + 0.3 * p[3] * Math.sin(clock * 5.1 * Math.PI * 2));
-  for (const s of [-1, 1]) { line(g, x0, y0 + s * half, x1, y0 + s * half, FG, 2.5); line(g, x1, y0 + s * half, x1, y0 + s * (half - shut), KC[0], 3); }
+  for (const s of [-1, 1]) { line(g, x0, y0 + s * half, x1, y0 + s * half, FG, 2.5); line(g, x1, y0 + s * half, x1, y0 + s * (half - shut), KC[4], 3); }
   g.strokeStyle = FAINT; g.lineWidth = 1.5; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(x0 + 120 + k * 38, y0 - half, 4, 0, Math.PI * 2); g.stroke(); }
-  for (const s of [-1, 1]) { g.globalAlpha = s > 0 ? 1 : 0.45; artPath(g, 100, u => { let y = 0; for (let k = 0; k < 5; k++) y += h[k] * Math.sin((k + 1) * u * Math.PI * (2 - 0.5 * p[0])); return [x0 + u * (x1 - x0), y0 - clamp(y * 15 * swing * s, 3 - half, half - 3)]; }, KC[0], 2); } g.globalAlpha = 1;
-  for (let k = 0; k < 2 + Math.floor(p[1] * 16); k++) { const u = (clock * (0.5 + 0.05 * (k % 4)) + k * 0.618) % 1; dot(g, 28 + u * 62, y0 + ((k * 7 % 11) / 10 - 0.5) * 34 * (1 - u * 0.75), 2, KC[1]); }
+  for (const s of [-1, 1]) { g.globalAlpha = s > 0 ? 1 : 0.45; artPath(g, 100, u => { let y = 0; for (let k = 0; k < 5; k++) y += h[k] * Math.sin((k + 1) * u * Math.PI * (2 - 0.5 * p[0])); return [x0 + u * (x1 - x0), y0 - clamp(y * 15 * swing * s, 3 - half, half - 3)]; }, KC[4], 2); } g.globalAlpha = 1;
+  for (let k = 0; k < 2 + Math.floor(p[1] * 16); k++) { const u = (clock * (0.5 + 0.05 * (k % 4)) + k * 0.618) % 1; dot(g, 28 + u * 62, y0 + ((k * 7 % 11) / 10 - 0.5) * 34 * (1 - u * 0.75), 2, KC[5]); }
   g.strokeStyle = KC[6]; g.lineWidth = 2; g.beginPath(); g.arc(x0, y0, 6 + 12 * p[6], 0, Math.PI * 2); g.stroke();
-  g.lineCap = "round"; h.forEach((a, k) => line(g, 92 + k * 29.5, 200 - a * 50, 92 + k * 29.5, 200, KC[2], 8)); g.lineCap = "butt"; line(g, 86, 205, x1, 205, FAINT, 1);
+  g.lineCap = "round"; h.forEach((a, k) => line(g, 92 + k * 29.5, 200 - a * 50, 92 + k * 29.5, 200, KC[6], 8)); g.lineCap = "butt"; line(g, 86, 205, x1, 205, FAINT, 1);
 }
 // bow: the string with the corner that travels round it, the bow where POSITION puts it, and the answer of the body (crates/octachrome-cartridges/src/bow.rs `draw_ui`).
 function bowArt(g, t, p) {
   const clock = performance.now() / 1000, x0 = 36, x1 = 444, y0 = 98, shake = 1 + 0.35 * p[3] * Math.sin(clock * 5.2 * Math.PI * 2), scale = bowBody(p[2]);
   line(g, x0, y0 - 24, x0, y0 + 24, FG, 4); line(g, x1, y0 - 14, x1, y0 + 14, FAINT, 3);
-  for (let k = 2; k >= 0; k--) { if (k && p[6] < 0.05) continue; const u = (clock * (0.55 + 0.03 * k) + k * 0.21) % 1, x = u < 0.5 ? u * 2 : 2 - u * 2, y = y0 + (u < 0.5 ? -1 : 1) * 4 * x * (1 - x) * 26 * shake; g.globalAlpha = k ? 0.35 + 0.45 * p[6] : 1; g.strokeStyle = k ? KC[6] : KC[0]; g.lineWidth = k ? 1.5 : 2.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + x * (x1 - x0), y); g.lineTo(x1, y0); g.stroke(); } g.globalAlpha = 1;
-  const bx = x0 + bowAt(p[0]) * (x1 - x0) * 1.6, st = Math.sin(clock * 1.1) * 12; line(g, bx - 5, y0 - 46 + st, bx + 5, y0 + 46 + st, KC[1], 2.5 + 5 * p[1]);
-  artPath(g, 136, u => { const hz = 60 * Math.pow(100, u); let m = 0; for (const [f, k, a] of BOW_MODES) { const r = hz / (f * scale); m += a * k / Math.hypot(1 / r - r, k); } return [x0 + u * 408, 208 - Math.min(1, 0.06 + m * 0.6) * 54]; }, KC[2], 2.5);
-  for (const [f] of BOW_MODES) dot(g, x0 + clamp(Math.log(f * scale / 60) / Math.log(100), 0, 1) * 408, 214, 3, KC[2]);
+  for (let k = 2; k >= 0; k--) { if (k && p[6] < 0.05) continue; const u = (clock * (0.55 + 0.03 * k) + k * 0.21) % 1, x = u < 0.5 ? u * 2 : 2 - u * 2, y = y0 + (u < 0.5 ? -1 : 1) * 4 * x * (1 - x) * 26 * shake; g.globalAlpha = k ? 0.35 + 0.45 * p[6] : 1; g.strokeStyle = k ? KC[6] : KC[4]; g.lineWidth = k ? 1.5 : 2.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + x * (x1 - x0), y); g.lineTo(x1, y0); g.stroke(); } g.globalAlpha = 1;
+  const bx = x0 + bowAt(p[0]) * (x1 - x0) * 1.6, st = Math.sin(clock * 1.1) * 12; line(g, bx - 5, y0 - 46 + st, bx + 5, y0 + 46 + st, KC[5], 2.5 + 5 * p[1]);
+  artPath(g, 136, u => { const hz = 60 * Math.pow(100, u); let m = 0; for (const [f, k, a] of BOW_MODES) { const r = hz / (f * scale); m += a * k / Math.hypot(1 / r - r, k); } return [x0 + u * 408, 208 - Math.min(1, 0.06 + m * 0.6) * 54]; }, KC[6], 2.5);
+  for (const [f] of BOW_MODES) dot(g, x0 + clamp(Math.log(f * scale / 60) / Math.log(100), 0, 1) * 408, 214, 3, KC[6]);
 }
 // voice: a mouth (its opening the first formant, its width the second), the breath as dots round it, and the three formants as three peaks (crates/octachrome-cartridges/src/voice.rs `draw_ui`).
 function voiceArt(g, t, p) {
   const fm = voiceFormants(p[0], p[1]), wob = 1 + Math.sin(performance.now() / 1000 * 5.5) * p[3] * 0.05;
   const open = clamp((fm[0] - 250) / 650, 0, 1), wide = clamp((fm[1] - 600) / 1200, 0, 1), cx = 118, cy = 130, rx = (34 + 62 * wide) * wob, ry = (8 + 58 * open) * wob;
-  g.strokeStyle = KC[0]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; i ? g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry) : g.moveTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); } g.stroke();
-  g.strokeStyle = KC[1]; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 20; i++) { const u = i / 20 * 2 - 1, px = cx + u * rx * 0.7, py = cy + ry * 0.75 - (1 - u * u) * ry * (0.2 + 0.5 * wide); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
-  for (let k = 0; k < Math.floor(p[2] * 14); k++) { const a = k * 2.399 + performance.now() / 1000 * 0.6, r = Math.max(rx, ry) + 12 + (k % 5) * 5; dot(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 2, KC[2]); }
+  g.strokeStyle = KC[4]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; i ? g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry) : g.moveTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); } g.stroke();
+  g.strokeStyle = KC[5]; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 20; i++) { const u = i / 20 * 2 - 1, px = cx + u * rx * 0.7, py = cy + ry * 0.75 - (1 - u * u) * ry * (0.2 + 0.5 * wide); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+  for (let k = 0; k < Math.floor(p[2] * 14); k++) { const a = k * 2.399 + performance.now() / 1000 * 0.6, r = Math.max(rx, ry) + 12 + (k % 5) * 5; dot(g, cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 2, KC[6]); }
   const sx = 252, sy = 70, sw = 200, sh = 130, xOf = hz => sx + clamp(Math.log(hz / 200) / Math.log(20), 0, 1) * sw;
-  g.strokeStyle = KC[0]; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = KC[4]; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= 100; i++) { const u = i / 100, hz = 200 * Math.pow(20, u); let m = 0.04; for (let k = 0; k < 3; k++) { const r = Math.max(1e-3, hz / fm[k]); m += VOICE_GAINS[k] / Math.sqrt(1 + Math.pow((r - 1 / r) * VOICE_QS[k] * 0.5, 2)); } const px = sx + u * sw, py = sy + sh - Math.min(1, m / 2) * sh; i ? g.lineTo(px, py) : g.moveTo(px, py); }
-  g.stroke(); for (let k = 0; k < 3; k++) dot(g, xOf(fm[k]), sy + sh + 8, 3.5, KC[k]);
+  g.stroke(); for (let k = 0; k < 3; k++) dot(g, xOf(fm[k]), sy + sh + 8, 3.5, KC[4 + k]);
   line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
 }
 // riser: the centre of the band against time (a rise climbs, a fall drops), a dot that travels along it and the ring of the impact (crates/octachrome-cartridges/src/riser.rs `draw_ui`).
@@ -3205,8 +3412,8 @@ function riserArt(g, t, p) {
   const rising = p[0] < .5, from = expMap(p[2], 80, 4000), to = expMap(p[3], 800, 16000), T = expMap(p[1], 100, 8000);
   const sx = 40, sy = 62, sw = 400, sh = 128, yOf = hz => sy + sh - clamp(Math.log(hz / 80) / Math.log(200), 0, 1) * sh, hzAt = u => from * Math.pow(to / from, rising ? u : 1 - u);
   line(g, sx, sy + sh, sx + sw, sy + sh, FAINT, 1);
-  g.strokeStyle = KC[0]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 80; i++) { const u = i / 80; i ? g.lineTo(sx + u * sw, yOf(hzAt(u))) : g.moveTo(sx + u * sw, yOf(hzAt(u))); } g.stroke();
-  const u = (performance.now() % (T + 700)) / T, uu = Math.min(1, u); dot(g, sx + uu * sw, yOf(hzAt(uu)), 6, KC[2]);
+  g.strokeStyle = KC[4]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i <= 80; i++) { const u = i / 80; i ? g.lineTo(sx + u * sw, yOf(hzAt(u))) : g.moveTo(sx + u * sw, yOf(hzAt(u))); } g.stroke();
+  const u = (performance.now() % (T + 700)) / T, uu = Math.min(1, u); dot(g, sx + uu * sw, yOf(hzAt(uu)), 6, KC[6]);
   const bt = rising ? (u - 1) * T / 700 : u * T / 700, r0 = 6 + p[6] * 10, r = bt >= 0 && bt < 1 ? r0 + bt * 40 : r0, bx = clamp(rising ? sx + sw : sx, sx + r, sx + sw - r), by = yOf(to);
   g.strokeStyle = KC[6]; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke();
 }
@@ -3215,18 +3422,18 @@ function riserArt(g, t, p) {
 function padArt(g, t, p) {
   const sc = padScale(p[0]), [cg, sg] = padGains(p[1]), cx = 140, base = 196, clock = performance.now() / 1000;
   PAD_OFFSETS.forEach((o, k) => {
-    const off = o * sc, x = cx + o / 0.11 * (14 + 84 * sc / PAD_MAX_DETUNE), gain = k === 3 ? cg : sg, h = 28 + Math.min(gain, 1.2) * 80, col = k === 3 ? KC[1] : KC[0];
+    const off = o * sc, x = cx + o / 0.11 * (14 + 84 * sc / PAD_MAX_DETUNE), gain = k === 3 ? cg : sg, h = 28 + Math.min(gain, 1.2) * 80, col = k === 3 ? KC[5] : KC[4];
     line(g, x - 5, base, x + 5, base - h, col, 2.5); line(g, x + 5, base - h, x + 5, base, "#3a3a3a", 1.5);
     const ph = (clock * 0.45 * (1 + off * 17) + k * 0.37) % 1; dot(g, x - 5 + 10 * ph, base - h * ph, 3, FG);
   });
   line(g, 24, base, 232, base, FAINT, 1);
   const fx = 262, fy = 62, fw = 186, fh = 64, cut = p[2], q = 0.5 + p[3] * 5;
-  g.strokeStyle = KC[2]; g.lineWidth = 2; g.beginPath();
+  g.strokeStyle = KC[6]; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= fw / 2; i++) {
     const u = i * 2 / fw, r = Math.max(0.001, u / Math.max(0.02, cut)), mag = 1 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(r / q, 2));
     const y = fy + fh - clamp(0.1 + 0.42 * Math.min(mag, 2.2), 0, 1) * fh; i ? g.lineTo(fx + i * 2, y) : g.moveTo(fx + i * 2, y);
   }
-  g.stroke(); dot(g, fx + cut * fw, fy + 4, 3.5, KC[3]);
+  g.stroke(); dot(g, fx + cut * fw, fy + 4, 3.5, KC[7]);
   const a = expMap(p[4], 2, 4000), r = expMap(p[5], 20, 4000), ex = 262, ey = 146, ew = 186, eh = 64, T = ms => Math.log(1 + ms);
   const total = T(a) + T(1) + T(300) + T(r), k = (ew - 8) / total, x0 = ex + 4, b = ey + eh - 4, top = ey + 4;
   const xa = x0 + T(a) * k, xd = xa + T(1) * k, xs = xd + T(300) * k, xr = xs + T(r) * k;
@@ -3468,10 +3675,10 @@ for (const [id, key] of [["bShift", "shift"], ["bMute", "mute"], ["bSolo", "solo
 }
 $("bErase").addEventListener("click", () => { if (UI.shift) { UI.erase = false; UI.shift = false; UI.replace = !UI.replace; } }); // SHIFT + ERASE: replace on or off
 // PAGE ◀ ▶ (same rule as Button::ArrowLeft and ArrowRight)
-const pagesNow = () => UI.main === "instrument" ? { list: [0, 1, 2, 3], now: UI.page } : UI.main === "settings" ? { list: [0, 1, 2, 3], now: SET.page } : UI.main === "mixer" ? { list: [0, 1, 2, 3, 4], now: MIX.page } : null;
+const pagesNow = () => UI.main === "instrument" ? { list: [0, 1, 2, 3], now: UI.page } : UI.main === "settings" ? { list: [0, 1, 2, 3], now: SET.page } : UI.main === "mixer" ? { list: [0, 1, 2, 3, 4], now: MIX.page } : UI.main === "plugin" ? { list: [0, 1], now: BANK() } : null;
 function pageStep(d) {
   const p = pagesNow(); if (!p) return; const to = d < 0 ? [...p.list].reverse().find(x => x < p.now) : p.list.find(x => x > p.now); if (to == null) return;
-  if (UI.main === "instrument") UI.page = to; else if (UI.main === "settings") settingsPage(to); else mixPage(to);
+  if (UI.main === "instrument") UI.page = to; else if (UI.main === "settings") settingsPage(to); else if (UI.main === "plugin") plugBank(to); else mixPage(to);
 }
 $("bPageL").addEventListener("click", () => pageStep(-1)); $("bPageR").addEventListener("click", () => pageStep(1));
 const macroAt = () => UI.main === "instrument" && UI.mode === "brain" ? 0 : UI.main === "mixer" && MIX.page >= 3 ? 1 : UI.main === "settings" && SET.page === 1 ? 2 : null;
@@ -3559,7 +3766,7 @@ function updateLeds() {
     bStep: composing && UI.mode === "step" ? 2 : 1, bChords: composing && UI.mode === "brain" ? 2 : 1, bPerform: composing && UI.mode === "punch" ? 2 : 1,
     bPads: composing && UI.mode === "pads" ? 2 : 1, bKeys: composing && UI.mode === "keys" ? 2 : 1,
     bChannel: composing ? 2 : 1, bSettings: UI.main === "settings" ? 2 : 1, bMixer: UI.main === "mixer" ? 2 : 1, bFile: UI.main === "file" ? 2 : 1, bPlug: UI.main === "plugin" ? 2 : 1, bPattern: UI.main === "pattern" ? 2 : 1, bScene: UI.main === "scene" ? 2 : 1, bArranger: UI.main === "arranger" ? 2 : 1, bSampling: UI.main === "sampling" ? 2 : 1, bBrowser: UI.main === "browser" ? 2 : 1, bShift: UI.shift ? 2 : 1,
-    bPageL: pagesNow() && pagesNow().list.some(x => x < pagesNow().now) ? 1 : 0, bPageR: pagesNow() && pagesNow().list.some(x => x > pagesNow().now) ? 1 : 0, bMacro: macroAt() != null ? 2 : 1, bPitch: UI.stripMode === "pitch" ? 2 : 1, bMod: UI.stripMode === "mod" ? 2 : 1, bNotes: UI.stripMode === "notes" ? 2 : 1, bLock: UI.main === "instrument" ? (UI.lockSnap[UI.track] ? 2 : 1) : 0, bAuto: UI.main === "instrument" ? (UI.auto ? 2 : 1) : 0, bNoteRepeat: composing ? (UI.repeat ? 2 : 1) : 0, bFollow: UI.main === "instrument" || UI.main === "pattern" ? (UI.follow ? 2 : 1) : 0, bVariation: UI.main === "instrument" ? 1 : 0, bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : 0,
+    bPageL: pagesNow() && pagesNow().list.some(x => x < pagesNow().now) ? 1 : 0, bPageR: pagesNow() && pagesNow().list.some(x => x > pagesNow().now) ? 1 : 0, bMacro: macroAt() != null ? 2 : 1, bPitch: UI.stripMode === "pitch" ? 2 : 1, bMod: UI.stripMode === "mod" ? 2 : 1, bNotes: UI.stripMode === "notes" ? 2 : 1, bLock: UI.main === "instrument" ? (UI.lockSnap[UI.track] ? 2 : 1) : 0, bAuto: UI.main === "instrument" ? (UI.auto ? 2 : 1) : 0, bNoteRepeat: composing ? (UI.repeat ? 2 : 1) : 0, bFollow: UI.main === "instrument" || UI.main === "pattern" ? (UI.follow ? 2 : 1) : 0, bVariation: UI.main === "instrument" ? 1 : 0, bDuplicate: composing || UI.main === "pattern" ? (UI.duplicate ? 2 : 1) : 0, bMute: composing ? (UI.mute ? 2 : 1) : 0, bSolo: composing ? (UI.solo || S.solo != null ? 2 : 1) : 0, bEvents: composing ? (UI.inspect != null ? 2 : 1) : 0, bSelect: composing || UI.main === "file" || UI.main === "browser" || UI.main === "sampling" ? (UI.select ? 2 : 1) : 0, bErase: composing ? (UI.erase || UI.replace ? 2 : 1) : ["file", "browser", "pattern", "scene", "arranger"].includes(UI.main) || (UI.main === "plugin" && BANK() && INSTALLED.length) ? (UI.erase ? 2 : 1) : 0,
     bStop: S.playing ? 1 : 2, bRestart: S.songHold ? 2 : 1, bRec: composing ? (UI.rec || UI.recCount ? 2 : 1) : UI.main === "sampling" ? (SMP.rec || SMP.armed || SMP.counting ? 2 : 1) : 0, bTap: composing ? (UI.metro ? 2 : 1) : UI.main === "sampling" ? (SMP.countIn ? 2 : 1) : 0, bTempo: composing ? (UI.held === "tempo" ? 2 : 1) : 0, bSwing: composing ? (UI.held === "swing" ? 2 : 1) : 0, bVolume: composing ? (UI.held === "volume" ? 2 : 1) : 0, bFixed: composing ? (UI.fixed ? 2 : 1) : 0, jogL: !composing || UI.mode === "keys" ? 1 : 0, jogR: !composing || UI.mode === "keys" ? 1 : 0,
     sb1: composing ? (UI.mode === "step" && UI.inspect == null && UI.leftPage === "steps" ? 2 : 1) : UI.main === "settings" ? (SET.page === 0 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 0 ? 2 : 1) : 0, sb2: composing ? (UI.inspect != null ? 2 : 1) : UI.main === "settings" ? (SET.page === 1 ? 2 : 1) : UI.main === "mixer" ? (MIX.group === 1 ? 2 : 1) : 0,
     sb3: composing ? (stepsOpen && UI.leftPage === "players" ? 2 : 1) : UI.main === "settings" ? (SET.page === 2 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 1 ? 2 : 1) : 0, sb4: composing ? (stepsOpen && UI.leftPage === "bar" ? 2 : 1) : UI.main === "settings" ? (SET.page === 3 ? 2 : 1) : UI.main === "mixer" ? (MIX.send === 2 ? 2 : 1) : 0,
