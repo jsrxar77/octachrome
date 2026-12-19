@@ -19,6 +19,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 **Instruments and sound**
 - The eight factory instruments, from the most guttural to the most refined: drums (8 sounds in 8 lanes), KickSyn, FmBass, resonator (from Rings), sampler, granular (from the grain scheduler of Clouds), macro (24 engines from the Plaits code, MIT) and the MIDI out. PLUG-IN puts any of them on a track.
+- The pad (2026-12-18): a polyphonic supersaw in the ninth place of PLUG-IN, six notes, eight presets, from the published measurements of the JP-8000's oscillator (F-A35, F-A36, F-I08). Not heard on the unit yet.
 - The sampler: eight sounds of its own made on a C (F-A31), the player's WAV files, slices (equal parts or `hits`, F-A26), `tune` of ± 24 semitones.
 - SAMPLING: records what Octachrome plays or the audio input, up to thirty seconds, mono; armed recording (SHIFT + REC), count-in (TAP), a cut that moves while it plays, named recordings (F-A23, F-K20, F-A25, F-N18).
 - BROWSER: 8 presets that come with each instrument and 8 of the player's, saved, named and erased on the unit (presets checked by measurement, not yet by ear).

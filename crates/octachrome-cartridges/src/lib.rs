@@ -13,6 +13,7 @@ pub mod midi_out;
 pub mod presets;
 pub mod resonator;
 pub mod sampler;
+pub mod super_pad;
 pub mod ui;
 pub mod wav;
 
@@ -24,12 +25,13 @@ pub use macro_osc::MacroOsc;
 pub use midi_out::{MidiMessage, MidiOutBridge};
 pub use resonator::Resonator;
 pub use sampler::Sampler;
+pub use super_pad::SuperPad;
 
 use octachrome_cartridge::InstrumentCartridge;
 
 /// Every built-in cartridge, by name, for the slot browser.
 pub fn builtin_names() -> &'static [&'static str] {
-    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro"]
+    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "pad"]
 }
 
 /// Construct a built-in audio cartridge by name. (MidiOutBridge is created
@@ -43,6 +45,7 @@ pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
         "resonator" => Some(Box::new(Resonator::new())),
         "sampler" => Some(Box::new(Sampler::new())),
         "granular" => Some(Box::new(Granular::new())),
+        "pad" => Some(Box::new(SuperPad::new())),
         _ => None,
     }
 }
