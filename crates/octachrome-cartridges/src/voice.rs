@@ -170,7 +170,7 @@ impl InstrumentCartridge for VoiceSynth {
         let vib_depth = self.values[3] * 0.012; // up to about a fifth of a semitone either way
         let choir = self.values[6];
         let (attack, release) = (self.val(4), self.val(5));
-        let level = self.values[7] * 0.5;
+        let level = self.values[7] * 2.5;
         for v in self.voices.iter_mut() {
             v.env.attack_ms = attack;
             v.env.release_ms = release;

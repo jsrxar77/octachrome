@@ -141,7 +141,7 @@ impl InstrumentCartridge for Keys {
         let attack = 1.0 / (0.003 * SAMPLE_RATE);
         let rotary = self.values[6];
         let lfo_step = 5.5 / SAMPLE_RATE;
-        let level = self.values[7] * 0.35;
+        let level = self.values[7] * 0.55;
         let reg = registration(tone);
         let reg_sum: f32 = reg.iter().sum::<f32>().max(1e-3);
         let mut ev = events.iter().peekable();

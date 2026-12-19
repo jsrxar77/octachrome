@@ -204,3 +204,22 @@ fn f_i09_the_extra_instruments_are_chosen_and_play() {
         assert!(b.rms_db(to - 2500, to) > -60.0, "{want} is heard: {} dB", b.rms_db(to - 2500, to));
     }
 }
+
+// F-I10: played live from KEYBOARD, every instrument of the extra places sits at about the level of the older ones (-17 dB RMS), not 10 dB under or over.
+#[test]
+fn f_i10_the_extra_instruments_play_live_at_a_common_level() {
+    for slot in 8..octachrome::controller::FACTORY_INSTRUMENTS.len() {
+        let want = octachrome::controller::FACTORY_INSTRUMENTS[slot].1;
+        let mut b = Bench::empty();
+        b.press(Button::Group(5));
+        b.press(Button::PlugIn);
+        b.tap(pad_of(slot));
+        b.press(Button::Keyboard);
+        let t0 = b.now_ms();
+        b.strike(0);
+        b.run_ms(1200);
+        let rms = b.rms_db(t0 + 600, b.now_ms());
+        b.release(0);
+        assert!((-24.0..-9.0).contains(&rms), "{want} played live: {rms} dB");
+    }
+}
