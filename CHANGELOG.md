@@ -14,6 +14,9 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - An LFO that follows the tempo begins its cycle when the music starts.
 - The pad, voice and keys are louder and acid is softer, so that the new instruments sit at the level of the older ones (found by playing them from KEYBOARD on the bench).
 
+### Fixed
+- PLAY could light up and not move: after the audio device reset, the stream could stay open and dead with no error. Octachrome now notices within two seconds and opens it again.
+
 ### Added
 - A ninth project that comes with it, **daybreak**: a whole song of almost two and a half minutes made only with the new instruments (acid, keys, pad, voice and riser, over the kit). It takes the first place of the bottom row of FILE, so the player's places are now seven (the tenth to the sixteenth pad). The twin plays it too.
 - A live-play level test for the extra instruments (F-I10).
