@@ -224,6 +224,8 @@ pub struct EngineHandle {
     pub project: Project,
     pub status: Arc<EngineStatus>,
     pub slots: [Option<SharedCartridge>; TRACKS],
+    /// The MIDI out: there is one, made with its queue when the program starts. It is kept here when no track has it.
+    midi_out: Option<SharedCartridge>,
     params: [[f32; PARAMS_PER_SLOT]; TRACKS],
     playing: bool,
     /// Stopped at the top (after STOP, or before anything played): a STOP now silences everything.
@@ -314,6 +316,7 @@ impl Engine {
             garbage: grx,
             project,
             status,
+            midi_out: slots.iter().flatten().find(|s| s.lock().is_ok_and(|c| c.info().name == "MidiOutBridge")).cloned(),
             slots,
             params,
             playing: false,
@@ -951,6 +954,25 @@ impl EngineHandle {
             track: track as u8,
             cartridge: Some(shared),
         });
+    }
+
+    /// Put the MIDI out on a track, taking it from the one that has it, if any. `false` when the program runs without one.
+    pub fn put_midi_out(&mut self, track: usize) -> bool {
+        let Some(bridge) = self.midi_out.clone() else { return false };
+        let from = self.slots.iter().position(|s| s.as_ref().is_some_and(|s| Arc::ptr_eq(s, &bridge)));
+        if from == Some(track) {
+            return true;
+        }
+        if let Some(from) = from {
+            self.slots[from] = None;
+            self.send(EngineCommand::LoadCartridge { track: from as u8, cartridge: None });
+        }
+        if let Ok(c) = bridge.lock() {
+            self.params[track] = initial_params(&**c);
+        }
+        self.slots[track] = Some(bridge.clone());
+        self.send(EngineCommand::LoadCartridge { track: track as u8, cartridge: Some(bridge) });
+        true
     }
 
     /// Drop cartridges the audio thread has finished with. Call regularly.

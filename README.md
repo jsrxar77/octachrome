@@ -98,14 +98,14 @@ They open from FILE (the first ten pads) and play by themselves from PLAY, with 
 
 | # | Song | Tempo | In short |
 | :-- | :-- | :-- | :-- |
-| 1 | **house** | 122 | Deep Chicago house: electric-piano stabs on minor sevenths, a bass between the kicks, a hook, a build, a bar of breath, the drop |
-| 2 | **techno** | 124 | Melodic techno in D minor: a rolling bass, an arpeggio whose filter opens in the build, a breakdown |
-| 3 | **garage** | 132 | UK 2-step in F minor: the kick skips two and four, dragged hats, organ stabs, vocal chops |
-| 4 | **dnb** | 174 | Liquid drum & bass: a two-step break, a reese, open pads, a harp melody in an echo |
-| 5 | **trance** | 138 | Uplifting trance on Am F C G: a galloping bass, a sixteenth arpeggio, a lead, a gated pad |
-| 6 | **amapiano** | 113 | The kick synth tuned to a note as the log drum, shakers, a jazzy piano |
-| 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, a heartbeat, nothing hits hard |
-| 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano that comes in after the beat, a guitar phrase |
+| 1 | **house** | 122 | Deep Chicago house: electric-piano stabs, a bass between the kicks, a hook, and a choir that climbs alone and opens the drop |
+| 2 | **techno** | 124 | Melodic techno in D minor: a rolling bass, an arpeggio, and one acid line that opens bar by bar until it screams |
+| 3 | **garage** | 132 | UK 2-step in F minor: the kick skips two and four, dragged hats, organ stabs, a voice cut in pieces that answers the bass |
+| 4 | **dnb** | 174 | Liquid drum & bass: a two-step break, a reese, wide pads, and strings that are left alone before the drop falls |
+| 5 | **trance** | 138 | Uplifting trance on Am F C G: a galloping bass, a gated supersaw, a melody, and a last drop a tone higher |
+| 6 | **amapiano** | 113 | The kick synth tuned to a note as the log drum, shakers, a jazzy piano, and a flute that takes off in the drop |
+| 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, strings, a heartbeat, and a choir that appears from nothing |
+| 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano behind the beat, and a late-night clarinet |
 | 9 | **daybreak** | 126 | A melodic song made only with the new instruments: a voice that sings the tune, a choir that opens in the breakdown, tines, an arpeggio, an acid line, and a last chorus a tone higher |
 | 10 | **horizon** | 95 | Film music for the new instruments: a cello alone, a flute that sings the theme, strings that open into brass, and a finale in another key |
 

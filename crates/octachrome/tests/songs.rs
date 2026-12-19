@@ -114,10 +114,10 @@ fn whole_song(i: usize, name: &str) -> (Bench, Vec<f64>, Vec<f32>) {
 #[test]
 fn f_f08_house_is_a_whole_song() {
     let (_, _, levels) = whole_song(0, "house");
-    // song steps: 0 intro, 1 groove, 2 main, 3 fill, 4 break, 5 and 6 build, 7 breath, 8 drop, 9 fill, 10 drop again, 11 outro
-    assert!(levels[8] > levels[0] + 2.0, "the drop is fuller than the intro: {levels:?}");
-    assert!(levels[8] > levels[4] + 1.0, "and than the break: {levels:?}");
-    assert!(levels[8] > levels[7] + 3.0, "and than the bar of breath before it: {levels:?}");
+    // song steps: 0 intro, 1 groove, 2 main, 3 break, 4 and 5 build, 6 the choir alone, 7 drop, 8 drop again, 9 the drop over other chords, 10 outro
+    assert!(levels[7] > levels[0] + 2.0, "the drop is fuller than the intro: {levels:?}");
+    assert!(levels[7] > levels[3] + 1.0, "and than the break: {levels:?}");
+    assert!(levels[7] > levels[6] + 1.0, "and than the choir before it: {levels:?}");
 }
 
 // F-F11: techno is a whole song (the checks of every song); the drop is fuller than the intro and the breakdown, and the arpeggio's filter
@@ -125,7 +125,7 @@ fn f_f08_house_is_a_whole_song() {
 #[test]
 fn f_f11_techno_is_a_whole_song() {
     let (_, _, levels) = whole_song(1, "techno");
-    // song steps: 0 intro, 1 groove, 2 arpeggio, 3 peak, 4 breakdown, 5 and 6 build, 7 breath, 8 drop, 9 fill, 10 outro
+    // song steps: 0 intro, 1 groove, 2 arpeggio, 3 peak, 4 breakdown, 5 and 6 build, 7 the acid alone, 8 drop, 9 the drop over other chords, 10 outro
     assert!(levels[8] > levels[0] + 2.0, "the drop is fuller than the intro: {levels:?}");
     assert!(levels[8] > levels[4] + 4.0, "and than the breakdown: {levels:?}");
     let mut p = octachrome::factory::project(1);
@@ -212,7 +212,7 @@ fn lanes_at(pat: &[octachrome_seq::Step], lanes: u8) -> Vec<usize> {
 #[test]
 fn f_f13_garage_is_a_whole_two_step_song() {
     let (_, _, levels) = whole_song(2, "garage");
-    assert!(levels[6] > levels[0] + 4.0, "the last hook is fuller than the intro: {levels:?}");
+    assert!(levels[7] > levels[0] + 4.0 && levels[7] > levels[4], "the last hook is fuller than the intro and the break: {levels:?}");
     for pat in patterns_of(2, 1) {
         assert!(!pat[4].active && !pat[12].active, "the kick skips two and four");
     }
@@ -225,8 +225,8 @@ fn f_f13_garage_is_a_whole_two_step_song() {
 #[test]
 fn f_f14_dnb_is_a_whole_song() {
     let (_, _, levels) = whole_song(3, "dnb");
-    assert!(levels[3] > levels[0] + 4.0, "the drop is fuller than the intro: {levels:?}");
-    assert!(levels[3] > levels[4] + 2.0, "and than the break: {levels:?}");
+    assert!(levels[4] > levels[0] + 4.0, "the drop is fuller than the intro: {levels:?}");
+    assert!(levels[4] > levels[6] + 2.0, "and than the break: {levels:?}");
     assert!(octachrome::factory::project(3).bpm >= 170.0);
     let snares = lanes_at(&patterns_of(3, 0)[0], 1 << 1);
     assert!(snares.contains(&4) && snares.contains(&12), "the snare on two and four: {snares:?}");
@@ -253,7 +253,7 @@ fn f_f15_trance_is_a_whole_song() {
 #[test]
 fn f_f16_amapiano_is_a_whole_song() {
     let (_, _, levels) = whole_song(5, "amapiano");
-    assert!(levels[5] > levels[0] + 4.0, "the drop is fuller than the intro: {levels:?}");
+    assert!(levels[6] > levels[0] + 4.0, "the drop is fuller than the intro: {levels:?}");
     let p = octachrome::factory::project(5);
     assert!(p.tracks[1].brain_link, "the log drum follows the chord");
     let mut notes: Vec<u8> = patterns_of(5, 1).iter().flat_map(|p| p.iter().filter(|s| s.active).map(|s| s.note).collect::<Vec<_>>()).collect();
@@ -308,11 +308,11 @@ fn f_f23_daybreak_is_a_whole_song_of_the_new_instruments() {
 }
 
 /// Play the song of piece `i` on the sequencer alone and return its bars, each as its notes (track, sixteenth, note), after checking that
-/// every note that is not a drum is in the key (and the scale) of its section.
+/// every note that is not a drum (the kit; the KickSyn where it does not follow the chord) is in the key (and the scale) of its section.
 fn bars_in_key(i: usize) -> Vec<Vec<(usize, u8, u8)>> {
     let p = octachrome::factory::project(i);
     let keys: Vec<u16> = p.song.steps[..p.song.len as usize].iter().flat_map(|s| { let b = p.scenes[s.scene as usize].brain; vec![b.scale.mask(b.key); s.bars as usize] }).collect();
-    let kit: Vec<bool> = p.tracks.iter().map(|t| t.kit).collect();
+    let kit: Vec<bool> = p.tracks.iter().zip(octachrome::factory::layout(i)).map(|(t, name)| t.kit || (name == "KickSyn" && !t.brain_link)).collect();
     let bpm = p.bpm as f64;
     let mut seq = octachrome_seq::Sequencer::new(p, 48_000.0);
     seq.play();
@@ -326,7 +326,7 @@ fn bars_in_key(i: usize) -> Vec<Vec<(usize, u8, u8)>> {
                 let n = ((when / bar) as usize).min(keys.len() - 1);
                 let sixteenth = ((when % bar) / bar * 16.0) as u8;
                 if !kit[t] {
-                    assert!(keys[n] & (1 << (e.note % 12)) != 0, "bar {n}, track {t}: the note {} is not in the key", e.note);
+                    assert!(keys[n] & (1 << (e.note % 12)) != 0, "{}: bar {n}, track {t}: the note {} is not in the key", octachrome::factory::NAMES[i], e.note);
                 }
                 bars[n].push((t, sixteenth, e.note));
             }
@@ -369,4 +369,25 @@ fn f_f25_horizon_is_film_music_for_the_new_instruments() {
     assert!(levels[6] > levels[0] + 6.0 && levels[8] < levels[7] - 3.0 && levels[10] >= levels[6], "it grows, lets go, and grows more: {levels:?}");
     assert!(b.zero_crossings(starts[10] as u64, starts[11] as u64) > b.zero_crossings(starts[0] as u64, starts[1] as u64), "and opens");
     assert!(different(&bars_in_key(9)) >= 52);
+}
+
+// F-F26: the eight styles are in key too, every note of every bar, and each has a moment of its own made with the instruments of 2026-12-19:
+// each carries one or two of them, they all play, and no piece repeats a bar more than it can afford (more than half are different).
+#[test]
+fn f_f26_the_eight_styles_are_in_key_and_use_the_new_instruments() {
+    let new = ["pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"];
+    let mut used = std::collections::HashSet::new();
+    for i in 0..8 {
+        let bars = bars_in_key(i);
+        let n = different(&bars);
+        assert!(n * 2 > bars.len(), "{}: {n} different bars of {}", octachrome::factory::NAMES[i], bars.len());
+        let layout = octachrome::factory::layout(i);
+        let mine: Vec<usize> = (0..8).filter(|&t| new.contains(&layout[t])).collect();
+        assert!(mine.len() >= 2, "{}", octachrome::factory::NAMES[i]);
+        for t in mine {
+            assert!(bars.iter().flatten().any(|e| e.0 == t), "{}: track {t} plays", octachrome::factory::NAMES[i]);
+            used.insert(layout[t]);
+        }
+    }
+    assert!(used.len() >= 7, "{used:?}");
 }

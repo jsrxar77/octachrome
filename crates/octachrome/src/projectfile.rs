@@ -90,7 +90,9 @@ impl ProjectFile {
         for (t, slot) in self.instruments.iter().enumerate().take(TRACKS) {
             let current_is_bridge = h.slots[t].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name == MIDI_BRIDGE)).unwrap_or(false);
             match slot {
-                Some((name, _)) if name == MIDI_BRIDGE => {} // the running bridge stays
+                Some((name, _)) if name == MIDI_BRIDGE => {
+                    h.put_midi_out(t); // the running one, from the track that has it or from where it is kept
+                }
                 Some((name, state)) => {
                     // (an instrument that is not installed here leaves the track silent, with its name and its knobs kept)
                     let mut c = octachrome_cartridges::create(name).unwrap_or_else(|| Box::new(octachrome_cartridges::patch::Missing::new(name)));

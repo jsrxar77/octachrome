@@ -39,7 +39,7 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 - In: plays the selected track or the track of each channel, REC writes it, program changes, pitch wheel, learned controllers and the outside clock (F-M04, F-M06, F-M07). Not tried with real gear; the Linux branch of the timestamps has not been compiled.
 
 **Projects and pieces**
-- FILE: the ten factory projects (the eight styles, daybreak and horizon, 2026-12-19) and the player's six, saved, opened, named on the unit (SELECT + tap) and erased (ERASE + tap, twice). The unit starts empty.
+- FILE: the ten factory projects (the eight styles, daybreak and horizon, 2026-12-19; the eight styles made again the same day with the newest instruments, a moment of their own each and a new balance, measured and not heard on the unit yet) and the player's six, saved, opened, named on the unit (SELECT + tap) and erased (ERASE + tap, twice). The unit starts empty.
 - The eight factory pieces are whole songs in current styles: house, techno, garage, dnb, trance, amapiano, ambient and lo-fi (2026-11-18, F-F08, F-F10 to F-F18), each voiced by rendering every track alone and measuring it. Javi heard techno and found it right (2026-11-18); none of the others is recorded as heard by him.
 - What was saved under the old name OP-8 still opens (F-F19, F-F20).
 
