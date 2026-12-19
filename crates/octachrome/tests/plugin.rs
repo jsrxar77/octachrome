@@ -65,6 +65,28 @@ fn f_i03_the_midi_out_moves() {
     assert_eq!(name_of(&b, 7), None, "and no longer where it was");
 }
 
+// F-I18: the MIDI out is never lost: another instrument on its track, or a piece that does not use it, leaves it waiting, and the pad of
+// PLUG-IN (or a project that has it) brings it back.
+#[test]
+fn f_i18_the_midi_out_comes_back() {
+    let mut b = Bench::demo();
+    b.press(Button::Group(7));
+    b.press(Button::PlugIn);
+    b.tap(pad_of(8)); // the pad, over the MIDI out
+    assert_eq!(name_of(&b, 7).as_deref(), Some("pad"));
+    b.press(Button::File);
+    b.tap(pad_of(9)); // horizon, which does not have it
+    assert!((0..8).all(|t| name_of(&b, t).as_deref() != Some("MidiOutBridge")));
+    b.press(Button::Group(3));
+    b.press(Button::PlugIn);
+    b.tap(pad_of(7));
+    assert_eq!(name_of(&b, 3).as_deref(), Some("MidiOutBridge"), "{}", b.ui().plug_note);
+    b.press(Button::File);
+    b.tap(pad_of(12)); // a new empty project
+    assert_eq!(name_of(&b, 7).as_deref(), Some("MidiOutBridge"), "in its place");
+    assert_eq!(name_of(&b, 3).as_deref(), Some("resonator"));
+}
+
 // F-I04: leaving the drums turns a kit track's lanes back into notes, so nothing is lost.
 #[test]
 fn f_i04_leaving_the_drums_keeps_the_pattern() {
@@ -131,8 +153,8 @@ fn f_i06_the_granular_plays_a_cloud_from_a_step() {
 }
 
 // F-I07: the standard tracks hold the eight instruments in the order of PLUG-IN, from the most guttural to the most refined, with the MIDI out
-// last: A drums, B KickSyn, C FmBass, D resonator, E sampler, F granular, G macro, H MIDI out. The unit starts so, and so does every project
-// that comes with it and a new empty one.
+// last: A drums, B KickSyn, C FmBass, D resonator, E sampler, F granular, G macro, H MIDI out. The unit starts so, and so does a new empty
+// project; the pieces that come with it keep the first four and have what they need on the others (`factory::layout`).
 #[test]
 fn f_i07_the_standard_tracks_hold_the_eight_instruments_in_order() {
     let order = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge"];
@@ -151,7 +173,11 @@ fn f_i07_the_standard_tracks_hold_the_eight_instruments_in_order() {
         b.press(Button::File);
         b.tap(pad_of(slot));
         b.run_ms(50);
-        check(&b, &format!("factory project {slot}"));
+        let layout = octachrome::factory::layout(slot);
+        assert_eq!(layout[..4], order[..4], "factory project {slot}");
+        for (t, name) in layout.iter().enumerate() {
+            assert_eq!(b.instrument(t).as_deref(), Some(*name), "factory project {slot}: track {t}");
+        }
     }
     b.press(Button::File);
     b.tap(pad_of(10)); // an empty place of the player's: a new empty project

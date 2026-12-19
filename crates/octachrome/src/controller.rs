@@ -1474,14 +1474,9 @@ impl Controller {
         if current.map(|i| i.name).as_deref() != Some(name) {
             if name == "MidiOutBridge" {
                 // move the running bridge here
-                let from = (0..TRACKS).find(|&t| h.slots[t].as_ref().is_some_and(|c| c.lock().is_ok_and(|c| c.info().name == name)));
-                let Some(from) = from else {
+                if !h.put_midi_out(track) {
                     return Err("no MIDI out is running".into());
-                };
-                let bridge = h.slots[from].take();
-                h.send(EngineCommand::LoadCartridge { track: from as u8, cartridge: None });
-                h.slots[track] = bridge.clone();
-                h.send(EngineCommand::LoadCartridge { track: track as u8, cartridge: bridge });
+                }
             } else if let Some(c) = octachrome_cartridges::create(name) {
                 h.load_cartridge(track, c);
             }

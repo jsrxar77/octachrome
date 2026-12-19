@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Changed
+- The eight songs in eight styles are made again. Each keeps its style and has the newest instruments, other chords in its last part, bars that change, and a moment of its own: a choir that opens the drop of house, an acid that opens until it screams in techno, a chopped voice that answers the bass in garage, strings alone before the drop of dnb, a supersaw and a last drop a tone higher in trance, a flute over the log drum in amapiano, a choir from nothing in ambient, a clarinet in lo-fi. The balance is new: the kick covered the melodies.
 - **daybreak** is composed again from the first bar: 76 bars at 126, every note in key (the first version put minor chords over major ones, which is why it sounded out of tune), a sung melody, a choir that opens in the breakdown, patterns that hardly repeat and a last chorus a tone higher.
 - The pad stays in tune: DETUNE reaches 65 cents instead of almost two semitones, and its filter opens with the note.
 - The riser is in key: TONE is two sawtooths at the note you play, and a sweep keeps the path it started with.
@@ -15,6 +16,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - The pad, voice and keys are louder and acid is softer, so that the new instruments sit at the level of the older ones (found by playing them from KEYBOARD on the bench).
 
 ### Fixed
+- The MIDI out is never lost: opening a piece that does not use it, or putting another instrument on its track, left the program without it until it was started again.
 - The drawings of pad, acid, keys, voice, riser, poly, wind and bow use the colours of the knobs that move them (5 to 8); they had the colours of knobs 1 to 4.
 - ERASE is lit in FILE, BROWSER, PATTERN, SCENE and ARRANGER, where it already worked.
 - A project whose instrument does not exist no longer leaves on the track the instrument that was there before.
