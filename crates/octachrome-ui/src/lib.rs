@@ -17,6 +17,7 @@
 
 mod anim;
 mod files;
+pub mod icons;
 mod left;
 mod mixer;
 mod naming;
@@ -192,6 +193,8 @@ pub struct UiState {
     /// rows are the factory instruments), and the one the selected track has now.
     pub plugs: Vec<(String, bool)>,
     pub plug_current: Option<usize>,
+    /// The instrument of each track (the name the registry knows; empty when there is none), for the views that show their icons.
+    pub inst: [String; 8],
     pub plug_note: String,
     /// What just happened in PATTERN.
     pub pattern_note: String,

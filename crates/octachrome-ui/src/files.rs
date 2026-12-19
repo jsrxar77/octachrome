@@ -15,7 +15,18 @@ use crate::nav::{CELL_H, CELL_W, GAP};
 pub(crate) fn bar(fb: &mut FrameBuffer480x272, title: &str) {
     let t = theme();
     fill_circle(fb, 16.0, 15.0, 6.0, t.fg);
-    text_v(fb, title, 30, 15, FontSize::Large, t.fg, Align::Left, VAlign::Middle);
+    bar_text(fb, title, 30)
+}
+
+/// The same, with the icon of an instrument in the colour of its track in place of the dot.
+fn bar_of(fb: &mut FrameBuffer480x272, title: &str, inst: &str, track: usize) {
+    crate::icons::draw(fb, inst, 18.0, 15.0, 20.0, crate::theme::track_color(track));
+    bar_text(fb, title, 36)
+}
+
+fn bar_text(fb: &mut FrameBuffer480x272, title: &str, x: i32) {
+    let t = theme();
+    text_v(fb, title, x, 15, FontSize::Large, t.fg, Align::Left, VAlign::Middle);
 }
 
 /// The projects that come with it (the first places of FILE; `octachrome::factory::COUNT` says the same, and a test checks it).
@@ -31,8 +42,27 @@ pub fn pick_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineSt
     pick_left_rows(fb, ui, st, title, cells, last, 8)
 }
 
+/// PLUG-IN: the sixteen instruments, each with its icon and its name. All of them come with the machine.
+pub fn instruments_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus) {
+    grid(fb, ui, st, "instruments", &ui.plugs, ui.plug_current, 16, true);
+}
+
+/// BROWSER: the presets of the selected track's instrument, under its icon.
+pub fn presets_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus) {
+    grid(fb, ui, st, if ui.shift { "save preset" } else { "presets" }, &ui.browse, ui.browse_last, 8, false);
+    if crate::icons::has(&ui.browse_inst) {
+        fb.fill_rect(0, 0, 300, 30, theme().bg);
+        bar_of(fb, if ui.shift { "save preset" } else { "presets" }, &ui.browse_inst, ui.track);
+    }
+}
+
 /// The same, with the first two rows told apart from the rest (what comes with the machine) or not.
 pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, title: &str, cells: &[(String, bool)], last: Option<usize>, factory_rows: usize) {
+    grid(fb, ui, st, title, cells, last, factory_rows, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn grid(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &EngineStatus, title: &str, cells: &[(String, bool)], last: Option<usize>, factory_rows: usize, icons: bool) {
     let t = theme();
     fb.clear(t.bg);
     bar(fb, title);
@@ -69,6 +99,10 @@ pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &Eng
                 text_v(fb, a, (x + CELL_W / 2.0) as i32, (y + 14.0) as i32, FontSize::Medium, ink, Align::Center, VAlign::Middle);
                 text_v(fb, b, (x + CELL_W / 2.0) as i32, (y + 30.0) as i32, FontSize::Small, if marked { ink } else { t.dim }, Align::Center, VAlign::Middle);
             }
+            None if icons => {
+                crate::icons::draw(fb, &label, x + 20.0, y + CELL_H / 2.0, 22.0, ink);
+                text_v(fb, &crate::icons::label(&label), (x + 37.0) as i32, (y + CELL_H / 2.0) as i32, FontSize::Medium, ink, Align::Left, VAlign::Middle);
+            }
             None => {
                 text_v(fb, &label, (x + CELL_W / 2.0) as i32, (y + CELL_H / 2.0) as i32, FontSize::Medium, ink, Align::Center, VAlign::Middle);
             }
@@ -81,6 +115,16 @@ pub fn pick_left_rows(fb: &mut FrameBuffer480x272, ui: &crate::UiState, st: &Eng
 
 pub fn draw_right(fb: &mut FrameBuffer480x272, ui: &crate::UiState) {
     pick_right(fb, "projects", &[("tap a pad", "opens it"), ("shift + tap", "saves into your slots"), ("erase + tap twice", "erases one of yours")], &ui.file_note);
+}
+
+/// The right screen of BROWSER: the instrument whose presets they are, with its icon.
+pub fn presets_right(fb: &mut FrameBuffer480x272, ui: &crate::UiState) {
+    let inst = &ui.browse_inst;
+    pick_right(fb, &format!("browser · {}", crate::icons::label(inst)), &[("tap a pad", "loads that preset"), ("shift + tap", "saves the knobs into your presets"), ("erase + tap twice", "erases one of yours")], &ui.browse_note);
+    if crate::icons::has(inst) {
+        fb.fill_rect(0, 0, 480, 30, theme().bg);
+        bar_of(fb, &format!("browser · {}", crate::icons::label(inst)), inst, ui.track);
+    }
 }
 
 /// The right screen of a picker: its title, what the pads do, and what just happened.

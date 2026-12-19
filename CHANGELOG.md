@@ -18,6 +18,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 - PLAY could light up and not move: after the audio device reset, the stream could stay open and dead with no error. Octachrome now notices within two seconds and opens it again.
 
 ### Added
+- Every instrument has an icon, its own drawing made small, with its name in PLUG-IN, in the header of the instrument, in BROWSER, beside the track's letter in MIXER and in the mix, and in the manual, the home page and the twin. All are drawn from one text (`crates/octachrome-ui/icons.txt`).
 - Three new instruments that fill the sixteen places of PLUG-IN, each with eight presets and its explanation in the manual: **poly** (a warm analogue synthesiser, six notes), **wind** (a blown tube, from a flute to a clarinet, with slurs) and **bow** (bowed strings, from a cello to a violin, one player or a section).
 - A ninth project that comes with it, **daybreak**: a whole song of almost two and a half minutes made only with the new instruments (acid, keys, pad, voice and riser, over the kit). It takes the first place of the bottom row of FILE, so the player's places are now seven (the tenth to the sixteenth pad). The twin plays it too.
 - A live-play level test for the extra instruments (F-I10).

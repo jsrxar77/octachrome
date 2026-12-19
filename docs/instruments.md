@@ -37,6 +37,8 @@ In three stages, from the simplest to the most open:
 | **2. Separate package** (decided 2026-12-18: not for now, instruments are added in code) | The instrument is compiled as a library (`.so` on the Pi, `.dylib` on Mac) and copied to a `cartridges/` folder. Octachrome loads it at start-up | Anyone who programs, without touching Octachrome | ○ |
 | **3. Without compiling** | Instruments described in a patch language (for example Faust or a format of our own) that Octachrome converts | People who design sound but do not program | ○ (to investigate) |
 
+**Its icon:** a new instrument brings a line in `crates/octachrome-ui/icons.txt` (and in the copy of the twin): its own drawing in three or four strokes ([design.md §2.7](design.md)).
+
 **Drawing kit:** `octachrome-gfx` already has what the drawings need (smoothed circles, arcs, lines and boxes, the Jost typeface, theme and per-knob colours). Later a small library of reusable drawings is added: oscilloscope, envelope, polar waveform, keyboard, waves. That way a new instrument looks good without designing everything from scratch.
 
 ## 4. Initial set and candidates

@@ -127,8 +127,12 @@ pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &crate::UiState, p: &Project, 
         // the letter of the track, in its colour
         text_v(fb, TRACK_NAMES[i], cx as i32 - 14, 62, FontSize::Value, track_color(i), Align::Center, VAlign::Middle);
         let muted = st.muted(i, track.muted);
+        // the icon of its instrument, beside the letter
+        if !ui.inst[i].is_empty() {
+            crate::icons::draw(fb, &ui.inst[i], cx + 12.0, 61.0, 20.0, if muted { t.dim } else { track_color(i) });
+        }
         if muted {
-            text_v(fb, "mute", cx as i32 + 8, 62, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
+            text_v(fb, "mute", cx as i32 + 14, 86, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
         }
         // the fader: a rounded slot with the level filled from below
         let (fx, fy, fw, fh) = (cx - 9.0, 78.0, 18.0, 96.0);

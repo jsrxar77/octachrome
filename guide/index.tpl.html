@@ -194,7 +194,7 @@ a.btn:hover{border-color:var(--acc);color:var(--acc)}a.btn.main{border-color:var
 
 <section id="s5">
   <h2>Instruments</h2>
-  <p class="lead">At most eight knobs. A drawing that shows the sound. A MIDI out drives an outside synth, and a granular instrument is coming.</p>
+  <p class="lead">At most eight knobs. A drawing that shows the sound. Sixteen of them, each with its icon, and one is a MIDI out for an outside synth.</p>
   <div class="cards" id="cards"></div>
 </section>
 
@@ -374,19 +374,22 @@ const INST = [
   { n: "acid", k: 8, s: "A squelchy mono bass and lead with a resonant filter, accent and slide.", d: (c, t, w, h) => { c.beginPath(); for (let x = 0; x < w; x++) { const u = x / w * 3, p = u % 1, y = h / 2 - (2 * p - 1) * h * .3 * (0.45 + 0.55 * Math.exp(-p * 3) * (0.6 + 0.4 * Math.sin(t * 2))); x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } },
   { n: "keys", k: 8, s: "A drawbar organ and an electric piano with tines, eight notes at once.", d: (c, t, w, h) => { for (let i = 0; i < 9; i++) { const x = 22 + i * 40, bh = h * (0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.7))); c.fillRect(x, h - bh - 6, 22, bh); } } },
   { n: "voice", k: 8, s: "A singing voice of vowels, from a to u, alone or as a small choir.", d: (c, t, w, h) => { const open = 0.5 + 0.5 * Math.sin(t * 1.2); c.beginPath(); c.ellipse(w / 2, h / 2, 40 + 30 * (1 - open), 8 + 34 * open, 0, 0, 6.3); c.stroke(); } },
-  { n: "riser", k: 3, s: "A one-shot sweep of noise to build up a drop or leave one behind.", d: (c, t, w, h) => { c.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40; const x = w * 0.15 + u * w * 0.7, y = h * 0.8 - u * u * h * 0.6; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } },
+  { n: "riser", k: 8, s: "A one-shot sweep of noise to build up a drop or leave one behind.", d: (c, t, w, h) => { c.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40; const x = w * 0.15 + u * w * 0.7, y = h * 0.8 - u * u * h * 0.6; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } },
   { n: "poly", k: 8, s: "A warm analogue synthesiser, six notes at once: brass, soft chords, round arpeggios.", d: (c, t, w, h) => { const m = .5 + .5 * Math.sin(t * .7); c.beginPath(); for (let x = 0; x <= w; x += 2) { const u = x / w * 4 + t * .3, a = u % 1, b = (u + .4) % 1, y = h / 2 - ((2 * a - 1) * (1 - m) + 2 * (a - b) * m * .8) * h * .32; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } },
   { n: "wind", k: 8, s: "A blown tube, from a flute to a clarinet, with its air and its vibrato.", d: (c, t, w, h) => { c.strokeRect(50, h * .3, w - 100, h * .4); c.beginPath(); for (let x = 54; x <= w - 54; x += 2) { const u = (x - 54) / (w - 108), y = h / 2 - (Math.sin(u * 6.28) + .4 * Math.sin(u * 12.56)) * Math.sin(t * 3) * h * .12; x > 54 ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } },
   { n: "bow", k: 8, s: "Bowed strings, from a cello to a violin, one player or a section.", d: (c, t, w, h) => { const u = t * .5 % 1, x = u < .5 ? u * 2 : 2 - u * 2, y = h / 2 + (u < .5 ? -1 : 1) * 4 * x * (1 - x) * h * .3, b = 90, s = Math.sin(t * 1.1) * 10; c.beginPath(); c.moveTo(24, h / 2); c.lineTo(24 + x * (w - 48), y); c.lineTo(w - 24, h / 2); c.stroke(); c.beginPath(); c.moveTo(b - 5, 14 + s); c.lineTo(b + 5, h - 14 + s); c.stroke(); } },
+  { n: "granular", k: 8, s: "Plays a sound as a cloud of tiny grains, frozen or moving.", d: (c, t, w, h) => { c.fillStyle = c.strokeStyle; for (let i = 0; i < 40; i++) { const a = i * 2.4 + t * .2, r = Math.sqrt(i / 40) * h * .42; c.globalAlpha = .35 + .65 * Math.abs(Math.sin(t + i)); c.beginPath(); c.arc(w / 2 + Math.cos(a) * r * 2.2, h / 2 + Math.sin(a) * r, 2 + i % 4, 0, 7); c.fill(); } c.globalAlpha = 1; } },
+  { n: "midi out", k: 4, s: "Sends the track's notes to an outside synth through the MIDI connector.", d: (c, t, w, h) => { c.beginPath(); c.arc(h / 2, h / 2, h * .4, 0, 7); c.stroke(); c.beginPath(); c.moveTo(h * .9, h / 2); c.lineTo(w, h / 2); c.stroke(); c.fillStyle = c.strokeStyle; for (let i = 0; i < 5; i++) { const a = Math.PI * (1 + i / 4); c.beginPath(); c.arc(h / 2 + Math.cos(a) * h * .25, h / 2 + Math.sin(a) * h * .25, 4, 0, 7); c.fill(); } c.beginPath(); c.arc(h * .9 + (w - h * .9) * (t * .5 % 1), h / 2, 8, 0, 7); c.fill(); } },
   { n: "macro", k: 8, s: "Twenty-four synthesis engines in one, from analogue waves to voices.", d: (c, t, w, h) => { c.beginPath(); for (let a = 0; a <= 6.3; a += .05) { const r = (h * .3) * (1 + .4 * Math.sin(a * 5 + t * 2)); const x = w / 2 + Math.cos(a) * r * 1.4, y = h / 2 + Math.sin(a) * r; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); c.stroke(); } },
 ];
+const ICONS = __ICONS__;
 const cards = $("#cards"); const icv = [];
 INST.forEach((it, i) => {
-  const c = el("div", { class: "card" }, `<canvas width="400" height="120"></canvas><h3>${it.n}</h3><p>${it.s || ""}</p><div class="knobs">${Array.from({ length: it.k }, (_, j) => `<b style="--c:var(--k${j + 1})"></b>`).join("")}</div>`);
+  const c = el("div", { class: "card" }, `<canvas width="400" height="120"></canvas><h3>${ICONS[it.n.toLowerCase()] || ""}${it.n}</h3><p>${it.s || ""}</p><div class="knobs">${Array.from({ length: it.k }, (_, j) => `<b style="--c:var(--k${j + 1})"></b>`).join("")}</div>`);
   cards.append(c); icv.push(c.querySelector("canvas"));
 });
 function drawCards(ms) {
-  icv.forEach((cv, i) => { const c = cv.getContext("2d"); c.clearRect(0, 0, 400, 120); c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--k" + (i * 3 % 8 + 1)); INST[i].d(c, ms / 1000, 400, 120); });
+  icv.forEach((cv, i) => { const c = cv.getContext("2d"); c.clearRect(0, 0, 400, 120); c.lineWidth = 3; c.lineJoin = "round"; c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--k" + (i * 3 % 8 + 1)); c.fillStyle = c.strokeStyle; INST[i].d(c, ms / 1000, 400, 120); });
   requestAnimationFrame(drawCards);
 }
 requestAnimationFrame(drawCards);

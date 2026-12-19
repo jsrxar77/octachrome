@@ -58,7 +58,7 @@ Communication between the control thread and the audio thread is **lock-free** (
 | `octachrome-plaits` | The macro oscillator from Plaits in C++, vendored **unchanged** (`vendor/`, eurorack f4cfa76 and stmlib d18def8), built with `cc` (`build.rs`, `-DTEST -include cstdio`) behind a C shim (`src/shim.cc`). 24 engines | – |
 | `octachrome-cartridges` | KickSyn, FmBass, MidiOutBridge, **macro** (`macro_osc.rs`) and **drums** (`drums.rs`) and **resonator** (`resonator.rs`). The list is in `builtin_names()` / `create()` of `lib.rs`, which also holds the contract tests every instrument must pass | cartridge, plaits |
 | `octachrome-hw` | `ControlSurface`, `ControlEvent`, `Button`, `LedFrame`, `MockSurface`, the MK3 protocol as pure functions, USB transport (feature `mk3`: hidapi or hidraw, plus nusb) | gfx |
-| `octachrome-ui` | Left and right screen layouts, `UiState`, `Mode`, footer and touch overlay, animation | gfx, seq, engine |
+| `octachrome-ui` | Left and right screen layouts, the icons of the instruments (`icons.txt`, read by `icons.rs`, the twin and the site), `UiState`, `Mode`, footer and touch overlay, animation | gfx, seq, engine |
 | `octachrome` | Binary and library: `App`, `Controller`, `demo`, `script`, `bench`, `settings`, cpal audio (with its keeper), MIDI, `sim`, `hw-test`, `usb-reset` | everything |
 
 Rule: the sequencer and the cartridges do not depend on any driver. Hardware enters only through `octachrome-hw` and the binary.
