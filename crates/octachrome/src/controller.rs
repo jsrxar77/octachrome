@@ -126,7 +126,7 @@ fn stamp_of(path: &std::path::Path) -> Option<SampleStamp> {
 /// The instruments in the order of the PLUG-IN pads: the factory eight (the top two rows), from the most guttural to the most refined,
 /// and then the first of the player's eight places, which comes with the pad already in it (2026-12-18). The name shown, the name the
 /// registry knows, and whether it exists yet.
-pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 10] = [
+pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 11] = [
     ("drums", "drums", true),
     ("KickSyn", "KickSyn", true),
     ("FmBass", "FmBass", true),
@@ -137,6 +137,7 @@ pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 10] = [
     ("midi out", "MidiOutBridge", true),
     ("pad", "pad", true),
     ("acid", "acid", true),
+    ("keys", "keys", true),
 ];
 
 /// The notes of a chord, ascending from its root in the octave below middle C (C3 = 48).

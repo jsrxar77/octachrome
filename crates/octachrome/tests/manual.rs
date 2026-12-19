@@ -872,8 +872,8 @@ fn recipe_22_settings_audio_midi_and_light() {
 #[test]
 fn the_pictures_of_the_instruments() {
     let _one_at_a_time = serial();
-    let names = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge", "pad", "acid"];
-    let files = ["drums", "kicksyn", "fmbass", "resonator", "sampler", "granular", "macro", "midiout", "pad", "acid"];
+    let names = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge", "pad", "acid", "keys"];
+    let files = ["drums", "kicksyn", "fmbass", "resonator", "sampler", "granular", "macro", "midiout", "pad", "acid", "keys"];
     for (slot, (name, file)) in names.iter().zip(files).enumerate() {
         let mut b = Bench::empty();
         b.press(Button::Group(5));
