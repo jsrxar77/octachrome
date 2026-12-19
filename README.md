@@ -106,7 +106,7 @@ They open from FILE (the first nine pads) and play by themselves from PLAY, with
 | 6 | **amapiano** | 113 | The kick synth tuned to a note as the log drum, shakers, a jazzy piano |
 | 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, a heartbeat, nothing hits hard |
 | 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano that comes in after the beat, a guitar phrase |
-| 9 | **daybreak** | 124 | A melodic build-and-drop song made only with the new instruments: acid bass, organ, pad, choir and a riser that lands on the drop, over the kit |
+| 9 | **daybreak** | 126 | A melodic song made only with the new instruments: a voice that sings the tune, a choir that opens in the breakdown, tines, an arpeggio, an acid line, and a last chorus a tone higher |
 
 Screenshots of the simulator (step, inspector, Brain, Punch FX, end), generated with `octachrome sim`:
 

@@ -24,6 +24,8 @@ pub const VOWELS: [[f32; 3]; 5] = [[800.0, 1150.0, 2900.0], [400.0, 1600.0, 2700
 /// How loud each formant is next to the first, and how narrow: the quality factor of each band-pass.
 const GAINS: [f32; 3] = [1.0, 0.8, 0.5];
 const QS: [f32; 3] = [8.0, 10.0, 12.0];
+/// The first formant of each voice is worked out once every this many samples.
+const CONTROL: usize = 16;
 
 const PARAMS: [ParamDescriptor; 4] = [
     ParamDescriptor::new("VOWEL", 0.0, ParamUnit::Percent),
@@ -89,11 +91,13 @@ struct Voice {
     phase: [f32; 2],
     vib: f32,
     bands: [Band; 3],
+    /// The first formant of this voice, as the coefficients of its band: never below the note (see `process`).
+    first: (f32, f32, f32, f32),
 }
 
 impl Voice {
     fn idle() -> Self {
-        Self { note: 0, velocity: 1.0, held: false, age: 0, env: Adsr::new(40.0, 100.0, 1.0, 300.0), phase: [0.0; 2], vib: 0.0, bands: [Band::default(); 3] }
+        Self { note: 0, velocity: 1.0, held: false, age: 0, env: Adsr::new(40.0, 100.0, 1.0, 300.0), phase: [0.0; 2], vib: 0.0, bands: [Band::default(); 3], first: (0.0, 0.0, 0.0, 0.0) }
     }
 }
 
@@ -200,6 +204,13 @@ impl InstrumentCartridge for VoiceSynth {
             let (mut sl, mut sr) = (0.0f32, 0.0f32);
             let hiss = self.noise();
             for (n, v) in self.voices.iter_mut().enumerate().filter(|(_, v)| v.env.is_active()) {
+                if i % CONTROL == 0 || v.first.3 == 0.0 {
+                    // a singer on a high note opens the mouth until the first formant is at the note: below it there is nothing to sound
+                    let hz = (midi_to_hz(v.note as f32) * self.bend).max(fm[0]).min(SAMPLE_RATE * 0.45);
+                    let (g, kk) = ((PI * hz / SAMPLE_RATE).tan(), 1.0 / QS[0]);
+                    let a1 = 1.0 / (1.0 + g * (g + kk));
+                    v.first = (a1, g * a1, g * g * a1, kk);
+                }
                 let amp = v.env.next() * (0.5 + 0.5 * v.velocity);
                 v.vib = (v.vib + 5.5 / SAMPLE_RATE).fract();
                 let hz = midi_to_hz(v.note as f32) * self.bend * (1.0 + vib_depth * (v.vib * TAU).sin());
@@ -214,7 +225,7 @@ impl InstrumentCartridge for VoiceSynth {
                 let x = src * (1.0 - 0.6 * breath) + hiss * breath * 0.9;
                 let mut y = 0.0;
                 for k in 0..3 {
-                    let (a1, a2, a3, kk) = co[k];
+                    let (a1, a2, a3, kk) = if k == 0 { v.first } else { co[k] };
                     y += v.bands[k].run(x, a1, a2, a3, kk) * GAINS[k];
                 }
                 let y = y * amp;

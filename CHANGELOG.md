@@ -7,10 +7,15 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Changed
+- **daybreak** is composed again from the first bar: 76 bars at 126, every note in key (the first version put minor chords over major ones, which is why it sounded out of tune), a sung melody, a choir that opens in the breakdown, patterns that hardly repeat and a last chorus a tone higher.
+- The pad stays in tune: DETUNE reaches 65 cents instead of almost two semitones, and its filter opens with the note.
+- The riser is in key: TONE is two sawtooths at the note you play, and a sweep keeps the path it started with.
+- The voice keeps its body on high notes: the first formant goes up to the note.
+- An LFO that follows the tempo begins its cycle when the music starts.
 - The pad, voice and keys are louder and acid is softer, so that the new instruments sit at the level of the older ones (found by playing them from KEYBOARD on the bench).
 
 ### Added
-- A ninth project that comes with it, **daybreak**: a whole song of about two minutes made only with the new instruments (acid, keys, pad, voice and riser, over the kit). It takes the first place of the bottom row of FILE, so the player's places are now seven (the tenth to the sixteenth pad). The twin plays it too.
+- A ninth project that comes with it, **daybreak**: a whole song of almost two and a half minutes made only with the new instruments (acid, keys, pad, voice and riser, over the kit). It takes the first place of the bottom row of FILE, so the player's places are now seven (the tenth to the sixteenth pad). The twin plays it too.
 - A live-play level test for the extra instruments (F-I10).
 - A new instrument, riser: a one-shot sweep of noise, a rise or a fall with an impact, in the thirteenth place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, voice: a formant voice that sings vowels, four notes, in the twelfth place of PLUG-IN, with eight presets and its explanation in the manual.
