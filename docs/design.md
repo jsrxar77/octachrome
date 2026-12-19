@@ -226,7 +226,7 @@ FILE is a main mode like settings: both screens, no footer, no strip. **Left:** 
 
 ### Instruments view (PLUG-IN)
 
-Like FILE (above): both screens, no footer, no strip. **Left:** the sixteen places as the pads are, with the same cells; the top two rows are the factory instruments in the order of [instruments.md §7](instruments.md), the instrument of the selected track has the 2 px `fg` outline, one that is not built yet has an outline only, and the bottom two rows are the places for installed instruments (`empty`). **Right:** `plug-in`, what a tap does, and what just happened. The pad LEDs are white: level 3 for the track's instrument, 2 for the others that can be chosen, off for the rest.
+Like FILE (above): both screens, no footer, no strip. **Left:** the sixteen places as the pads are, with the same cells; the top two rows are the factory instruments in the order of [instruments.md §7](instruments.md), the instrument of the selected track has the 2 px `fg` outline, and the bottom two rows are the eight instruments that came after (pad, acid, keys, voice, riser, poly, wind, bow). **Right:** `plug-in`, what a tap does, and what just happened. The pad LEDs are white: level 3 for the track's instrument, 2 for the others that can be chosen, off for the rest.
 
 ### Patterns view (PATTERN)
 

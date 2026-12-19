@@ -13,7 +13,7 @@ fn name_of(b: &Bench, track: usize) -> Option<String> {
 }
 
 // F-I01: PLUG-IN shows the sixteen places on both screens (the factory instruments from the most guttural to the most refined,
-// then eight for installed ones), the selected track's instrument is marked, and a pad puts that instrument on the track.
+// then the eight that came after), the selected track's instrument is marked, and a pad puts that instrument on the track.
 #[test]
 fn f_i01_a_pad_puts_the_instrument_on_the_track() {
     let mut b = Bench::demo();
@@ -25,7 +25,7 @@ fn f_i01_a_pad_puts_the_instrument_on_the_track() {
     let n = octachrome::controller::FACTORY_INSTRUMENTS.len();
     assert_eq!(b.ui().plugs[8], ("pad".to_string(), true), "the first place of the player's row comes with the pad in it");
     assert!(b.ui().plugs[8..n].iter().all(|p| p.1 && !p.0.is_empty()), "the instruments that come after the eight are built");
-    assert!(b.ui().plugs[n..].iter().all(|p| !p.1 && p.0.is_empty()), "the other places for installed ones are empty");
+    assert_eq!(n, 16, "every pad has an instrument");
     b.tap(pad_of(0)); // drums
     assert_eq!(b.ui().main, Main::Instrument, "choosing goes back to composing");
     assert_eq!(name_of(&b, 3).as_deref(), Some("drums"));
@@ -39,17 +39,18 @@ fn f_i01_a_pad_puts_the_instrument_on_the_track() {
     assert_eq!(b.ui().main, Main::Instrument, "PLUG-IN again leaves");
 }
 
-// F-I02: an empty place says so and changes nothing.
+// F-I02: the sixteen places have sixteen different instruments, up to the last pad.
 #[test]
-fn f_i02_empty_places_change_nothing() {
+fn f_i02_the_sixteen_places_are_full() {
     let mut b = Bench::demo();
     b.press(Button::Group(3));
     b.press(Button::PlugIn);
-    b.tap(pad_of(15)); // an empty place (the last)
-    assert!(b.ui().plug_note.starts_with("empty"));
-    assert_eq!(b.ui().main, Main::Plugin);
-    assert_eq!(name_of(&b, 3).as_deref(), Some("resonator"));
-    assert!(b.ui().plugs[..8].iter().all(|p| p.1), "all eight factory instruments are built");
+    assert!(b.ui().plugs.iter().all(|p| p.1 && !p.0.is_empty()), "all of them are built");
+    let names: std::collections::HashSet<_> = b.ui().plugs.iter().map(|p| p.0.clone()).collect();
+    assert_eq!(names.len(), 16);
+    b.tap(pad_of(15));
+    assert_eq!(b.ui().main, Main::Instrument);
+    assert_eq!(name_of(&b, 3).as_deref(), Some("bow"));
 }
 
 // F-I03: the MIDI out is one bridge that owns the MIDI queue: choosing it moves it from the track that has it.
