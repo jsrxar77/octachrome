@@ -186,7 +186,7 @@ impl InstrumentCartridge for SuperPad {
             let a = (p + 1.0) * PI / 4.0;
             (a.cos(), a.sin())
         });
-        let level = self.values[7] * 0.2;
+        let level = self.values[7] * 0.5;
         let (attack, release) = (self.val(4), self.val(5));
         for v in self.voices.iter_mut() {
             v.env.attack_ms = attack;

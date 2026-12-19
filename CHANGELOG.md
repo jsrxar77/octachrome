@@ -6,7 +6,11 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+### Changed
+- The pad, voice and keys are louder and acid is softer, so that the new instruments sit at the level of the older ones (found by playing them from KEYBOARD on the bench).
+
 ### Added
+- A live-play level test for the extra instruments (F-I10).
 - A new instrument, riser: a one-shot sweep of noise, a rise or a fall with an impact, in the thirteenth place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, voice: a formant voice that sings vowels, four notes, in the twelfth place of PLUG-IN, with eight presets and its explanation in the manual.
 - A new instrument, keys: a drawbar organ and an electric piano with tines, eight notes, in the eleventh place of PLUG-IN, with eight presets and its explanation in the manual.

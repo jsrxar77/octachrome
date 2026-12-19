@@ -216,7 +216,7 @@ impl InstrumentCartridge for Acid {
                 self.phase = (p + dt).fract();
                 let y = self.f2.low_pass(self.f1.low_pass(raw, a1, a2, a3), b1, b2, b3);
                 let loud = (0.6 + 0.4 * self.velocity) * if self.accent { 1.0 + 0.4 * accent_amount } else { 1.0 };
-                (y * 1.4 * gate * loud * level).tanh()
+                (y * 0.8 * gate * loud * level).tanh()
             } else {
                 // the filter keeps its state while nothing sounds, and it is let go to exact silence
                 self.f1 = Svf::default();
