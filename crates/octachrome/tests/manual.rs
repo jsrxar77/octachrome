@@ -866,3 +866,32 @@ fn recipe_22_settings_audio_midi_and_light() {
     b.press(Button::Screen(1));
     b.press(Button::ChannelMidi);
 }
+
+// F-G04: the pictures of the instruments (the manual's "The instruments"): each one is put on a track from PLUG-IN, plays a step, and
+// both of its pages are saved, so that the picture shown is the real screen. Each one must also make a sound.
+#[test]
+fn the_pictures_of_the_instruments() {
+    let _one_at_a_time = serial();
+    let names = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge", "pad"];
+    let files = ["drums", "kicksyn", "fmbass", "resonator", "sampler", "granular", "macro", "midiout", "pad"];
+    for (slot, (name, file)) in names.iter().zip(files).enumerate() {
+        let mut b = Bench::empty();
+        b.press(Button::Group(5));
+        b.press(Button::PlugIn);
+        b.tap(pad(slot as u8 + 1));
+        if *name == "MidiOutBridge" {
+            b.press(Button::Group(5)); // the bridge moved here from its own track
+        }
+        assert_eq!(b.instrument(5).as_deref(), Some(*name), "{name} is on the track");
+        b.tap(pad(1));
+        b.press(Button::Play);
+        b.run_ms(1500);
+        if *name != "MidiOutBridge" {
+            assert!(b.rms_db(b.now_ms() - 1500, b.now_ms()) > -60.0, "{name} makes a sound");
+        }
+        b.capture(&format!("i-{file}-sound"));
+        b.press(Button::Screen(6));
+        b.run_ms(200);
+        b.capture(&format!("i-{file}-shape"));
+    }
+}
