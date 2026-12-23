@@ -6,7 +6,9 @@
 //!   services (or unload the agent) before running Octachrome.
 //! * HID: on Linux, `/dev/hidrawN` read/written directly (no C library). On
 //!   macOS, through IOKit via `hidapi`, because the OS keeps its own driver
-//!   on HID interfaces.
+//!   on HID interfaces. On Android there is no hidraw: the app gets a USB
+//!   connection from the system, and both interfaces are claimed on it
+//!   (`Mk3Surface::open_fd`).
 
 use super::{display::DisplayLink, power, protocol::*, DISPLAY_INTERFACE, PRODUCT_ID, VENDOR_ID};
 use crate::{
@@ -37,8 +39,23 @@ impl Mk3Surface {
     /// Open the first MK3 found. Screens are optional: if interface 5 can't
     /// be claimed the surface still works for input and LEDs and reports why.
     pub fn open() -> HwResult<(Self, Option<HwError>)> {
-        let hid = hid::HidPort::open()?;
-        let (display, display_err) = match open_display() {
+        Ok(Self::new(hid::HidPort::open()?, open_display()))
+    }
+
+    /// Open the MK3 on a USB connection the system already opened (Android gives it once the
+    /// player allows it). The descriptor is this surface's own: pass a duplicate.
+    #[cfg(target_os = "android")]
+    pub fn open_fd(fd: std::os::fd::OwnedFd) -> HwResult<(Self, Option<HwError>)> {
+        let dev = nusb::Device::from_fd(fd).map_err(|e| err("wrapping the USB connection", e))?;
+        let hid = hid::HidPort::claim(&dev)?;
+        let display = dev
+            .detach_and_claim_interface(DISPLAY_INTERFACE)
+            .map_err(|e| err("claiming display interface 5", e));
+        Ok(Self::new(hid, display))
+    }
+
+    fn new(hid: hid::HidPort, display: HwResult<nusb::Interface>) -> (Self, Option<HwError>) {
+        let (display, display_err) = match display {
             Ok(iface) => (Some(DisplayLink::start(iface)), None),
             Err(e) => (None, Some(e)),
         };
@@ -56,7 +73,7 @@ impl Mk3Surface {
             base_power: power,
             power_note,
         };
-        Ok((s, display_err))
+        (s, display_err)
     }
 
     /// The limits for the supply the host gives this MK3.
@@ -320,6 +337,78 @@ mod hid {
         pub fn send_feature(&mut self, report: &[u8]) -> HwResult<()> {
             self.dev
                 .send_feature_report(report)
+                .map_err(|e| err("HID feature report", e))
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+mod hid {
+    use super::err;
+    use crate::{mk3::HID_INTERFACE, HwError, HwResult};
+    use futures_lite::future::{block_on, poll_once};
+    use nusb::transfer::{Control, ControlType, Queue, Recipient, RequestBuffer};
+    use std::time::Duration;
+
+    const IN_ENDPOINT: u8 = 0x83;
+    const OUT_ENDPOINT: u8 = 0x03;
+    const REPORT_LEN: usize = 64;
+    /// Reads kept waiting, so no report is lost between two polls (a pad held sends one every few ms).
+    const READS: usize = 16;
+
+    pub struct HidPort {
+        iface: nusb::Interface,
+        reads: Queue<RequestBuffer>,
+    }
+
+    impl HidPort {
+        /// Android has no device to look for: the connection comes from the system.
+        pub fn open() -> HwResult<Self> {
+            Err(HwError("on Android the MK3 is opened with Mk3Surface::open_fd".into()))
+        }
+
+        pub fn claim(dev: &nusb::Device) -> HwResult<Self> {
+            let iface = dev
+                .detach_and_claim_interface(HID_INTERFACE)
+                .map_err(|e| err("claiming HID interface 4", e))?;
+            let mut reads = iface.interrupt_in_queue(IN_ENDPOINT);
+            for _ in 0..READS {
+                reads.submit(RequestBuffer::new(REPORT_LEN));
+            }
+            Ok(Self { iface, reads })
+        }
+
+        /// Non-blocking; Ok(0) when nothing is queued.
+        pub fn read(&mut self, buf: &mut [u8]) -> HwResult<usize> {
+            let Some(done) = block_on(poll_once(self.reads.next_complete())) else {
+                return Ok(0);
+            };
+            // Ask for the next one first, so an error does not leave the queue empty.
+            let n = done.data.len().min(buf.len());
+            buf[..n].copy_from_slice(&done.data[..n]);
+            self.reads.submit(RequestBuffer::reuse(done.data, REPORT_LEN));
+            done.status.map_err(|e| err("reading HID", e))?;
+            Ok(n)
+        }
+
+        pub fn write(&mut self, report: &[u8]) -> HwResult<()> {
+            block_on(self.iface.interrupt_out(OUT_ENDPOINT, report.to_vec()))
+                .status
+                .map_err(|e| err("writing HID", e))
+        }
+
+        /// HID SET_REPORT of a feature report; its first byte is the report's number.
+        pub fn send_feature(&mut self, report: &[u8]) -> HwResult<()> {
+            let control = Control {
+                control_type: ControlType::Class,
+                recipient: Recipient::Interface,
+                request: 0x09,
+                value: 0x0300 | u16::from(report[0]),
+                index: u16::from(HID_INTERFACE),
+            };
+            self.iface
+                .control_out_blocking(control, report, Duration::from_millis(500))
+                .map(|_| ())
                 .map_err(|e| err("HID feature report", e))
         }
     }
