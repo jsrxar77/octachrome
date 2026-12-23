@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The brand mark: guide/brand/octachrome-mark.svg, same geometry and colours, scaled to an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#D633FF" android:pathData="M24.99,45.75h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#A442FF" android:pathData="M40.92,45.75h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#8652FF" android:pathData="M56.84,45.75h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#7361FF" android:pathData="M72.77,45.75h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#707AFF" android:pathData="M24.99,54.85h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#809DFF" android:pathData="M40.92,54.85h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#8FBCFF" android:pathData="M56.84,54.85h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+    <path android:fillColor="#EEF0F5" android:pathData="M72.77,54.85h10.24a1.99,1.99 0 0 1 1.99,1.99v3.41a1.99,1.99 0 0 1 -1.99,1.99h-10.24a1.99,1.99 0 0 1 -1.99,-1.99v-3.41a1.99,1.99 0 0 1 1.99,-1.99z" />
+</vector>
