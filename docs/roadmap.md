@@ -135,15 +135,14 @@ All the buttons of the unit work: nothing is left of this phase.
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
-## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 and 2 of 7 done 2026-12-23, nothing built)
+## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 and 2 of 7 done, step 3 built and not tried, 2026-12-23)
 
 Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
 
 **What is known**
 
-- `cargo check` for `aarch64-linux-android` passes with no change for the engine, the sequencer, the instruments and the screens (`octachrome`, library, no default features). The C++ of `octachrome-plaits` was left out of that check, so it still has to be compiled with the NDK.
-- `nusb` 0.1.14, the USB library already in use, has `Device::from_fd` for Android: it takes the connection Android opens after giving the permission. Read in its source on 2026-12-23, not tried.
-- With the `mk3` feature it fails for one cause: `crates/octachrome-hw/src/mk3/usb.rs` has its `hid` module only for Linux and macOS.
+- The whole of Octachrome builds for Android with NDK 29, the C++ of `octachrome-plaits` included (2026-12-23). Nothing of it has run on a device yet.
+- `nusb` 0.1.14 has `Device::from_fd` for Android: it takes the connection Android opens after giving the permission. `Mk3Surface::open_fd` is built on it.
 - Load of the ten factory pieces, 60 s each, sound and both screens in one thread, on one core of a 2.3 GHz Xeon: 15 to 24 % on average, 40 % in the worst 100 ms, 74 MB of memory. Nothing has been measured on an Android device.
 
 **The order**
@@ -152,7 +151,7 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 | :-- | :-- | :-- | :-- |
 | 1 | Try Open MK3 on the Thor with the MK3 | Ten minutes with the screens off, ten with the lid closed, and the cable pulled and plugged again. Done 2026-12-23: the three went well (*Hardware status*) | ✓ |
 | 2 | Decide the licence | Decided by Javi on 2026-12-23: an Android layer of our own, with no GPL code ([architecture.md §10](architecture.md)) | ✓ |
-| 3 | The smallest app: both screens at brightness 50, the LEDs and the pads. No sound | On the Thor, both screens draw, the LEDs light and a pad answers | ○ |
+| 3 | The smallest app: both screens at brightness 50, the LEDs and the pads. No sound | On the Thor, both screens draw, the LEDs light and a pad answers. Built on 2026-12-23 (`android/`, `crates/octachrome-android`), not tried on the Thor yet (F-H09) | ◐ |
 | 4 | Sound: `Engine::render` at 48 kHz feeds the MK3 through a USB stream that follows its clock ([architecture.md §13](architecture.md)). The hard step: `nusb` 0.1.14 offers no isochronous transfers, so this part is written by us | A factory piece plays ten minutes on the Thor with no pops | ○ |
 | 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome | ○ |
 | 6 | The rest: the settings and projects folder (today from `HOME`) and MIDI (today ALSA and CoreMIDI) | A project saved on the Thor opens after closing the app, and MIDI goes in and out | ○ |

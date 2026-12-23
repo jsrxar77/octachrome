@@ -789,6 +789,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "octachrome-android"
+version = "0.1.0"
+dependencies = [
+ "jni",
+ "octachrome",
+ "octachrome-cartridge",
+ "octachrome-cartridges",
+ "octachrome-engine",
+ "octachrome-gfx",
+ "octachrome-hw",
+]
+
+[[package]]
 name = "octachrome-cartridge"
 version = "0.1.0"
 dependencies = [

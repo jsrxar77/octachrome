@@ -6,6 +6,9 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+### Added
+- A first Android app (`android/`): the device is the brain and everything is played on the MK3, with its screens, LEDs and pads. No sound yet, and not tried on a device yet.
+
 ### Changed
 - The eight styles have colour and not only space: their tracks had almost nothing but reverb and delay. Now a slow phaser turns the electric piano of house, the arpeggio of trance and the cloud of ambient; drive dirties the acid of techno, the reese of dnb and the log drum of amapiano; crush ages the cut voice of garage and the kit of lo-fi. Each track keeps its level, and the melodic ones keep their echo or their room from the shared sends.
 - The eight songs in eight styles are made again. Each keeps its style and has the newest instruments, other chords in its last part, bars that change, and a moment of its own: a choir that opens the drop of house, an acid that opens until it screams in techno, a chopped voice that answers the bass in garage, strings alone before the drop of dnb, a supersaw and a last drop a tone higher in trance, a flute over the log drum in amapiano, a choir from nothing in ambient, a clarinet in lo-fi. The balance is new: the kick covered the melodies.

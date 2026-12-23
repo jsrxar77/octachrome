@@ -1,0 +1,23 @@
+[package]
+name = "octachrome-android"
+description = "Octachrome as an Android library: the app in android/ hands it the USB connection of the MK3"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Empty on any other system, so the workspace still builds and tests without Android tools.
+[target.'cfg(target_os = "android")'.dependencies]
+octachrome = { path = "../octachrome", default-features = false, features = ["mk3"] }
+octachrome-cartridge.workspace = true
+octachrome-cartridges.workspace = true
+octachrome-engine.workspace = true
+octachrome-gfx.workspace = true
+octachrome-hw.workspace = true
+jni = "0.21"
+
+[lints]
+workspace = true
