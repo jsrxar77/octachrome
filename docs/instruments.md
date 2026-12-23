@@ -87,6 +87,26 @@ A value is a sum of products, with no spaces: numbers, knobs, and `env`, `lfo`, 
 
 macro is monophonic and uses gate semantics (the 6-operator FM engines need the held gate). It goes to sleep and gives exact zeros when it is not sounding.
 
+### What could be installed as an instrument (analysis, 2026-12-06)
+
+An analysis asked by Javi, **not a decision**: it does not change the three stages above. It sorts the formats that exist by one test. Whatever is installed has to meet five things: a licence without GPL; running on a Mac **and on a Raspberry Pi 4 or 5** (Linux ARM, no desktop); reducing to the 8 knobs of §1; being drawable on the right screen; and not taking the audio down when it fails. Nothing here has been measured on a Pi: the CPU of the Pi 5 and of the Pi 4 is still unmeasured ([§5](#5-budget-on-the-raspberry-pi-5), [roadmap.md](roadmap.md)). From the target of §5 (under 60 % of one core for eight tracks) each instrument gets roughly 7 % of a core.
+
+| | Category | Examples | Licence | On the Pi 4 / Pi 5 | Verdict |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| A | **Sample data** (no executable code) | SoundFont (SF2) with TinySoundFont; SFZ with sfizz; the player's own WAV packs | TinySoundFont MIT; sfizz BSD-2 as listed, its dependencies Apache and BSD; each sound library has its own | TinySoundFont is a single C file. sfizz on ARM: not checked. A big SF2 does not fit a 2 GB Pi 4 nor the 100 ms load of §2 | **Yes, small:** a cap on size and on polyphony. SFZ is doubtful |
+| B | **Engines in source, inside the project** | Mutable Instruments (Plaits, Beads, and what is already here: macro, resonator, granular) | In the MI repository the STM32 code is MIT and the AVR code GPL (its README does not say which module is which). The source headers were read module by module on 2026-12-06: see the list under the candidates | The only category known to start on a Pi; its load is unmeasured | **Yes.** The safe base |
+| C | **Plugins in a standard format** | CLAP, VST3 | CLAP MIT; the VST3 SDK MIT since 3.8 (2025-10) | For VST3 and CLAP specifically, Linux ARM binaries were not checked (this row was written before Machinista was read). The Pi boots without a desktop, and plugins bring their own window; Machinista avoids that by hosting LV2 with its own screens, **so plug-ins on a Pi do work: see row I** | **Not for VST3 and CLAP as such; LV2 is row I.** Before Machinista this row said "out for the Pi", which was too strong. At most a Mac-only extra, which breaks "everything runs on a Pi", and §6 says Octachrome is not a plug-in host |
+| D | **The MPC plugin SDK** ("VST2-ish") | Akai's official SDK, 2026-11-12 (MPC OS 3.10.1) | Reported MIT on inMusic's GitHub; **not checked in the repository**: the original press notes give no licence, language or architecture | Plugins are for the MPC, not for Octachrome | **Out.** A design reference only |
+| E | **Embedded runtimes** | WebAssembly, Faust, Pure Data (libpd) | Not checked for Faust and libpd | An interpreter is slow for audio; with a JIT the cost is unmeasured | **Conditional** on a measurement on the Pi. Faust can generate Rust or C++ that is compiled beforehand and enters as B |
+| F | **External hardware** | MIDI profiles: a file that maps a synth's CCs to the 8 knobs and names them | The player's own data | `MidiOutBridge` already exists; almost no CPU | **Yes** |
+| G | **Out of scope** | Surge XT and Vital (GPL); AIR plugins of the MPC (proprietary) | GPL or proprietary | – | No |
+| H | **Instruments turned into sampler sounds** (added after reading Machinista, 2026-12-06) | A SoundFont converted once into a sampler Sound; an external synth or a plug-in recorded by an autosampler; kits of 16 pads imported from audio folders and MPC XPN/XPM | The formats are public; each sound library has its own licence | **Proven on a Pi 4 and 5 by Machinista** (64 voices, 512 MiB of samples held whole in RAM): playing a sampled sound costs little CPU, whatever made it | **Yes, and the main way.** It needs multisample zones in the sampler first. Plan: [roadmap.md](roadmap.md), phase 15 |
+| I | **LV2 plug-ins** | Dexed, OB-Xd, RaffoSynth, Calf as ARM64 ports | LV2 is open; Dexed and OB-Xd are GPL-3.0, RaffoSynth MIT, Calf LGPL and GPL; the licence of `lilv`, the host library, **was not checked** | **Machinista hosts them on a Pi 4 and 5**; no CPU figure is published | **Possible: it already runs on a Pi in Machinista.** What is left is a decision of Javi (the GPL plug-ins would be installed by the player and never bundled, and a plug-in has far more than 8 knobs). Plan: [roadmap.md](roadmap.md), phase 15 |
+
+What the analysis leaves in the air, to look at before committing to anything: sfizz on the Pi; the licence of Faust and of libpd; the real repository and licence of the MPC SDK; and the cost of a WebAssembly runtime on the Pi. [architecture.md §13](architecture.md) has Machinista, a groovebox that already does this on a Pi 4 and 5: it does not run most instruments live, it converts them into sampler sounds (rows H and I). Native libraries (stage 2) add no CPU on the Pi but a faulty one takes the audio down; loading them in another process softens that and adds latency against a 2.7 ms buffer.
+
+**Order proposed, pending Javi's decision:** first, data that cannot break the audio (A in small sizes, F) and the MIT engines of B; then a tool that renders each instrument and measures its cost per block on the Mac, calibrated once on a Pi 4 and a Pi 5, so that an instrument declares its cost and one that does not fit is refused (§5); only then a runtime (E), and C last, if ever. Sources: [Akai SDK press](https://www.musicradar.com/music-tech/you-can-now-vibe-code-plugins-for-your-mpc-with-the-help-of-akais-official-sdk), [VST3 under MIT](https://sonicstate.com/amped/2025/10/30/vst-3-now-available-under-mit-license/), [CLAP licence](https://cleveraudio.org/1-feature-overview/_open_licnese/), [TinySoundFont](https://github.com/schellingb/TinySoundFont), [sfizz](https://github.com/sfztools/sfizz), [Mutable Instruments code](https://github.com/jorge-dl/pichenettes-eurorack).
+
 ### Candidates (known engines that run on a Pi)
 
 | Source | What it brings | Licence | May it be included? |
@@ -100,7 +120,18 @@ macro is monophonic and uses gate semantics (the 6-operator FM engines need the 
 
 Clouds' granular code was checked on 2026-11-16: the files carry the MIT notice (Copyright 2014 Emilie Gillet), which is kept in the source of the granular.
 
-Legal note on Mutable Instruments: the code of the STM32 modules (Plaits, Braids, Rings, Elements, Clouds, Beads) is MIT, but the name "Mutable Instruments" is a registered trademark and its author asks that the module names not be used in derived works. Octachrome instruments based on that code carry names of their own (for example "macro", "resonator") and say in the credits where they come from.
+**The whole Mutable Instruments repository, checked on 2026-12-06** by reading the licence notice at the top of every source file of each module (the README only splits MIT from GPL by processor family, and names no module). **MIT in the notice of nearly every file:** Plaits, Braids, Rings, Elements, Clouds, Beads, Warps, Tides, Tides 2, Marbles, Stages, Peaks, Streams, Frames and Yarns. **GPL:** Grids, Branches and Edges (the AVR modules). The only GPL notices inside the MIT modules are in their `test/` files, which are not taken. The vendored `stmlib` is MIT (`crates/octachrome-plaits/vendor/LICENSE-stmlib`); `avrlib`, which the AVR modules use, was not read. What each MIT module could be for in Octachrome (none has been measured on a Pi):
+
+| What it is | Modules | In Octachrome |
+| :-- | :-- | :-- |
+| **Sound sources** | Braids (oscillators; probably overlaps with the engines of Plaits, not compared), Elements (modal synth: strike, blow and a resonator; richer than Rings and probably heavier), Peaks (drum voices; Octachrome has `drums`) | Instruments. **Elements is the one that adds most**, after measuring its cost |
+| **Processors** | Warps (meta-modulator and vocoder), Beads (granular effect, Clouds' successor; the README says its code is not verified on a module), Streams (dynamics) | Not instruments: effects of a track or of the master |
+| **Modulation and chance** | Tides, Tides 2 (function generators), Marbles (random generator), Stages (envelope segments), Frames (keyframer) | Make no sound: ideas for the LFO, the Brain and parameter locks |
+| **Not applicable** | Yarns (MIDI to voltage) | No |
+
+Whatever is taken keeps the notice of its file and a name of its own, like the instruments above.
+
+Legal note on Mutable Instruments: the code of the STM32 modules (Plaits, Braids, Rings, Elements, Clouds, Beads and the others listed above) is MIT, but the name "Mutable Instruments" is a registered trademark and its author asks that the module names not be used in derived works. Octachrome instruments based on that code carry names of their own (for example "macro", "resonator") and say in the credits where they come from.
 
 ### FM-1 firmwares (evaluated 2026-12-23, not built)
 
@@ -140,7 +171,7 @@ It has to be measured on the real Pi, but the target is: 8 tracks sounding at on
 
 ## 6. What Octachrome is not going to be
 
-- A DAW or a VST plug-in host: instruments are few parameters and a drawing, not enormous panels.
+- A DAW or a VST plug-in host by default: instruments are few parameters and a drawing, not enormous panels. Hosting LV2 plug-ins on pages of eight, as Machinista does, is possible and is Javi's decision ([roadmap.md](roadmap.md), phase 15, D2 and D3).
 - A box of thousands of parameters: if something needs more than 8 knobs, it is two instruments.
 
 ## 7. Eight and eight
@@ -226,5 +257,5 @@ An empty place of the player's in FILE opens a **new empty project** (the standa
 | midi out | Written for Octachrome | Octachrome's |
 | granular | The granular player of Clouds (Mutable Instruments), rewritten in Rust for a stored sound: how grains are scheduled (regular or random, with a dead zone), the window of a grain, the cut-down of a grain that would run past the end, the gain that follows how many sound, and the interpolation that gets cheaper as grains get busy; the bank of sounds (shared with the sampler), the pages, the drawing and the pitch from held notes are Octachrome's | MIT (Clouds; notice in `crates/octachrome-cartridges/src/granular.rs`) |
 
-Plaits is by Émilie Gillet (Mutable Instruments). The name "Mutable Instruments" is a registered trademark: it appears only in credits, never as the name of an instrument. The manual says all of this in plain words under "What each one is for, and where it comes from" ([the manual](../guide/manual.tpl.html) is generated into the site).
+Four of the sixteen come from Mutable Instruments code (drums, resonator and macro from Plaits; granular from Clouds) and the other twelve are written for Octachrome (KickSyn, FmBass, sampler, midi out, and pad, acid, keys, voice, riser, poly, wind and bow, described in §4). Plaits is by Émilie Gillet (Mutable Instruments). The name "Mutable Instruments" is a registered trademark: it appears only in credits, never as the name of an instrument. The manual says all of this in plain words under "What each one is for, and where it comes from" ([the manual](../guide/manual.tpl.html) is generated into the site).
 
