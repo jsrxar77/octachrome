@@ -2,7 +2,7 @@
 
 It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
-Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, which have not been started. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, of which only the first trial of phase 13 is done. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
 
 ## Done
 
@@ -69,6 +69,10 @@ Checked on a real MK3 (macOS, Apple Silicon):
 - RGB565 colour order (the first bar of the calibration frame is red).
 - Buttons and pads reach the app (PLAY events seen).
 
+Checked with another app, not with Octachrome:
+
+- **An AYN Thor can drive the MK3 (2026-12-23).** Open MK3 0.76.0 on Android 13 (QCS8550), taken out of the battery saving: ten minutes with the screens of the Thor off, ten with the lid closed, and the cable pulled and plugged again. Javi reports that the three went well. Not recorded: the current the Thor gives, the brightness of the MK3's screens, the battery used and the logs of the Thor.
+
 Not yet checked:
 
 - The SETTINGS button, its LED and the 4D encoder in settings (F-C08), and that the audio, screens and PLAY recover after pulling the cable (F-A07).
@@ -131,7 +135,7 @@ All the buttons of the unit work: nothing is left of this phase.
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
-## Phase 13 — Octachrome on Android, played on the MK3 ○ (evaluated 2026-12-23, nothing built)
+## Phase 13 — Octachrome on Android, played on the MK3 ◐ (step 1 done 2026-12-23, nothing built)
 
 Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
 
@@ -145,7 +149,7 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 
 | # | Step | Status |
 | :-- | :-- | :-- |
-| 1 | Try Open MK3 on the Thor with the MK3: ten minutes with the screens off, then with the lid closed, then pulling the cable and plugging it again. It answers whether the Thor gives the 480 mA the MK3 asks for | ○ |
+| 1 | Try Open MK3 on the Thor with the MK3: ten minutes with the screens off, then with the lid closed, then pulling the cable and plugging it again. Done 2026-12-23: the three went well (*Hardware status*) | ✓ |
 | 2 | Decide the licence (Javi). Proposed: a separate repository, `octachrome-android`, GPL-3.0, that takes the Android layer of Open MK3 and uses Octachrome as a dependency; this repository stays MIT or Apache-2.0 with no GPL code. The other way is an Android layer of our own | ○ |
 | 3 | A smallest app: a `ControlSurface` for Android, both screens at brightness 50, the LEDs and the pads | ○ |
 | 4 | The audio of the MK3 fed by `Engine::render` at 48 kHz, from a USB stream that follows the MK3's clock ([architecture.md §13](architecture.md)) | ○ |
