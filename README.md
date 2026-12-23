@@ -24,8 +24,8 @@ A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and teste
 **What is in it**
 
 * A sequencer inspired by the OP-XY: per-track polymeter, stackable *Step Components* (ratchet, chance, every, velocity, parameter locks…), a harmony track (*Brain*) that puts the notes of every linked track on the chord, scenes and a song (ARRANGER), a mixer with a compressor, an EQ and two sends.
-* Eight instruments that know nothing about the sequencer or the hardware (they are **cartridges** that implement one trait): drums, a kick, an FM bass, a plucked-string and bell resonator, a **sampler**, a **granular** cloud, a 24-engine macro oscillator (from Mutable Instruments' Plaits) and a MIDI out.
-* **Eight whole songs that come with it**, each about two minutes and made as its style is made ([the list](#the-eight-songs), and [the mp3s](https://github.com/jsrxar77/octachrome/releases/tag/v0.1.0) to listen to): house, techno, UK garage, drum & bass, trance, amapiano, ambient and lo-fi.
+* Sixteen instruments that know nothing about the sequencer or the hardware (they are **cartridges** that implement one trait): drums, a kick, an FM bass, a plucked-string and bell resonator, a **sampler**, a **granular** cloud, a 24-engine macro oscillator (from Mutable Instruments' Plaits), a supersaw **pad**, an **acid** line, **keys** (organ and tines), a **voice** that sings vowels, a **riser**, a warm **poly** synth, a blown **wind**, a **bow** for strings and a MIDI out.
+* **Ten whole songs that come with it**, each about two minutes, eight of them in eight styles and made as the style is made ([the list](#the-ten-songs), and [mp3s](https://github.com/jsrxar77/octachrome/releases/tag/v0.1.0) of the eight as they were in v0.1.0): house, techno, UK garage, drum & bass, trance, amapiano, ambient and lo-fi, and daybreak and horizon, made only with the newest instruments.
 * Every screen, light and button of the MK3 has a job and is designed as one system ([docs/design.md](docs/design.md)): eight colours, absolute black, drawings instead of text, one typeface.
 
 **Try it in a minute, with nothing connected:** [open the twin in your browser](https://jsrxar77.github.io/octachrome/twin/octachrome-twin.html) (or `twin/octachrome-twin.html` from a clone: no server, no install; it works on an iPad too), press FILE, a pad of the top row, and PLAY. The [manual](https://jsrxar77.github.io/octachrome/manual.html) explains every button, with pictures of the unit and tested recipes.
@@ -34,7 +34,34 @@ A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and teste
 
 ## Get it and try it
 
-You need a stable Rust (`rustup`) and a C++ compiler, because the macro instrument compiles the Plaits code: on macOS `xcode-select --install` is enough; on Linux or the Pi, `sudo apt install build-essential libasound2-dev`.
+### Install
+
+One command, in a terminal, on macOS (Apple Silicon or Intel) or Linux (Debian, Ubuntu, Raspberry Pi OS, Fedora):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jsrxar77/octachrome/main/scripts/install.sh | bash
+```
+
+It does six steps and says how each one went: the system tools (Apple's command line tools on macOS, which bring the C++ compiler the macro instrument needs; `build-essential`, `libasound2-dev`, `pkg-config` and `git` on Linux), Rust through [rustup](https://rustup.rs), the source in `~/octachrome`, the build (a few minutes the first time), the `octachrome` command in `~/.cargo/bin` (and, on Linux, the udev rule so the MK3 works without root) and a check: a simulated MK3 plays two seconds. It ends with **`Octachrome is installed: 6 of 6 steps done.`** It asks for your password only on Linux, and only if a package or the udev rule is missing.
+
+**The same command updates it**, and finishes an install that stopped halfway: it does only what is missing, and pulls the source only if the clone is a clean `main`. From a clone of your own, `scripts/install.sh` does the same with that clone. `OCTACHROME_DIR=<dir>` puts the clone elsewhere.
+
+Then, in a new terminal:
+
+```sh
+octachrome                # play: plug the MK3 straight into the computer first
+octachrome sim -s 8       # no MK3 at hand: 8 seconds on a simulated one, in out/out.wav
+octachrome hw-test        # check the MK3: a rainbow on the pads and a frame on both screens
+octachrome -h             # everything else
+```
+
+`octachrome` says which code will play and updates a clean `main` from GitHub (another branch is warned about: it is not what is published), rebuilds if the source changed, closes what holds the MK3 (a previous Octachrome and, on macOS, NI's background services `NIHardwareAgent`, `NIHostIntegrationAgent` and `NTKDaemon`), waits for the MK3 on USB and plays. Ctrl-C closes it; open Native Access or Maschine to get NI's software back. To run it as an appliance on a Raspberry Pi, see [Raspberry Pi](#raspberry-pi).
+
+**If it plays faster than it should, or a fix does not show** (it has happened more than once): an old copy of the code is playing. Close it with Ctrl-C, run `octachrome` again and read its first line, `== Code: …`: it must be `main` with no `WARNING` (if there is one, run the two commands it prints). If it is still fast, check in *Audio MIDI Setup* that the output in use is at 48,000 Hz, the rate Octachrome runs at, and that `clock in` (SETTINGS › midi) is off unless another device should set the tempo. The manual has the same steps under *If something is odd*.
+
+### By hand, with cargo
+
+What the installer sets up is a stable Rust (`rustup`) and a C++ compiler, because the macro instrument compiles the Plaits code: on macOS `xcode-select --install`; on Linux or the Pi, `sudo apt install build-essential libasound2-dev`.
 
 ```sh
 git clone https://github.com/jsrxar77/octachrome.git
@@ -45,13 +72,13 @@ cargo run --release -- sim --script my.ocs   # the same with your own script (se
 cargo run --release -- run --script my.ocs   # the script drives the real app: you hear and see it on the MK3
 cargo run --release -- hw-test               # with the real MK3: rainbow on the 16 pads + a test frame on both screens + event log
 cargo run --release                          # play with the MK3 (audio, screens, LEDs, MIDI)
-scripts/run.sh                               # the same in one command: builds, frees the MK3 from NI's services, starts (-h for options)
+scripts/run.sh                               # the same in one command: builds, frees the MK3 from NI's services, starts (-h for options); the `octachrome` command runs this
 cargo run --release -- -t matte               # another theme: chrome (default), matte, glossy
 ```
 
 On macOS, close NI's services first (`NIHardwareAgent`, `NIHostIntegrationAgent`, `NTKDaemon`): if they hold USB interface 5, Octachrome keeps working but without screens, and says so on the console. On Linux install `deploy/99-maschine-mk3.rules` to avoid needing root.
 
-**Listen to the eight songs without hardware** (writes `out/song-N-name.wav`, a few seconds in a release build):
+**Listen to the ten songs without hardware** (writes `out/song-N-name.wav`, a few seconds in a release build):
 
 ```sh
 OCTACHROME_BENCH_DIR=$PWD/out cargo test --release -p octachrome --test songs
@@ -65,20 +92,22 @@ The interactive twin in HTML (`twin/octachrome-twin.html`) reproduces the two sc
 
 **Documents.** `docs/` has six: [architecture](docs/architecture.md) (how it is built, decisions, how to build and test), [design](docs/design.md) (the UX/UI treatise: eight encoders with eight colours, absolute black, drawings instead of text, one typeface), [buttons](docs/buttons.md) (what each button does), [instruments](docs/instruments.md) (the centre of Octachrome), [features](docs/features.md) (the verifiable behaviours and their tests) and [roadmap](docs/roadmap.md) (status and order of work).
 
-### The eight songs
+### The ten songs
 
-They open from FILE (the top two rows of pads) and play by themselves from PLAY, with their scenes and chords; mute a track, turn a knob, take them apart. Each was voiced by rendering every track alone and measuring its level, brightness and pitch ([docs/instruments.md §9](docs/instruments.md)).
+They open from FILE (the first ten pads) and play by themselves from PLAY, with their scenes and chords; mute a track, turn a knob, take them apart. Each was voiced by rendering every track alone and measuring its level, brightness and pitch ([docs/instruments.md §9](docs/instruments.md)).
 
 | # | Song | Tempo | In short |
 | :-- | :-- | :-- | :-- |
-| 1 | **house** | 122 | Deep Chicago house: electric-piano stabs on minor sevenths, a bass between the kicks, a hook, a build, a bar of breath, the drop |
-| 2 | **techno** | 124 | Melodic techno in D minor: a rolling bass, an arpeggio whose filter opens in the build, a breakdown |
-| 3 | **garage** | 132 | UK 2-step in F minor: the kick skips two and four, dragged hats, organ stabs, vocal chops |
-| 4 | **dnb** | 174 | Liquid drum & bass: a two-step break, a reese, open pads, a harp melody in an echo |
-| 5 | **trance** | 138 | Uplifting trance on Am F C G: a galloping bass, a sixteenth arpeggio, a lead, a gated pad |
-| 6 | **amapiano** | 113 | The kick synth tuned to a note as the log drum, shakers, a jazzy piano |
-| 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, a heartbeat, nothing hits hard |
-| 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano that comes in after the beat, a guitar phrase |
+| 1 | **house** | 122 | Deep Chicago house: electric-piano stabs, a bass between the kicks, a hook, and a choir that climbs alone and opens the drop |
+| 2 | **techno** | 124 | Melodic techno in D minor: a rolling bass, an arpeggio, and one acid line that opens bar by bar until it screams |
+| 3 | **garage** | 132 | UK 2-step in F minor: the kick skips two and four, dragged hats, organ stabs, a voice cut in pieces that answers the bass |
+| 4 | **dnb** | 174 | Liquid drum & bass: a two-step break, a reese, wide pads, and strings that are left alone before the drop falls |
+| 5 | **trance** | 138 | Uplifting trance on Am F C G: a galloping bass, a gated supersaw, a melody, and a last drop a tone higher |
+| 6 | **amapiano** | 113 | The kick synth tuned to a note as the log drum, shakers, a jazzy piano, and a flute that takes off in the drop |
+| 7 | **ambient** | 70 | F Lydian, two-bar chords, a drifting cloud, strings, a heartbeat, and a choir that appears from nothing |
+| 8 | **lo-fi** | 80 | Lo-fi hip hop: a dusty kit, an electric piano behind the beat, and a late-night clarinet |
+| 9 | **daybreak** | 126 | A melodic song made only with the new instruments: a voice that sings the tune, a choir that opens in the breakdown, tines, an arpeggio, an acid line, and a last chorus a tone higher |
+| 10 | **horizon** | 95 | Film music for the new instruments: a cello alone, a flute that sings the theme, strings that open into brass, and a finale in another key |
 
 Screenshots of the simulator (step, inspector, Brain, Punch FX, end), generated with `octachrome sim`:
 
@@ -131,7 +160,7 @@ With `sim` no hardware is needed: it writes `out.wav`, the captures and a table 
 | `octachrome-cartridges` | **drums**, **KickSyn**, **FmBass**, **resonator**, **sampler**, **granular**, **macro**, **MidiOutBridge**, and the presets | cartridge, plaits |
 | `octachrome-hw` | `ControlSurface` trait, `MockSurface`, MK3 protocol (pure functions) and USB transport (feature `mk3`) | gfx |
 | `octachrome-ui` | the layouts of the two screens (step, instrument, arranger, mixer, files, browser, sampling, settings) | gfx, seq, engine |
-| `octachrome` | binary: controller, frame loop, cpal audio, MIDI in and out, simulator, `hw-test`, the test bench, the eight songs | everything |
+| `octachrome` | binary: controller, frame loop, cpal audio, MIDI in and out, simulator, `hw-test`, the test bench, the ten songs | everything |
 
 The sequencer and the cartridges **do not depend on any driver**. Hardware enters only through `octachrome-hw` and the binary. The full description is in [docs/architecture.md](docs/architecture.md).
 
@@ -181,7 +210,7 @@ The two screens always say what the eight knobs under them do, and every button 
 * **CHANNEL**: composing. The step sequencer on the left, the track's instrument on the right; the 16 pads are the 16 steps, a tap toggles one, holding one opens its Step Components.
 * **PLUG-IN**: the 16 places of instruments for the selected track. **BROWSER**: the 16 presets of that instrument (the top rows come with it, yours below).
 * **ARRANGER**: scenes and the song; while a song plays a tap on a step jumps to it at the next bar (SHIFT: at once).
-* **MIXER**: four channels at a time, the compressor of the master, the EQ and the sends. **SAMPLING**: record, cut and keep a sound. **FILE**: the 16 projects (the top two rows are the eight songs).
+* **MIXER**: four channels at a time, the compressor of the master, the EQ and the sends. **SAMPLING**: record, cut and keep a sound. **FILE**: the 16 projects (the first ten are the songs that come with it).
 * **SETTINGS**: the theme (chrome, matte, glossy), the audio and MIDI devices, the light.
 * **Groups A–H** select a track; **MUTE** + group mutes it; **SHIFT** + group links it to the Brain; **ERASE** + pad erases a step; **PERFORM** turns the pads into punch-in effects; the **Smart Strip** is, for now, a master filter; the **4D encoder** moves the focus everywhere.
 

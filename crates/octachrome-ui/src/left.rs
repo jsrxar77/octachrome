@@ -31,6 +31,14 @@ const GAP: i32 = 5;
 
 pub fn draw_left(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &EngineStatus) {
     draw_left_view(fb, ui, p, st);
+    if ui.rec_count > 0 && ui.main == crate::Main::Instrument {
+        // the count-in of REC: the beat that is left, big, over whatever is shown
+        let t = theme();
+        fill_round_rect(fb, 160.0, 66.0, 160.0, 140.0, 8.0, t.panel);
+        stroke_round_rect(fb, 160.0, 66.0, 160.0, 140.0, 8.0, 2.0, t.rec);
+        text_v(fb, "get ready", 240, 84, FontSize::Small, t.dim, Align::Center, VAlign::Middle);
+        text_v(fb, &ui.rec_count.to_string(), 240, 148, FontSize::Huge, t.fg, Align::Center, VAlign::Middle);
+    }
     if let Some(it) = crate::nav::focused(ui).filter(|it| it.screen == 0 && ui.main == crate::Main::Instrument && ui.held != Some(crate::Held::Volume)) {
         crate::nav::draw_ring(fb, &it, ui);
     }
@@ -50,8 +58,7 @@ fn draw_left_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &E
         return crate::files::draw_left(fb, ui, st);
     }
     if ui.main == crate::Main::Browser {
-        let title = if ui.shift { "save preset" } else { "presets" };
-        return crate::files::pick_left(fb, ui, st, title, &ui.browse, ui.browse_last);
+        return crate::files::presets_left(fb, ui, st);
     }
     if ui.main == crate::Main::Sampling {
         return crate::sampling::draw_left(fb, ui, st);
@@ -66,7 +73,7 @@ fn draw_left_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &E
         return crate::pattern::draw_left(fb, ui, p, st);
     }
     if ui.main == crate::Main::Plugin {
-        return crate::files::pick_left(fb, ui, st, "instruments", &ui.plugs, ui.plug_current);
+        return crate::files::instruments_left(fb, ui, st);
     }
     let t = theme();
     fb.clear(t.bg);
@@ -128,13 +135,17 @@ fn mixer_view(fb: &mut FrameBuffer480x272, ui: &UiState, p: &Project, st: &Engin
         let fill = (h * tr.level as f32 / 127.0).max(2.0);
         fill_round_rect(fb, cx - 10.0, top + h - fill, 20.0, fill, 4.0, if ui.shift { col.scale(0.4) } else { col });
         // the pan: a line, a tick in the middle, a marker where the track sits
-        let y = 182.0;
+        let y = 176.0;
         fb.fill_rect((cx - 22.0) as i32, y as i32, 44, 1, t.faint);
         fb.fill_rect(cx as i32, y as i32 - 4, 1, 9, t.dim);
         let mx = cx + (tr.pan as f32 - 64.0) / 64.0 * 22.0;
         fill_circle(fb, mx, y + 0.5, 5.0, if ui.shift { t.fg } else { t.dim });
         let sel = i == ui.track;
-        text_v(fb, &((b'A' + i as u8) as char).to_string(), cx as i32, 206, FontSize::Medium, if sel { t.fg } else { t.dim }, Align::Center, VAlign::Middle);
+        text_v(fb, &((b'A' + i as u8) as char).to_string(), cx as i32, 213, FontSize::Medium, if sel { t.fg } else { t.dim }, Align::Center, VAlign::Middle);
+        // the instrument of the track
+        if !ui.inst[i].is_empty() {
+            crate::icons::draw(fb, &ui.inst[i], cx, 194.0, 18.0, if sel { t.fg } else { t.dim });
+        }
     }
 }
 
@@ -210,6 +221,27 @@ fn top_bar(
     let step = st.song_step.load(Relaxed);
     if playing && step != 255 {
         tag.push_str(&format!(" s{}", step + 1));
+        if ui.section_held {
+            tag.push_str(" rep");
+        }
+    }
+    if ui.replace && ui.rec {
+        tag.push_str(" rpl");
+    }
+    if ui.punch_choose {
+        tag.push_str(" pick");
+    }
+    if ui.locked {
+        tag.push_str(" lock");
+    }
+    if ui.auto {
+        tag.push_str(" auto");
+    }
+    if ui.repeat && matches!(ui.mode, crate::Mode::Pads | crate::Mode::Keys) {
+        tag.push_str(&format!(" rpt{}", crate::REPEAT_RATES[ui.repeat_rate_index()].0.trim_start_matches("1/")));
+    }
+    if ui.rec && ui.quantize != 0 {
+        tag.push_str(if ui.quantize == 1 { " qdn" } else { " qup" });
     }
     text_v(fb, &tag, end + 44, HEADER_CY as i32, FontSize::Small, t.dim, Align::Left, VAlign::Middle);
     // Brain chord, centred; brightens when it changes
@@ -814,7 +846,8 @@ fn fx_glyph(
 
 fn punch_view(fb: &mut FrameBuffer480x272, ui: &UiState, accent: Rgb565) {
     let t = theme();
-    for (i, &(fx, name)) in PUNCH_SLOTS.iter().enumerate() {
+    for i in 0..PUNCH_SLOTS.len() {
+        let (fx, name) = PUNCH_SLOTS[ui.punch_effect(i)];
         // pads laid out like the hardware: pad 0 bottom-left
         let (col, row) = ((i % 4) as f32, (3 - i / 4) as f32);
         let (x, y) = (12.0 + col * 116.0, 52.0 + row * 42.0);
@@ -964,7 +997,7 @@ pub fn left_footer(ui: &UiState, p: &Project) -> [FooterCell; 4] {
             FooterCell::new(
                 "fx",
                 ui.punch
-                    .map_or("-".into(), |(s, _)| PUNCH_SLOTS[s].1.to_lowercase()),
+                    .map_or("-".into(), |(s, _)| PUNCH_SLOTS[ui.punch_effect(s)].1.to_lowercase()),
                 None,
             ),
             FooterCell::new(

@@ -33,6 +33,10 @@ pub enum SyncKind {
     /// 0xFA: the sequencer starts from the top.
     #[default]
     Start,
+    /// 0xF2: the song position pointer, in sixteenth notes from the top, which comes just before a continue.
+    Position(u16),
+    /// 0xFB: the sequencer carries on from where it was paused.
+    Continue,
     /// 0xF8: 24 to the quarter note, one every four ticks, whatever the tempo.
     Clock,
     /// 0xFC: the sequencer stopped.
@@ -112,6 +116,8 @@ pub struct Sequencer {
     restore_on_next_block: bool,
     /// It stopped while playing: the next block says so to the MIDI output.
     stop_pending: bool,
+    /// PLAY after a pause: the first tick sends a continue (MIDI clock out) instead of a start.
+    resume_sync: bool,
     /// The pattern of each track that is playing (it is `project.current` unless a change is waiting or the player is looking at another),
     /// the one that is waiting for the start of the track's next loop, and the tick at which the playing one started.
     play: [u8; TRACKS],
@@ -121,6 +127,10 @@ pub struct Sequencer {
     song_pos: Option<usize>,
     song_start: u64,
     song_mute: Option<u8>,
+    /// SHIFT + RESTART: the step of the song that plays goes round instead of going on to the next.
+    song_hold: bool,
+    /// SOLO: the one track that sounds, while it is set (the others are silent as if muted; not part of the project).
+    solo: Option<u8>,
     /// The harmony of the song's scene while the song plays; its chords count from the start of the step.
     song_brain: Option<Brain>,
     /// A jump to a step of the song that waits for the next bar (or is made at once): the step, and whether it is at once.
@@ -148,12 +158,15 @@ impl Sequencer {
             locked: [0; TRACKS],
             restore_on_next_block: false,
             stop_pending: false,
+            resume_sync: false,
             play: [0; TRACKS],
             queued: [None; TRACKS],
             origin: [0; TRACKS],
             song_pos: None,
             song_start: 0,
             song_mute: None,
+            song_hold: false,
+            solo: None,
             song_brain: None,
             song_jump: None,
             song_fresh: false,
@@ -168,13 +181,31 @@ impl Sequencer {
 
     /// Replace the whole project (the FILE button). Whatever sounds is released, and if the
     /// sequencer was playing it starts again from the first step.
+    /// SOLO: only `track` sounds (None: all of them, as their mutes say).
+    pub fn set_solo(&mut self, track: Option<u8>) {
+        self.solo = track.filter(|&t| (t as usize) < TRACKS);
+    }
+
+    pub fn solo(&self) -> Option<u8> {
+        self.solo
+    }
+
+    /// Repeat the step of the song that plays (SHIFT + RESTART). Going back to the top ends it, and so does turning the song off.
+    pub fn set_section_hold(&mut self, on: bool) {
+        self.song_hold = on;
+    }
+
+    pub fn section_held(&self) -> bool {
+        self.song_hold
+    }
+
     pub fn load_project(&mut self, p: Project) {
         let was_playing = self.playing;
         self.stop();
         self.project = p;
-        self.play = self.project.current;
-        (self.queued, self.origin) = ([None; TRACKS], [0; TRACKS]);
-        self.reseed();
+        self.solo = None; // a solo belongs to the playing, not to the project
+        // a project opened while paused starts from the top, not from where the last one stopped
+        self.rewind();
         if was_playing {
             self.play();
         }
@@ -236,6 +267,9 @@ impl Sequencer {
             // silent if the scene silences it or the player did (MUTE still works while the song plays; it cannot bring back what the scene mutes)
             t.muted |= m >> tr & 1 == 1;
         }
+        if let Some(s) = self.solo {
+            t.muted |= s as usize != tr;
+        }
         t
     }
 
@@ -251,6 +285,7 @@ impl Sequencer {
         let len = (song.len as usize).min(crate::SONG_STEPS);
         if !song.on || len == 0 {
             (self.song_pos, self.song_mute, self.song_brain, self.song_jump) = (None, None, None, None);
+            self.song_hold = false;
             return;
         }
         let bar = 4 * crate::PPQN as u64;
@@ -277,7 +312,10 @@ impl Sequencer {
                 let fresh = std::mem::take(&mut self.song_fresh);
                 self.enter_song_step(pos, tick - at, fresh);
             }
-            Some(p) if tick >= self.song_start + span(p) => self.enter_song_step((p + 1) % len, self.song_start + span(p), false),
+            Some(p) if tick >= self.song_start + span(p) => {
+                let next = if self.song_hold { p } else { (p + 1) % len };
+                self.enter_song_step(next, self.song_start + span(p), false)
+            }
             Some(_) => {}
         }
     }
@@ -320,16 +358,38 @@ impl Sequencer {
 
     /// Start from the top at the next block.
     pub fn play(&mut self) {
+        self.rewind();
         self.playing = true;
+        self.next_tick_at = self.now as f64;
+    }
+
+    /// Back to the top without playing (STOP): the playhead is on step 1 and the next PLAY starts there.
+    pub fn rewind(&mut self) {
+        self.song_hold = false;
         self.tick = 0;
         self.last_eff = 0;
-        self.next_tick_at = self.now as f64;
         self.repeat = None;
+        self.resume_sync = false;
         // from the top, what the player is looking at is what plays
         self.play = self.project.current;
         (self.queued, self.origin) = ([None; TRACKS], [0; TRACKS]);
         (self.song_pos, self.song_mute, self.song_brain, self.song_jump, self.song_fresh) = (None, None, None, None, true);
         self.reseed();
+    }
+
+    /// PLAY after a pause: carry on at the next block from the tick after the last one played, with the patterns, the song and
+    /// the chance of every track where they were. From the top if nothing has played since the last rewind.
+    pub fn resume(&mut self) {
+        if self.playing {
+            return;
+        }
+        if self.tick == 0 {
+            self.play();
+            return;
+        }
+        self.playing = true;
+        self.next_tick_at = self.now as f64;
+        self.resume_sync = true;
     }
 
     /// Start at the next block from `tick` (96 to the quarter note) instead of from the top: where a song position pointer says.
@@ -500,6 +560,9 @@ impl Sequencer {
         // MIDI clock follows the ticks that go by (not `eff`, which a beat repeat loops): start on the first, a clock on every fourth
         if tick == 0 {
             out.sync.push(SyncEvent { offset, kind: SyncKind::Start });
+        } else if std::mem::take(&mut self.resume_sync) {
+            out.sync.push(SyncEvent { offset, kind: SyncKind::Position((tick / (crate::PPQN as u64 / 4)).min(0x3FFF) as u16) });
+            out.sync.push(SyncEvent { offset, kind: SyncKind::Continue });
         }
         if tick.is_multiple_of(crate::PPQN as u64 / 24) {
             out.sync.push(SyncEvent { offset, kind: SyncKind::Clock });
@@ -571,7 +634,20 @@ impl Sequencer {
                 step_samples * r.gate_steps as f64
             };
             let players = track.players;
-            if track.kit || players.mode == crate::PlayMode::Off {
+            if track.kit && players.mode.is_arp() {
+                // a roll: each lane that is on hits as many times as an arpeggio plays notes, evenly over the step, with a velocity that
+                // swells (up), fades (down), does both (up-down) or is uneven (random)
+                let count = players.arp_count();
+                let each = step_samples / count as f64;
+                let hold = (each * (r.gate_steps as f64).clamp(0.1, 1.0)).floor() as u64;
+                for k in 0..count {
+                    let vel = (r.velocity * players.roll_gain(k, count, &mut self.rng[tr])).clamp(0.0, 1.0);
+                    let on = (start + k as f64 * each).floor() as u64;
+                    for lane in (0..8u8).filter(|l| step.lanes & (1 << l) != 0) {
+                        self.schedule_note(tr as u8, crate::step::KIT_BASE_NOTE + lane, vel, on, on + hold.max(1));
+                    }
+                }
+            } else if track.kit || players.mode == crate::PlayMode::Off {
                 for k in 0..r.ratchet.max(1) {
                     let on = (start + k as f64 * sub).floor() as u64;
                     let off = on + (gate.floor() as u64).max(1);
@@ -587,7 +663,17 @@ impl Sequencer {
             } else {
                 // the players: a chord on the note, or an arpeggio over it
                 let mut notes = [0u8; crate::rack::MAX_PLAYED];
-                let n = players.chord_notes(note, &mut notes);
+                let n = if players.chord == crate::ChordType::Brain {
+                    players.brain_notes(note, self.chord_at(eff).mask, &mut notes)
+                } else {
+                    players.chord_notes(note, &mut notes)
+                };
+                let n = if n == 0 {
+                    notes[0] = note; // a chord with nothing in it (or a note above the top) plays the note itself
+                    1
+                } else {
+                    n
+                };
                 if players.mode == crate::PlayMode::Chord {
                     let strum = step_samples * players.speed as f64 / 32.0;
                     for (i, &nt) in notes[..n].iter().enumerate() {
@@ -1021,6 +1107,47 @@ mod tests {
         seq.play();
         let n = notes_of(&run(&mut seq, 1_000, 64), 0);
         assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [60, 61]);
+    }
+
+    // F-S37: an arpeggio with the `brain` chord plays the notes of the chord the Brain has now, from the note of the step upwards.
+    #[test]
+    fn an_arpeggio_takes_its_notes_from_the_brain() {
+        use crate::{Chord, ChordType, PlayMode, Players};
+        let mut p = Project::default();
+        p.tracks[0].steps[0] = Step::on(60);
+        p.tracks[0].players = Players { mode: PlayMode::Up, chord: ChordType::Brain, speed: 1, octaves: 1 };
+        p.brain.live = Some(Chord::from_intervals(9, &[0, 3, 7])); // A minor: A, C, E
+        let mut seq = Sequencer::new(p.clone(), SR);
+        seq.play();
+        let n = notes_of(&run(&mut seq, 5_000, 64), 0);
+        assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [60, 64, 69], "C, E and A above the C of the step");
+        p.brain.live = Some(Chord::from_intervals(7, &[0, 4, 7])); // G major
+        let mut seq = Sequencer::new(p, SR);
+        seq.play();
+        let n = notes_of(&run(&mut seq, 5_000, 64), 0);
+        assert_eq!(n.iter().map(|x| x.1).collect::<Vec<_>>(), [62, 67, 71], "and it follows the chord that sounds");
+    }
+
+    // F-S38: on a drum kit an arpeggio mode is a roll: each lane that is on hits several times in the step, swelling (up), fading (down).
+    #[test]
+    fn players_on_a_kit_are_a_roll() {
+        use crate::{PlayMode, Players};
+        let mut p = Project::default();
+        p.tracks[0].kit = true;
+        p.tracks[0].steps[0] = Step::kit(0b1);
+        p.tracks[0].players = Players { mode: PlayMode::Up, speed: 1, ..Default::default() }; // three hits
+        let vels = |p: &Project| {
+            let mut seq = Sequencer::new(p.clone(), SR);
+            seq.play();
+            run(&mut seq, 5_000, 64).iter().filter(|(_, tr, e)| *tr == 0 && e.kind == NoteKind::On).map(|(t, _, e)| (*t, e.velocity)).collect::<Vec<_>>()
+        };
+        let up = vels(&p);
+        assert_eq!(up.len(), 3);
+        assert!(up[0].1 < up[1].1 && up[1].1 < up[2].1, "up swells: {up:?}");
+        assert_eq!(up[1].0 - up[0].0, 2_000, "evenly over a 6000-sample step");
+        p.tracks[0].players.mode = PlayMode::Down;
+        let down = vels(&p);
+        assert!(down[0].1 > down[1].1 && down[1].1 > down[2].1, "down fades: {down:?}");
     }
 
     // F-S12: shifting a track turns its steps round inside its length.

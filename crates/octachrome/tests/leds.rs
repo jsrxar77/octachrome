@@ -82,7 +82,7 @@ fn f_l09_buttons_are_dark_faint_or_strong() {
     let strong = |b: &Bench, btn| led(b, btn) >= 100;
     // composing, step mode: STEP has the focus, the other pad modes can be chosen, REC does nothing yet
     assert!(strong(&b, Button::Step) && faint(&b, Button::Chords) && faint(&b, Button::Perform), "the mode in use is strong, the others faint");
-    assert!(faint(&b, Button::PadMode) && faint(&b, Button::Keyboard) && faint(&b, Button::Shift) && faint(&b, Button::Mute) && faint(&b, Button::Erase));
+    assert!(faint(&b, Button::PadMode) && faint(&b, Button::Keyboard) && faint(&b, Button::Shift) && faint(&b, Button::Mute) && faint(&b, Button::Erase) && faint(&b, Button::Solo));
     assert!(faint(&b, Button::Rec), "REC can be armed");
     assert!(faint(&b, Button::Tap) && faint(&b, Button::Tempo) && faint(&b, Button::Swing) && faint(&b, Button::Volume) && faint(&b, Button::FixedVel));
     // the views open from here: faint white, strong while open (and while held)
@@ -118,7 +118,7 @@ fn f_l09_buttons_are_dark_faint_or_strong() {
     b.press(Button::Settings);
     b.tick();
     assert!(strong(&b, Button::Settings) && faint(&b, Button::ChannelMidi), "settings has the focus");
-    assert!(off(&b, Button::Mute) && off(&b, Button::Erase), "nothing to mute or erase in settings");
+    assert!(off(&b, Button::Mute) && off(&b, Button::Erase) && off(&b, Button::Solo), "nothing to mute, erase or solo in settings");
     assert!(faint(&b, Button::JogLeft), "◀ ▶ choose the theme");
     // the four pages are the buttons 1 to 4 (the open one strong), the buttons of the right screen do nothing
     assert!(strong(&b, Button::Screen(1)) && faint(&b, Button::Screen(2)) && faint(&b, Button::Screen(3)) && faint(&b, Button::Screen(4)), "the pages of settings");
@@ -131,7 +131,7 @@ fn f_l09_buttons_are_dark_faint_or_strong() {
     b.press(Button::ChannelMidi);
     b.press(Button::Step);
     b.tick();
-    assert!(off(&b, Button::Select), "nothing to name while composing");
+    assert!(faint(&b, Button::Select), "while composing SELECT chooses without sounding");
     for view in [Button::File, Button::Browser, Button::Sampling] {
         b.press(view);
         b.tick();

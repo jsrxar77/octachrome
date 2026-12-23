@@ -176,7 +176,7 @@ fn f_a14_the_track_effect() {
     let moved = b.project().tracks[1].fx;
     assert!(moved.a > fx.a && moved.b > fx.b && moved.c > fx.c, "knobs 6–8 are the three knobs of the effect");
     b.knob(4, 10 * D);
-    assert_eq!(b.project().tracks[1].fx.kind, FxKind::Drive, "and the last of the list is where it stops");
+    assert_eq!(b.project().tracks[1].fx.kind, FxKind::Phaser, "and the last of the list is where it stops");
     b.knob(4, -10 * D);
     assert_eq!(b.project().tracks[1].fx.kind, FxKind::Off);
     b.knob(5, 300);
@@ -283,13 +283,13 @@ fn f_f07_the_extras_are_saved_with_the_project() {
     assert_ne!(fx.kind, FxKind::Off);
     b.press(Button::File);
     b.button_down(Button::Shift);
-    b.tap(pad_of(8)); // the first of the player's own places
+    b.tap(pad_of(10)); // the first of the player's own places
     b.button_up(Button::Shift);
     // start a blank project and open the saved one again
     b.tap(pad_of(7));
     assert_eq!(b.project().tracks[2].fx.kind, FxKind::Off, "the blank project has none");
     b.press(Button::File);
-    b.tap(pad_of(8));
+    b.tap(pad_of(10));
     let t = &b.project().tracks[2];
     assert_eq!((t.fx, t.lfo, t.players), (fx, lfo, players));
     let _ = std::fs::remove_dir_all(&dir);

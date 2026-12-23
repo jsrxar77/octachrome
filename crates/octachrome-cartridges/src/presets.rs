@@ -13,6 +13,9 @@ pub fn text() -> &'static str {
 
 /// The presets of an instrument (by the name it gives in `info()`), in pad order, at most eight.
 pub fn factory(instrument: &str) -> Vec<Preset> {
+    if let Some(p) = crate::patch::find(instrument) {
+        return p.presets.clone();
+    }
     TEXT.lines()
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
         .filter_map(|l| {
@@ -77,7 +80,7 @@ mod tests {
             let mut sigs = Vec::new();
             for p in &presets {
                 assert!(p.1.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
-                let out = render(name, p, 24_000);
+                let out = render(name, p, if *name == "riser" { 96_000 } else { 24_000 }); // a riser needs two seconds to rise
                 assert!(out.iter().all(|x| x.is_finite()), "{name}/{}: finite", p.0);
                 let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
                 assert!(peak > 0.03 && peak < 1.3, "{name}/{}: peak {peak}", p.0);

@@ -170,6 +170,12 @@ impl InstrumentCartridge for MidiOutBridge {
         self.push([0xE0 | ch, (v & 0x7F) as u8, (v >> 7) as u8], 3, 0);
     }
 
+    /// Channel aftertouch (`0xD0`) on this channel.
+    fn set_pressure(&mut self, pressure: f32) {
+        let ch = self.channel();
+        self.push([0xD0 | ch, (pressure.clamp(0.0, 1.0) * 127.0).round() as u8, 0], 2, 0);
+    }
+
     fn parameters(&self) -> &[ParamDescriptor; 4] {
         &PARAMS
     }

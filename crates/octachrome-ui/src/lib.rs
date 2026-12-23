@@ -17,6 +17,7 @@
 
 mod anim;
 mod files;
+pub mod icons;
 mod left;
 mod mixer;
 mod naming;
@@ -33,6 +34,7 @@ mod theme;
 
 pub use anim::{animate, Anim};
 pub use left::{comp_glyph, draw_left, left_footer};
+pub use files::FACTORY_PROJECTS;
 pub use naming::{NameView, ACTIONS as NAME_ACTIONS, NAME_CHARS, NAME_LEN};
 pub use mixer::{comp_index as mixer_comp_index, eq_index as mixer_eq_index, page_values as mixer_page_values, sends_index as mixer_sends_index, MixerView};
 pub use settings::SettingsView;
@@ -74,6 +76,15 @@ pub enum Main {
 }
 
 /// What the left screen shows when the step view is open: the steps, or one of the two pages of buttons 3 and 4.
+/// What the Smart Strip does (PITCH, MOD, NOTES): `Mod` is the master filter sweep and the one it starts in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StripMode {
+    #[default]
+    Mod,
+    Pitch,
+    Notes,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LeftPage {
     #[default]
@@ -85,6 +96,20 @@ pub enum LeftPage {
 }
 
 /// How REC rounds what is played by hand to a step (knob 4 of the bar page).
+/// The rates of NOTE REPEAT: the label and how many times a beat.
+impl UiState {
+    /// The effect (an index of `PUNCH_SLOTS`) that pad `pad` of PERFORM has.
+    pub fn punch_effect(&self, pad: usize) -> usize {
+        self.punch_perm.map_or(pad, |p| p[pad % 16] as usize)
+    }
+
+    /// The place of the rate of NOTE REPEAT in [`REPEAT_RATES`]: it starts at 1/16.
+    pub fn repeat_rate_index(&self) -> usize {
+        (self.repeat_rate + 2) % REPEAT_RATES.len()
+    }
+}
+
+pub const REPEAT_RATES: [(&str, u32); 4] = [("1/4", 1), ("1/8", 2), ("1/16", 4), ("1/32", 8)];
 pub const QUANTIZE: [&str; 3] = ["nearest", "down", "up"];
 
 /// What the 4D encoder is turning while its button is held.
@@ -149,7 +174,12 @@ pub struct UiState {
     /// The selected track's players, effect and LFO, copied from the project every frame for the screens.
     pub players: octachrome_seq::Players,
     pub track_fx: octachrome_seq::TrackFx,
+    /// The LFO the `mod` page shows: the first of the track, or the second (`lfo_two`).
     pub lfo: octachrome_seq::Lfo,
+    /// Button 8 pressed again on the `mod` page: it shows the second LFO of the track.
+    pub lfo_two: bool,
+    /// The tempo, for an LFO that follows it.
+    pub bpm: f32,
     /// What the LFO moves, in words (the name of the instrument's knob, or "volume").
     pub lfo_target: String,
     /// The selected track is a drum kit (its players are off).
@@ -163,6 +193,10 @@ pub struct UiState {
     /// rows are the factory instruments), and the one the selected track has now.
     pub plugs: Vec<(String, bool)>,
     pub plug_current: Option<usize>,
+    /// Which sixteen they are: 0 the ones that come with it, 1 the installed ones (PAGE ◀ ▶).
+    pub plug_bank: usize,
+    /// The instrument of each track (the name the registry knows; empty when there is none), for the views that show their icons.
+    pub inst: [String; 8],
     pub plug_note: String,
     /// What just happened in PATTERN.
     pub pattern_note: String,
@@ -197,6 +231,28 @@ pub struct UiState {
     pub master: f32,
     /// REC is armed: what is played by hand while the sequencer runs is written into the track.
     pub rec: bool,
+    /// SHIFT + REC: the beats left of the count-in before REC and PLAY (3, 2, 1), 0 when none is counting.
+    pub rec_count: u8,
+    /// SHIFT + ERASE: REC replaces the step it lands on instead of adding to it.
+    pub replace: bool,
+    /// FOLLOW: the pattern shown is the one that plays, also when it was asked for from PATTERN and starts later.
+    pub follow: bool,
+    /// NOTE REPEAT: a pad held in PAD MODE or KEYBOARD sounds again and again (several held: one after the other).
+    pub repeat: bool,
+    /// AUTO stays on (SHIFT + AUTO): turning an instrument knob while the sequencer runs writes it into the steps it passes.
+    pub auto: bool,
+    /// The selected track has a snapshot of its knobs kept by SHIFT + LOCK.
+    pub locked: bool,
+    /// SHIFT + PERFORM: the pads choose their effects (a pad press gives that pad the next effect instead of sounding it).
+    pub punch_choose: bool,
+    /// Which of the sixteen effects each pad of PERFORM has; `None` is the order they come in (pad `n` has effect `n`).
+    pub punch_perm: Option<[u8; 16]>,
+    /// PITCH, MOD or NOTES: what the Smart Strip does.
+    pub strip_mode: StripMode,
+    /// SHIFT + NOTE REPEAT: the rate, counted from 1/16 (0) round the four of [`REPEAT_RATES`]; see [`UiState::repeat_rate_index`].
+    pub repeat_rate: usize,
+    /// SHIFT + RESTART: the step of the song that plays is repeating.
+    pub section_held: bool,
     /// KEYBOARD octave offset from C3 (pad 1 is C3 at 0).
     pub octave: i32,
     /// Pads held in PAD MODE / KEYBOARD (index = pad, bottom-left first), for the screen and the LEDs.
@@ -267,7 +323,7 @@ pub fn screen_buttons(ui: &UiState) -> [Option<(&'static str, bool)>; 8] {
         b[5] = Some(("shape", page == 1));
     }
     b[6] = Some(("fx", page == 2));
-    b[7] = Some(("mod", page == 3));
+    b[7] = Some((if ui.lfo_two { "mod 2" } else { "mod" }, page == 3));
     b
 }
 

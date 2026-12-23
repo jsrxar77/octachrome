@@ -15,8 +15,14 @@ use crate::{
     Button,
 };
 
-/// Allocations below this are treated as a limited supply.
+/// Allocations below this are treated as a limited supply, wherever the MK3 is plugged.
 pub const FULL_POWER_MA: u32 = 500;
+
+/// What the MK3 itself asks for: all it ever gets, because it is a USB 2.0 device. Plugged straight into the Mac
+/// it is granted exactly this (measured 2026-12-06: 480 mA, five minutes of PLAY at brightness 80 with no reset),
+/// so a grant of this size on a port of the Mac is a full supply. Behind a hub it is the same 480 mA and brightness
+/// 80 reset the unit (2026-11-13), so there it stays limited.
+pub const MK3_ASKS_MA: u32 = 480;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plan {
@@ -47,8 +53,14 @@ pub const FULL: Plan = Plan {
 /// The plan for a supply of `ma` milliamps; unknown counts as limited, because
 /// guessing high resets the device and guessing low only dims it.
 pub fn plan_for(ma: Option<u32>) -> Plan {
+    plan_for_port(ma, false)
+}
+
+/// Like `plan_for`, knowing whether the MK3 is on a port of the Mac itself (`direct`) and not behind a hub.
+pub fn plan_for_port(ma: Option<u32>, direct: bool) -> Plan {
     match ma {
         Some(m) if m >= FULL_POWER_MA => FULL,
+        Some(m) if direct && m >= MK3_ASKS_MA => FULL,
         _ => LIMITED,
     }
 }
@@ -70,8 +82,22 @@ pub fn parse_ioreg(text: &str) -> Option<u32> {
     None
 }
 
-/// What the host granted the MK3, in mA. Only known on macOS.
-pub fn detect() -> Option<u32> {
+/// Whether the MK3 hangs straight from a port of the Mac (its parent in the tree is the host controller, an `XHCI`)
+/// and not from a hub.
+pub fn parse_direct(text: &str) -> bool {
+    let depth = |l: &str| l.find("+-o ");
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(i) = lines.iter().position(|l| l.contains("Maschine MK3@")) else { return false };
+    let Some(d) = depth(lines[i]) else { return false };
+    lines[..i]
+        .iter()
+        .rev()
+        .find(|l| depth(l).is_some_and(|x| x < d))
+        .is_some_and(|parent| parent.contains("XHCI"))
+}
+
+/// What `ioreg` says about the USB tree. Only on macOS.
+fn ioreg_text() -> Option<String> {
     if !cfg!(target_os = "macos") {
         return None;
     }
@@ -79,17 +105,27 @@ pub fn detect() -> Option<u32> {
         .args(["-p", "IOUSB", "-l", "-w0"])
         .output()
         .ok()?;
-    parse_ioreg(&String::from_utf8_lossy(&out.stdout))
+    Some(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// What the host granted the MK3, in mA. Only known on macOS.
+pub fn detect() -> Option<u32> {
+    parse_ioreg(&ioreg_text()?)
 }
 
 /// The plan to use and a line saying why. `OCTACHROME_POWER=full` or `limited` forces it.
 pub fn choose() -> (Plan, String) {
     let forced = std::env::var("OCTACHROME_POWER").ok();
-    let ma = detect();
+    let text = ioreg_text();
+    let ma = text.as_deref().and_then(parse_ioreg);
+    let direct = text.as_deref().is_some_and(parse_direct);
     let (plan, why) = match (forced.as_deref(), ma) {
         (Some("full"), _) => (FULL, "forced by OCTACHROME_POWER=full".to_string()),
         (Some("limited"), _) => (LIMITED, "forced by OCTACHROME_POWER=limited".to_string()),
-        (_, Some(m)) => (plan_for(Some(m)), format!("the host gives the MK3 {m} mA")),
+        (_, Some(m)) => (
+            plan_for_port(Some(m), direct),
+            format!("the host gives the MK3 {m} mA, {}", if direct { "straight from the Mac" } else { "not straight from the Mac" }),
+        ),
         (_, None) => (LIMITED, "the supply is unknown".to_string()),
     };
     let what = if plan.limited {
@@ -209,6 +245,27 @@ mod tests {
         assert!(!plan_for(Some(500)).limited);
         assert!(!plan_for(Some(900)).limited);
         const { assert!(LIMITED.brightness < FULL.brightness) };
+    }
+
+    // F-H04: straight from the Mac, the 480 mA the MK3 asks for is a full supply; behind a hub it is not.
+    #[test]
+    fn the_mk3_straight_from_the_mac_gets_the_full_plan_and_behind_a_hub_it_does_not() {
+        const DIRECT: &str = "\
++-o Root  <class IORegistryEntry, id 0x100000100, retain 32>
+  +-o AppleT6000USBXHCI@00000000  <class AppleT6000USBXHCI, id 0x10000036e, registered>
+    +-o Maschine MK3@00100000  <class IOUSBHostDevice, id 0x10000acc5>
+          {
+          \"UsbPowerSinkAllocation\" = 480
+          }
+";
+        assert!(parse_direct(DIRECT), "its parent is the host controller");
+        assert!(!parse_direct(IOREG), "its parent is a hub");
+        assert!(!parse_direct(""), "no MK3");
+        assert_eq!(parse_ioreg(DIRECT), Some(480));
+        assert!(!plan_for_port(Some(480), parse_direct(DIRECT)).limited, "direct: full");
+        assert!(plan_for_port(Some(480), parse_direct(IOREG)).limited, "behind the hub: limited");
+        assert!(plan_for_port(Some(400), true).limited, "less than it asks for is limited even when direct");
+        assert!(plan_for_port(None, true).limited, "unknown is limited");
     }
 
     // F-H07

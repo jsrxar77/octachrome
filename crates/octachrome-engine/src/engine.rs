@@ -21,7 +21,19 @@ pub enum EngineCommand {
     Play,
     /// Start from a tick (96 to the quarter note) instead of the top: what a song position pointer from outside asks for.
     PlayFrom(u64),
+    /// STOP: stop, let every note go and go back to the top (the next PLAY starts at step 1).
     Stop,
+    /// PLAY while playing: stop and let every note go, but stay where it is.
+    Pause,
+    /// PLAY after a pause: carry on from where it stopped (from the top after STOP).
+    Resume,
+    /// STOP again, already stopped at the top: every voice of every instrument stops at once and nothing rings on (the effect of
+    /// each track, the two sends and the performance effects are emptied).
+    SilenceAll,
+    /// SOLO + a group: only that track sounds; None lets them all sound again. Not saved with the project.
+    Solo(Option<u8>),
+    /// SHIFT + RESTART: the step of the song that plays goes round.
+    HoldSection(bool),
     SetParam {
         track: u8,
         index: u8,
@@ -49,6 +61,8 @@ pub enum EngineCommand {
     },
     /// The pitch wheel of a keyboard on a track's instrument: bend by `semitones` (0 is centre). An instrument with no pitch ignores it.
     PitchBend { track: u8, semitones: f32 },
+    /// The pressure of a held pad on a track's instrument (channel aftertouch on the MIDI out; the others ignore it).
+    Pressure { track: u8, value: f32 },
     /// The master volume, 0.0..=1.0 (VOLUME + the 4D encoder).
     MasterVolume(f32),
     /// The metronome clicks on every beat while the sequencer runs (SHIFT + TAP).
@@ -87,8 +101,8 @@ pub enum RecSource {
     Resample,
 }
 
-/// The longest recording: ten seconds, like the longest sample.
-pub const MAX_RECORD: usize = SAMPLE_RATE as usize * 10;
+/// The longest recording: thirty seconds, like the longest sample.
+pub const MAX_RECORD: usize = SAMPLE_RATE as usize * 30;
 /// How much before the sound that starts an armed recording is kept: 10 ms.
 const PREROLL: usize = 480;
 
@@ -105,30 +119,40 @@ struct Audition {
     left: i32,
 }
 
-/// The state of the LFO of one track.
+/// The state of one LFO of one track (a track has two).
 #[derive(Clone, Copy)]
 struct LfoState {
     phase: f32,
     /// The value a Random LFO holds, -1..=1.
     held: f32,
     rng: u32,
-    /// The knob it moved last block, so that it can be put back when the LFO moves elsewhere or stops.
-    driving: Option<usize>,
-    /// What it last wrote to that knob.
-    written: f32,
 }
 
 impl Default for LfoState {
     fn default() -> Self {
-        Self { phase: 0.0, held: 0.0, rng: 0x1234_5679, driving: None, written: -1.0 }
+        Self { phase: 0.0, held: 0.0, rng: 0x1234_5679 }
+    }
+}
+
+/// What the LFOs of a track did to the knobs of its instrument: the knobs they moved last block (to put back when they stop) and
+/// what was written to each, so that a value that did not change is not sent again.
+#[derive(Clone, Copy)]
+struct LfoDrive {
+    driving: u8,
+    written: [f32; PARAMS_PER_SLOT],
+}
+
+impl Default for LfoDrive {
+    fn default() -> Self {
+        Self { driving: 0, written: [-1.0; PARAMS_PER_SLOT] }
     }
 }
 
 impl LfoState {
-    /// Move on by `samples`; the LFO's value now, -1..=1.
-    fn advance(&mut self, lfo: &octachrome_seq::Lfo, samples: usize) -> f32 {
+    /// Move on by `samples`; the LFO's value now, -1..=1. `bpm` is for an LFO that follows the tempo.
+    fn advance(&mut self, lfo: &octachrome_seq::Lfo, bpm: f32, samples: usize) -> f32 {
         let before = self.phase;
-        self.phase = (self.phase + lfo.hz() * samples as f32 / SAMPLE_RATE).fract();
+        self.phase = (self.phase + lfo.hz_at(bpm) * samples as f32 / SAMPLE_RATE).fract();
         if self.phase < before {
             self.rng ^= self.rng << 13;
             self.rng ^= self.rng >> 17;
@@ -145,7 +169,8 @@ impl LfoState {
 /// Lives on the audio thread.
 pub struct Engine {
     track_fx: Vec<TrackFxProc>,
-    lfo: [LfoState; TRACKS],
+    lfo: [[LfoState; 2]; TRACKS],
+    lfo_drive: [LfoDrive; TRACKS],
     master: f32,
     metronome: bool,
     /// The click that is sounding: samples left, its phase and its frequency.
@@ -154,6 +179,8 @@ pub struct Engine {
     click_hz: f32,
     last_beat: u64,
     audition: [Option<Audition>; TRACKS],
+    /// The notes of one piece of a block, cut where a parameter lock lands inside it.
+    seg_notes: octachrome_seq::fixed::FixedVec<octachrome_cartridge::NoteEvent, 128>,
     /// Notes played by hand, waiting for the next block.
     live: [octachrome_seq::fixed::FixedVec<octachrome_cartridge::NoteEvent, 16>; TRACKS],
     seq: Sequencer,
@@ -197,8 +224,14 @@ pub struct EngineHandle {
     pub project: Project,
     pub status: Arc<EngineStatus>,
     pub slots: [Option<SharedCartridge>; TRACKS],
+    /// The MIDI out: there is one, made with its queue when the program starts. It is kept here when no track has it.
+    midi_out: Option<SharedCartridge>,
     params: [[f32; PARAMS_PER_SLOT]; TRACKS],
     playing: bool,
+    /// Stopped at the top (after STOP, or before anything played): a STOP now silences everything.
+    at_top: bool,
+    /// The track that is soloed (SOLO + a group), as the engine was told.
+    pub solo: Option<u8>,
     pub master: f32,
     pub metronome: bool,
     /// The MIDI real-time messages (start, clock, stop) for the MIDI thread to take, once.
@@ -212,11 +245,13 @@ impl EngineHandle {
     }
 }
 
-/// A MIDI real-time message (0xF8 clock, 0xFA start, 0xFC stop) with the sample time it falls at.
+/// A MIDI real-time message (0xF8 clock, 0xFA start, 0xFB continue, 0xFC stop) with the sample time it falls at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SyncMessage {
     pub byte: u8,
     pub sample_time: u64,
+    /// The two data bytes of a song position pointer (`0xF2`, least significant first); nothing for the others.
+    pub data: [u8; 2],
 }
 
 impl Engine {
@@ -238,6 +273,7 @@ impl Engine {
         let engine = Engine {
             track_fx: (0..TRACKS).map(|_| TrackFxProc::new()).collect(),
             lfo: Default::default(),
+            lfo_drive: Default::default(),
             master: 1.0,
             metronome: false,
             click_left: 0,
@@ -245,6 +281,7 @@ impl Engine {
             click_hz: 1000.0,
             last_beat: 0,
             audition: [None; TRACKS],
+            seg_notes: Default::default(),
             live: Default::default(),
             seq: Sequencer::new(project.clone(), SAMPLE_RATE),
             slots: slots.clone(),
@@ -279,14 +316,45 @@ impl Engine {
             garbage: grx,
             project,
             status,
+            midi_out: slots.iter().flatten().find(|s| s.lock().is_ok_and(|c| c.info().name == "MidiOutBridge")).cloned(),
             slots,
             params,
             playing: false,
+            at_top: true,
+            solo: None,
             master: 1.0,
             metronome: false,
             sync_rx: Some(sync_rx),
         };
         (engine, handle)
+    }
+
+    /// Stop the sequencer and what it was doing to the sound (the punch-in effect and a beat repeat), keeping where it is.
+    fn halt(&mut self) {
+        self.seq.stop();
+        self.fx.engage(None, 0.0);
+        self.seq.set_repeat(None);
+    }
+
+    /// STOP a second time: stopped at the top, with no voice and no tail left.
+    fn silence_all(&mut self) {
+        self.halt();
+        self.seq.rewind();
+        for slot in self.slots.iter().flatten() {
+            if let Ok(mut c) = slot.lock() {
+                c.all_notes_off();
+            }
+        }
+        for f in &mut self.track_fx {
+            f.clear();
+        }
+        self.sends.clear();
+        self.fx.clear();
+        self.audition = [None; TRACKS];
+        for l in &mut self.live {
+            l.clear();
+        }
+        self.click_left = 0;
     }
 
     pub fn sequencer(&self) -> &Sequencer {
@@ -299,11 +367,15 @@ impl Engine {
                 EngineCommand::Seq(c) => self.seq.apply(&c),
                 EngineCommand::Play => self.seq.play(),
                 EngineCommand::PlayFrom(tick) => self.seq.play_from(tick),
+                EngineCommand::Pause => self.halt(),
                 EngineCommand::Stop => {
-                    self.seq.stop();
-                    self.fx.engage(None, 0.0);
-                    self.seq.set_repeat(None);
+                    self.halt();
+                    self.seq.rewind();
                 }
+                EngineCommand::Resume => self.seq.resume(),
+                EngineCommand::SilenceAll => self.silence_all(),
+                EngineCommand::Solo(t) => self.seq.set_solo(t),
+                EngineCommand::HoldSection(on) => self.seq.set_section_hold(on),
                 EngineCommand::SetParam {
                     track,
                     index,
@@ -331,6 +403,11 @@ impl Engine {
                 EngineCommand::PitchBend { track, semitones } => {
                     if let Some(Ok(mut c)) = self.slots.get(track as usize).and_then(|s| s.as_ref()).map(|s| s.lock()) {
                         c.set_pitch_bend(semitones);
+                    }
+                }
+                EngineCommand::Pressure { track, value } => {
+                    if let Some(Ok(mut c)) = self.slots.get(track as usize).and_then(|s| s.as_ref()).map(|s| s.lock()) {
+                        c.set_pressure(value);
                     }
                 }
                 EngineCommand::MasterVolume(v) => self.master = v.clamp(0.0, 1.0),
@@ -393,7 +470,7 @@ impl Engine {
                 EngineCommand::MidiClock(on) => {
                     if !on && self.midi_clock && self.seq.is_playing() {
                         // what is following the clock is told to stop, since no more clocks will come
-                        let _ = self.sync_tx.push(SyncMessage { byte: 0xFC, sample_time: self.sync_time });
+                        let _ = self.sync_tx.push(SyncMessage { byte: 0xFC, sample_time: self.sync_time, data: [0; 2] });
                     }
                     self.midi_clock = on;
                 }
@@ -443,13 +520,19 @@ impl Engine {
         self.seq.process(n, &mut self.events);
         for e in self.events.sync.iter() {
             if self.midi_clock {
+                let mut data = [0u8; 2];
                 let byte = match e.kind {
+                    octachrome_seq::SyncKind::Position(p) => {
+                        data = [(p & 0x7F) as u8, (p >> 7) as u8];
+                        0xF2
+                    }
                     octachrome_seq::SyncKind::Start => 0xFA,
+                    octachrome_seq::SyncKind::Continue => 0xFB,
                     octachrome_seq::SyncKind::Clock => 0xF8,
                     octachrome_seq::SyncKind::Stop => 0xFC,
                 };
                 // a full queue drops a clock, which an external clock tolerates, rather than wait on the audio thread
-                let _ = self.sync_tx.push(SyncMessage { byte, sample_time: self.sync_time + e.offset as u64 });
+                let _ = self.sync_tx.push(SyncMessage { byte, sample_time: self.sync_time + e.offset as u64, data });
             }
         }
         self.sync_time += n as u64;
@@ -460,41 +543,56 @@ impl Engine {
             b[..n].fill(0.0);
         }
 
+        let starts = self.events.sync.iter().any(|e| e.kind == octachrome_seq::SyncKind::Start);
         for t in 0..TRACKS {
             let Some(slot) = &self.slots[t] else { continue };
             let Ok(mut c) = slot.lock() else { continue };
-            // Parameter locks take effect at the block start (≤ 2.7 ms early
-            // at 128 frames). Sample-accurate locks are a TODO.
-            for p in self.events.params.iter().filter(|p| p.track as usize == t) {
+            // Parameter locks that fall at the block start are set now; the ones that fall later in the block are set at their own
+            // frame, where the block is cut (see below).
+            for p in self.events.params.iter().filter(|p| p.track as usize == t && p.sample_offset == 0) {
                 let v = p
                     .value
                     .unwrap_or(self.base_params[t][p.index as usize % PARAMS_PER_SLOT]);
                 c.set_parameter(p.index as usize, v);
             }
-            // The LFO moves a knob of the instrument (or the volume) around where the player left it.
-            let lfo = self.seq.project.tracks[t].lfo;
+            // The LFOs (two) move knobs of the instrument (or the volume) around where the player left them: what they ask of one knob
+            // adds up, and a knob nobody moves any more goes back to where the player left it.
+            let lfos = [self.seq.project.tracks[t].lfo, self.seq.project.tracks[t].lfo2];
+            let bpm = self.seq.project.bpm;
             let mut vol_scale = 1.0;
-            let state = &mut self.lfo[t];
-            let value = if lfo.is_on() { state.advance(&lfo, n) } else { 0.0 };
-            let want = if lfo.is_on() { lfo.param() } else { None };
-            if state.driving != want {
-                if let Some(old) = state.driving {
-                    c.set_parameter(old, self.base_params[t][old]);
+            let mut delta = [0.0f32; PARAMS_PER_SLOT];
+            let mut moved = 0u8;
+            for (k, lfo) in lfos.iter().enumerate() {
+                if lfo.sync > 0 && starts {
+                    self.lfo[t][k].phase = 0.0; // one that follows the tempo begins its cycle with the music
                 }
-                state.driving = want;
-                state.written = -1.0;
-            }
-            if let Some(i) = want {
-                let v = (self.base_params[t][i] + value * lfo.depth_f() * 0.5).clamp(0.0, 1.0);
-                if (v - state.written).abs() > 1e-4 {
-                    c.set_parameter(i, v);
-                    state.written = v;
+                if !lfo.is_on() {
+                    continue;
+                }
+                let value = self.lfo[t][k].advance(lfo, bpm, n);
+                if let Some(i) = lfo.param() {
+                    delta[i] += value * lfo.depth_f() * 0.5;
+                    moved |= 1 << i;
+                } else if lfo.moves_volume() {
+                    // a tremolo: it dips from full volume, never above it
+                    vol_scale *= 1.0 - lfo.depth_f() * (0.5 - 0.5 * value);
                 }
             }
-            if lfo.is_on() && lfo.moves_volume() {
-                // a tremolo: it dips from full volume, never above it
-                vol_scale = 1.0 - lfo.depth_f() * (0.5 - 0.5 * value);
+            let drive = &mut self.lfo_drive[t];
+            for i in 0..PARAMS_PER_SLOT {
+                let bit = 1u8 << i;
+                if moved & bit != 0 {
+                    let v = (self.base_params[t][i] + delta[i]).clamp(0.0, 1.0);
+                    if drive.driving & bit == 0 || (v - drive.written[i]).abs() > 1e-4 {
+                        c.set_parameter(i, v);
+                        drive.written[i] = v;
+                    }
+                } else if drive.driving & bit != 0 {
+                    c.set_parameter(i, self.base_params[t][i]);
+                    drive.written[i] = -1.0;
+                }
             }
+            drive.driving = moved;
             // Notes played by hand come first in this block, in the order they were played.
             for i in 0..self.live[t].as_slice().len() {
                 let ev = self.live[t].as_slice()[i];
@@ -523,7 +621,28 @@ impl Engine {
                     .count() as u32,
             );
             let (l, r) = (&mut self.track_l[..n], &mut self.track_r[..n]);
-            c.process(l, r, evs);
+            if self.events.params.iter().any(|p| p.track as usize == t && p.sample_offset > 0 && (p.sample_offset as usize) < n) {
+                // a lock lands inside this block: the instrument is run in pieces, each starting at the frame where a lock lands
+                let mut start = 0usize;
+                loop {
+                    let next = self.events.params.iter().filter(|p| p.track as usize == t).map(|p| p.sample_offset as usize).filter(|&o| o > start && o < n).min().unwrap_or(n);
+                    self.seg_notes.clear();
+                    for e in evs.iter().filter(|e| (e.sample_offset as usize) >= start && (e.sample_offset as usize) < next) {
+                        self.seg_notes.push(octachrome_cartridge::NoteEvent { sample_offset: e.sample_offset - start as u32, ..*e });
+                    }
+                    c.process(&mut l[start..next], &mut r[start..next], self.seg_notes.as_slice());
+                    if next >= n {
+                        break;
+                    }
+                    for p in self.events.params.iter().filter(|p| p.track as usize == t && p.sample_offset as usize == next) {
+                        let v = p.value.unwrap_or(self.base_params[t][p.index as usize % PARAMS_PER_SLOT]);
+                        c.set_parameter(p.index as usize, v);
+                    }
+                    start = next;
+                }
+            } else {
+                c.process(l, r, evs);
+            }
             drop(c);
             self.track_fx[t].process(&self.seq.project.tracks[t].fx, l, r);
             // the mix: the level of the track, and a balance (the centre is unity, the far side fades to nothing at the edge)
@@ -662,6 +781,8 @@ impl Engine {
         s.playing.store(self.seq.is_playing(), Relaxed);
         s.tick.store(self.seq.song_tick() as u32, Relaxed);
         s.song_mute.store(self.seq.song_mutes().map_or(0, |m| 0x100 | m as u16), Relaxed);
+        s.song_hold.store(self.seq.section_held(), Relaxed);
+        s.solo.store(self.seq.solo().map_or(0, |t| t + 1), Relaxed);
         s.song_step.store(self.seq.song_position().map_or(255, |p| p as u8), Relaxed);
         s.song_tick.store(self.seq.song_elapsed() as u32, Relaxed);
         for t in 0..TRACKS {
@@ -733,9 +854,19 @@ impl EngineHandle {
         };
         let master = if let EngineCommand::MasterVolume(v) = &cmd { Some(v.clamp(0.0, 1.0)) } else { None };
         let metro = if let EngineCommand::Metronome(on) = &cmd { Some(*on) } else { None };
+        let solo = match &cmd {
+            EngineCommand::Solo(t) => Some(*t),
+            EngineCommand::LoadProject(_) => Some(None),
+            _ => None,
+        };
         let play = match &cmd {
-            EngineCommand::Play | EngineCommand::PlayFrom(_) => Some(true),
-            EngineCommand::Stop => Some(false),
+            EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume => Some(true),
+            EngineCommand::Stop | EngineCommand::Pause | EngineCommand::SilenceAll => Some(false),
+            _ => None,
+        };
+        let at_top = match &cmd {
+            EngineCommand::Stop | EngineCommand::SilenceAll | EngineCommand::LoadProject(_) => Some(true),
+            EngineCommand::Play | EngineCommand::PlayFrom(_) | EngineCommand::Resume | EngineCommand::Pause => Some(false),
             _ => None,
         };
         if self.tx.push(cmd).is_err() {
@@ -753,6 +884,9 @@ impl EngineHandle {
         if let Some(on) = metro {
             self.metronome = on;
         }
+        if let Some(s) = solo {
+            self.solo = s;
+        }
         if let Some((t, i, v)) = param {
             if let Some(p) = self
                 .params
@@ -765,7 +899,18 @@ impl EngineHandle {
         if let Some(p) = play {
             self.playing = p;
         }
+        if let Some(a) = at_top {
+            self.at_top = a;
+        }
         true
+    }
+
+    /// STOP: playing or paused, it stops and goes back to the top; pressed again, stopped there, it silences everything
+    /// (`SilenceAll`). Returns whether it silenced.
+    pub fn stop(&mut self) -> bool {
+        let silence = !self.playing && self.at_top;
+        self.send(if silence { EngineCommand::SilenceAll } else { EngineCommand::Stop });
+        silence
     }
 
     pub fn seq(&mut self, c: Command) -> bool {
@@ -777,10 +922,11 @@ impl EngineHandle {
     }
 
     pub fn toggle_play(&mut self) {
+        // PLAY pauses and carries on; STOP is what goes back to the top
         let cmd = if self.playing {
-            EngineCommand::Stop
+            EngineCommand::Pause
         } else {
-            EngineCommand::Play
+            EngineCommand::Resume
         };
         self.send(cmd);
     }
@@ -808,6 +954,25 @@ impl EngineHandle {
             track: track as u8,
             cartridge: Some(shared),
         });
+    }
+
+    /// Put the MIDI out on a track, taking it from the one that has it, if any. `false` when the program runs without one.
+    pub fn put_midi_out(&mut self, track: usize) -> bool {
+        let Some(bridge) = self.midi_out.clone() else { return false };
+        let from = self.slots.iter().position(|s| s.as_ref().is_some_and(|s| Arc::ptr_eq(s, &bridge)));
+        if from == Some(track) {
+            return true;
+        }
+        if let Some(from) = from {
+            self.slots[from] = None;
+            self.send(EngineCommand::LoadCartridge { track: from as u8, cartridge: None });
+        }
+        if let Ok(c) = bridge.lock() {
+            self.params[track] = initial_params(&**c);
+        }
+        self.slots[track] = Some(bridge.clone());
+        self.send(EngineCommand::LoadCartridge { track: track as u8, cartridge: Some(bridge) });
+        true
     }
 
     /// Drop cartridges the audio thread has finished with. Call regularly.
@@ -1005,6 +1170,48 @@ mod tests {
         fn load_state(&mut self, _: &[u8]) {}
     }
 
+    /// A cartridge that notes the frame, counted from the start, at which each of its knobs was set.
+    struct FrameProbe {
+        frames: u64,
+        seen: Arc<Mutex<Vec<(u64, usize, f32)>>>,
+    }
+    impl InstrumentCartridge for FrameProbe {
+        fn info(&self) -> octachrome_cartridge::InstrumentInfo {
+            octachrome_cartridge::InstrumentInfo::new("probe", "test")
+        }
+        fn process(&mut self, l: &mut [f32], r: &mut [f32], _: &[octachrome_cartridge::NoteEvent]) {
+            l.fill(0.0);
+            r.fill(0.0);
+            self.frames += l.len() as u64;
+        }
+        fn parameters(&self) -> &[octachrome_cartridge::ParamDescriptor; 4] {
+            &PROBE_PARAMS
+        }
+        fn set_parameter(&mut self, index: usize, v: f32) {
+            self.seen.lock().unwrap().push((self.frames, index, v));
+        }
+        fn draw_ui(&self, _: &mut octachrome_cartridge::FrameBuffer480x272, _: octachrome_cartridge::Rgb565) {}
+        fn save_state(&self) -> Vec<u8> {
+            vec![]
+        }
+        fn load_state(&mut self, _: &[u8]) {}
+    }
+
+    // F-A34: a parameter lock lands on the frame of its step, not at the start of the block it falls in: the instrument is run in pieces.
+    #[test]
+    fn a_parameter_lock_lands_on_its_own_frame() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut slots: [Option<SharedCartridge>; TRACKS] = Default::default();
+        slots[0] = shared(FrameProbe { frames: 0, seen: seen.clone() });
+        let (mut e, mut h) = Engine::new(Project::default(), slots);
+        let step = Step::on(36).with(octachrome_seq::StepComponent::ParamLock { index: 0, value: 229 }); // 229 / 255 = 0.898
+        h.seq(Command::SetStep { track: 0, step: 1, value: step });
+        h.send(EngineCommand::Play);
+        render(&mut e, 9_000);
+        let locked: Vec<u64> = seen.lock().unwrap().iter().filter(|s| s.1 == 0 && (s.2 - 0.898).abs() < 0.01).map(|s| s.0).collect();
+        assert_eq!(locked, vec![6_000], "the second sixteenth of 120 bpm is the frame 6000, and 6000 is not a multiple of the block (128)");
+    }
+
     // F-A15: an LFO swings a knob of the instrument around where the player left it, and puts it back when it is turned off.
     #[test]
     fn an_lfo_swings_a_knob_and_puts_it_back() {
@@ -1014,7 +1221,7 @@ mod tests {
         let (mut e, mut h) = Engine::new(Project::default(), slots);
         h.seq(Command::SetLfo {
             track: 0,
-            lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 200, depth: 255, target: 3 }, // knob 2
+            lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 200, depth: 255, target: 3, sync: 0 }, // knob 2
         });
         render(&mut e, 48_000);
         let writes: Vec<f32> = seen.lock().unwrap().iter().filter(|(i, _)| *i == 1).map(|(_, v)| *v).collect();
@@ -1028,6 +1235,32 @@ mod tests {
         let n = seen.lock().unwrap().len();
         render(&mut e, 4_800);
         assert_eq!(seen.lock().unwrap().len(), n, "and nothing is written any more");
+    }
+
+    // F-A32: a track has two LFOs, each moving its own knob, and one that follows the tempo makes a cycle of the length it says.
+    #[test]
+    fn two_lfos_move_two_knobs_and_one_follows_the_tempo() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let mut slots: [Option<SharedCartridge>; TRACKS] = Default::default();
+        slots[0] = shared(Probe { seen: seen.clone() });
+        let mut p = Project::default();
+        p.bpm = 120.0;
+        let (mut e, mut h) = Engine::new(p, slots);
+        // the first: knob 2, one beat to a cycle (half a second at 120 BPM); the second: knob 3, free
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { depth: 255, target: 3, sync: 5, ..Default::default() } });
+        h.seq(Command::SetLfo2 { track: 0, lfo: octachrome_seq::Lfo { rate: 200, depth: 255, target: 4, ..Default::default() } });
+        render(&mut e, 48_000);
+        let seen_now = seen.lock().unwrap().clone();
+        assert!(seen_now.iter().any(|(i, _)| *i == 1) && seen_now.iter().any(|(i, _)| *i == 2), "each moves its own knob");
+        // the synced one crosses the middle upwards once every half second: two cycles in a second (24 000 samples each)
+        let up = seen_now.iter().filter(|(i, _)| *i == 1).map(|(_, v)| *v).collect::<Vec<_>>().windows(2).filter(|w| w[0] < 0.5 && w[1] >= 0.5).count();
+        assert!((1..=3).contains(&up), "two cycles in a second, not {up}");
+        // both turned off: both knobs go back
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { target: 0, ..Default::default() } });
+        h.seq(Command::SetLfo2 { track: 0, lfo: octachrome_seq::Lfo { target: 0, ..Default::default() } });
+        render(&mut e, 1_024);
+        let tail: Vec<_> = seen.lock().unwrap().iter().rev().take(2).copied().collect();
+        assert!(tail.contains(&(1, 0.5)) && tail.contains(&(2, 0.5)), "{tail:?}");
     }
 
     // F-A15: an LFO on the volume dips the track from full volume and never raises it.
@@ -1044,7 +1277,7 @@ mod tests {
         for s in 0..16 {
             h.seq(Command::SetStep { track: 0, step: s, value: Step::on(36) });
         }
-        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 120, depth: 255, target: 1 } });
+        h.seq(Command::SetLfo { track: 0, lfo: octachrome_seq::Lfo { shape: octachrome_seq::LfoShape::Sine, rate: 120, depth: 255, target: 1, sync: 0 } });
         h.send(EngineCommand::Play);
         let out = render(&mut e, 96_000);
         let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
@@ -1132,7 +1365,7 @@ mod tests {
         assert!(h.status.rec_peak() <= 0.5);
     }
 
-    // F-A17: ten seconds is the most it keeps, and it stops by itself there.
+    // F-A17: thirty seconds is the most it keeps, and it stops by itself there.
     #[test]
     fn it_stops_at_ten_seconds() {
         let (mut e, mut h) = rig();

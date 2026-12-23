@@ -136,6 +136,15 @@ impl FxRack {
         self.intensity = intensity.clamp(0.0, 1.0);
     }
 
+    /// Empty what the effects hold (the captured loop, the echo, the filters), so nothing rings on (STOP twice). The strip stays.
+    pub fn clear(&mut self) {
+        self.capture.fill([0.0; 2]);
+        self.echo.fill([0.0; 2]);
+        self.hold = [0.0; 2];
+        self.svf = Svf::default();
+        self.strip_svf = Svf::default();
+    }
+
     pub fn set_intensity(&mut self, v: f32) {
         self.intensity = v.clamp(0.0, 1.0);
     }

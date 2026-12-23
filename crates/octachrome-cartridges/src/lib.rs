@@ -10,9 +10,18 @@ pub mod granular;
 pub mod kick_syn;
 pub mod macro_osc;
 pub mod midi_out;
+pub mod patch;
 pub mod presets;
 pub mod resonator;
 pub mod sampler;
+pub mod poly;
+pub mod wind;
+pub mod bow;
+pub mod riser;
+pub mod voice;
+pub mod keys;
+pub mod acid;
+pub mod super_pad;
 pub mod ui;
 pub mod wav;
 
@@ -24,15 +33,23 @@ pub use macro_osc::MacroOsc;
 pub use midi_out::{MidiMessage, MidiOutBridge};
 pub use resonator::Resonator;
 pub use sampler::Sampler;
+pub use super_pad::SuperPad;
+pub use poly::Poly;
+pub use wind::Wind;
+pub use bow::Bow;
+pub use riser::Riser;
+pub use voice::VoiceSynth;
+pub use keys::Keys;
+pub use acid::Acid;
 
 use octachrome_cartridge::InstrumentCartridge;
 
 /// Every built-in cartridge, by name, for the slot browser.
 pub fn builtin_names() -> &'static [&'static str] {
-    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro"]
+    &["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"]
 }
 
-/// Construct a built-in audio cartridge by name. (MidiOutBridge is created
+/// Construct an audio cartridge by name: a built-in one, or one of the player's ([`patch`]). (MidiOutBridge is created
 /// separately because it hands back the queue the MIDI thread drains.)
 pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
     match name {
@@ -43,7 +60,15 @@ pub fn create(name: &str) -> Option<Box<dyn InstrumentCartridge>> {
         "resonator" => Some(Box::new(Resonator::new())),
         "sampler" => Some(Box::new(Sampler::new())),
         "granular" => Some(Box::new(Granular::new())),
-        _ => None,
+        "pad" => Some(Box::new(SuperPad::new())),
+        "riser" => Some(Box::new(Riser::new())),
+        "poly" => Some(Box::new(Poly::new())),
+        "wind" => Some(Box::new(Wind::new())),
+        "bow" => Some(Box::new(Bow::new())),
+        "voice" => Some(Box::new(VoiceSynth::new())),
+        "keys" => Some(Box::new(Keys::new())),
+        "acid" => Some(Box::new(Acid::new())),
+        _ => patch::find(name).map(|p| Box::new(patch::PatchSynth::new(p)) as Box<dyn InstrumentCartridge>),
     }
 }
 

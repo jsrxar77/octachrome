@@ -23,7 +23,7 @@ use cpal::{FromSample, SizedSample};
 use octachrome_engine::Engine;
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -66,6 +66,8 @@ const RETRY: Duration = Duration::from_secs(1);
 /// After a running stream dies the device has usually just reset; reopening it
 /// at once makes it fail again, so wait this long first.
 const SETTLE: Duration = Duration::from_secs(3);
+/// An open stream that has not asked for sound for this long is dead, even if the system never said so.
+const STALL: Duration = Duration::from_secs(2);
 
 pub struct AudioOut {
     pub stream: cpal::Stream,
@@ -97,6 +99,8 @@ pub struct Keeper<S> {
     last_error: Option<String>,
     /// No attempt before this time (set when a running stream dies).
     not_before: Option<Instant>,
+    /// The last count of callbacks seen and when it last moved (see [`Keeper::watch`]).
+    beat: Option<(u64, Instant)>,
 }
 
 /// What a call to [`Keeper::tick`] did.
@@ -116,6 +120,7 @@ impl<S> Keeper<S> {
             last_try: None,
             last_error: None,
             not_before: None,
+            beat: None,
         }
     }
 
@@ -135,6 +140,25 @@ impl<S> Keeper<S> {
 
     pub fn current(&self) -> Option<&S> {
         self.current.as_ref()
+    }
+
+    /// Call every frame with how many times the stream has asked for sound. A stream that is open but has stopped asking (a device that
+    /// was reset can leave one like that, with no error) is marked as failed, so that [`Keeper::tick`] opens another. True when it does.
+    pub fn watch(&mut self, now: Instant, count: u64) -> bool {
+        match self.beat {
+            Some((last, since)) if self.current.is_some() && last == count => {
+                let dead = now.duration_since(since) >= STALL;
+                if dead {
+                    self.beat = None;
+                    self.failed.store(true, Relaxed);
+                }
+                dead
+            }
+            _ => {
+                self.beat = self.current.is_some().then_some((count, now));
+                false
+            }
+        }
     }
 
     /// Call every frame. Starts the stream if there is none, or drops and
@@ -186,6 +210,8 @@ impl<S> Default for Keeper<S> {
 pub struct Audio {
     engine: Arc<Mutex<Engine>>,
     keeper: Keeper<AudioOut>,
+    /// How many times a stream has asked for sound.
+    beats: Arc<AtomicU64>,
 }
 
 impl Audio {
@@ -193,6 +219,7 @@ impl Audio {
         Self {
             engine: Arc::new(Mutex::new(engine)),
             keeper: Keeper::new(),
+            beats: Arc::default(),
         }
     }
 
@@ -209,8 +236,12 @@ impl Audio {
     /// Opens the stream, reopens it after a failure, and returns a line to
     /// print when something changed.
     pub fn keep_alive(&mut self) -> Option<String> {
-        let engine = self.engine.clone();
-        let change = self.keeper.tick(Instant::now(), |failed| start(engine, failed.clone()))?;
+        let now = Instant::now();
+        if self.keeper.watch(now, self.beats.load(Relaxed)) {
+            eprintln!("audio: the stream is open but asks for no sound; opening it again");
+        }
+        let (engine, beats) = (self.engine.clone(), self.beats.clone());
+        let change = self.keeper.tick(now, |failed| start(engine, failed.clone(), beats))?;
         Some(match change {
             Change::Started => self.keeper.current().map(AudioOut::describe)?,
             Change::Failed(e) => format!("audio: {e}; trying again"),
@@ -218,19 +249,19 @@ impl Audio {
     }
 }
 
-fn start(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>) -> Result<AudioOut> {
+fn start(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, beats: Arc<AtomicU64>) -> Result<AudioOut> {
     let chosen = std::env::var("OCTACHROME_AUDIO_DEVICE").ok().or_else(|| prefs().out);
-    match open_output(engine.clone(), failed.clone(), chosen.as_deref()) {
+    match open_output(engine.clone(), failed.clone(), beats.clone(), chosen.as_deref()) {
         // the device the player chose cannot be opened: the automatic one, so that the machine is never left without sound
         Err(e) if chosen.is_some() => {
             eprintln!("audio: {:?} did not open ({e:#}); using the automatic one", chosen.unwrap_or_default());
-            open_output(engine, failed, None)
+            open_output(engine, failed, beats, None)
         }
         other => other,
     }
 }
 
-fn open_output(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, want: Option<&str>) -> Result<AudioOut> {
+fn open_output(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, beats: Arc<AtomicU64>, want: Option<&str>) -> Result<AudioOut> {
     let host = cpal::default_host();
     let want = want.map(str::to_string);
     let mut devices: Vec<cpal::Device> = host
@@ -280,9 +311,9 @@ fn open_output(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, want: Option
         config.buffer_size = cpal::BufferSize::Default;
     }
     let stream = match default.sample_format() {
-        cpal::SampleFormat::F32 => build_stream::<f32>(&device, &config, engine, failed),
-        cpal::SampleFormat::I32 => build_stream::<i32>(&device, &config, engine, failed),
-        cpal::SampleFormat::I16 => build_stream::<i16>(&device, &config, engine, failed),
+        cpal::SampleFormat::F32 => build_stream::<f32>(&device, &config, engine, failed, beats),
+        cpal::SampleFormat::I32 => build_stream::<i32>(&device, &config, engine, failed, beats),
+        cpal::SampleFormat::I16 => build_stream::<i16>(&device, &config, engine, failed, beats),
         other => Err(anyhow!("unsupported sample format {other:?}")),
     }?;
     stream.play().context("starting audio stream")?;
@@ -298,11 +329,31 @@ fn open_output(engine: Arc<Mutex<Engine>>, failed: Arc<AtomicBool>, want: Option
     })
 }
 
+/// On Linux, put the audio thread (the one that calls the stream's callback) at real-time priority, so that the other work of the machine
+/// (the screens, the MIDI, a USB hiccup) cannot keep it from meeting its block. It is asked once, from the thread itself; if the system
+/// refuses (the user has no `rtprio` limit: on the Pi, being in the `audio` group gives it) it says so and plays on as before. CoreAudio
+/// on the Mac already runs its thread in real time.
+#[cfg(target_os = "linux")]
+fn realtime_priority() {
+    let param = libc::sched_param { sched_priority: 70 };
+    // SAFETY: `param` is a plain struct that lives through the call; pid 0 is the calling thread
+    let rc = unsafe { libc::sched_setscheduler(0, libc::SCHED_FIFO, &param) };
+    if rc == 0 {
+        eprintln!("audio: real-time priority (SCHED_FIFO 70)");
+    } else {
+        eprintln!("audio: no real-time priority ({}); give the user an rtprio limit (the `audio` group) for fewer glitches", std::io::Error::last_os_error());
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn realtime_priority() {}
+
 fn build_stream<T>(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
     engine: Arc<Mutex<Engine>>,
     failed: Arc<AtomicBool>,
+    beats: Arc<AtomicU64>,
 ) -> Result<cpal::Stream>
 where
     T: SizedSample + FromSample<f32>,
@@ -310,7 +361,13 @@ where
     let ch = config.channels as usize;
     let mut l = vec![0.0f32; SCRATCH];
     let mut r = vec![0.0f32; SCRATCH];
+    let mut promoted = false;
     let cb = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+        if !promoted {
+            promoted = true;
+            realtime_priority();
+        }
+        beats.fetch_add(1, Relaxed);
         // Only this callback ever locks the engine while a stream is alive, so
         // the lock is never contended; if it somehow is, play silence.
         let Ok(mut engine) = engine.try_lock() else {
@@ -524,6 +581,49 @@ mod tests {
         // The device comes back.
         assert_eq!(k.tick(at(t0, 20_000), |_| Ok(3)), Some(Change::Started));
         assert_eq!(k.current(), Some(&3));
+    }
+
+    // F-A06
+    #[test]
+    fn a_stream_that_stops_asking_for_sound_is_replaced() {
+        let (mut k, t0) = (Keeper::<u32>::new(), Instant::now());
+        k.tick(t0, |_| Ok(1));
+        // while it asks, however slowly, it is left alone
+        for n in 0..10u64 {
+            assert!(!k.watch(at(t0, n * 1000), n));
+        }
+        // it stops, and no error comes
+        assert!(!k.watch(at(t0, 10_900), 9));
+        assert!(k.watch(at(t0, 11_100), 9), "two seconds without a callback");
+        assert_eq!(k.tick(at(t0, 11_100), |_| panic!("opened too soon")), None);
+        assert_eq!(k.tick(at(t0, 14_200), |_| Ok(2)), Some(Change::Started));
+        assert!(!k.watch(at(t0, 14_200), 9), "the new one has its own two seconds");
+        assert!(!k.watch(at(t0, 15_000), 10));
+    }
+
+    // F-A06, on the real device named in OCTACHROME_AUDIO_DEVICE: a stream that is stopped without a word is opened again and the
+    // engine's clock runs again. Run by hand: cargo test -p octachrome --lib a_real -- --ignored --nocapture
+    #[test]
+    #[ignore = "opens an audio output"]
+    fn a_real_stream_that_dies_in_silence_comes_back() {
+        let (engine, _handle) = Engine::new(Default::default(), Default::default());
+        let mut a = Audio::new(engine);
+        let run = |a: &mut Audio, ms: u64| {
+            let (t, before) = (Instant::now(), a.beats.load(Relaxed));
+            while t.elapsed() < Duration::from_millis(ms) {
+                if let Some(line) = a.keep_alive() {
+                    eprintln!("{line}");
+                }
+                std::thread::sleep(Duration::from_millis(16));
+            }
+            a.beats.load(Relaxed) - before
+        };
+        assert!(run(&mut a, 1500) > 0, "it plays");
+        a.keeper.current().unwrap().stream.pause().unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(run(&mut a, 1000), 0, "it is dead, and nobody said so");
+        run(&mut a, 5500);
+        assert!(run(&mut a, 1000) > 0, "it plays again");
     }
 
     // F-A06

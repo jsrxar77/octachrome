@@ -16,6 +16,10 @@ pub struct EngineStatus {
     pub pattern: [AtomicU8; TRACKS],
     /// The mutes the song's scene sets while it plays: bits 0 to 7 the tracks, bit 8 set when the song is the one that decides.
     pub song_mute: AtomicU16,
+    /// SOLO: the track that alone sounds, plus one (0: no solo).
+    pub solo: AtomicU8,
+    /// SHIFT + RESTART: the step of the song that plays is repeating.
+    pub song_hold: AtomicBool,
     /// The step of the song that plays, 255 when the song is not being followed.
     pub song_step: AtomicU8,
     /// Ticks since the step of the song that plays began (a bar is 384).
@@ -48,10 +52,12 @@ pub struct EngineStatus {
 }
 
 impl EngineStatus {
-    /// Whether track `i` is muted as it sounds: the track's own mute (`own`), or the scene of a song that is playing silencing it.
+    /// Whether track `i` is muted as it sounds: the track's own mute (`own`), the scene of a song that is playing silencing it,
+    /// or another track soloed.
     pub fn muted(&self, i: usize, own: bool) -> bool {
         let m = self.song_mute.load(Relaxed);
-        own || (m & 0x100 != 0 && m >> i & 1 == 1)
+        let s = self.solo.load(Relaxed) as usize;
+        own || (m & 0x100 != 0 && m >> i & 1 == 1) || (s != 0 && s != i + 1)
     }
 
     pub fn chord(&self) -> Chord {

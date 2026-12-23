@@ -64,6 +64,8 @@ pub struct Track {
     pub fx: TrackFx,
     /// The track's LFO.
     pub lfo: Lfo,
+    /// The second LFO of the track.
+    pub lfo2: Lfo,
     /// The track's level in the mix, 0..=127 (the engine plays it as level / 127, never above 1).
     pub level: u8,
     /// Where the track sits between the speakers, 0..=127: 0 hard left, 64 centre, 127 hard right.
@@ -91,6 +93,7 @@ impl Default for Track {
             players: Players::default(),
             fx: TrackFx::default(),
             lfo: Lfo::default(),
+            lfo2: Lfo::default(),
             level: DEFAULT_LEVEL,
             pan: PAN_CENTRE,
             send_a: 0,
@@ -419,6 +422,12 @@ pub enum Command {
     ClearTrack {
         track: u8,
     },
+    /// VARIATION: every active step of the track changes its velocity a little (up to 12 either way) and one in four
+    /// that has no chance yet plays three times out of four; the same seed gives the same variation.
+    Vary {
+        track: u8,
+        seed: u64,
+    },
     SetLength {
         track: u8,
         length: u8,
@@ -441,6 +450,10 @@ pub enum Command {
         fx: TrackFx,
     },
     SetLfo {
+        track: u8,
+        lfo: Lfo,
+    },
+    SetLfo2 {
         track: u8,
         lfo: Lfo,
     },
@@ -495,6 +508,9 @@ pub enum Command {
     /// Show and edit another pattern of a track. What plays changes when the sequencer says (at the start of the track's next loop, or
     /// at once with `now`; the project only changes what is shown).
     SetPattern { track: u8, index: u8, now: bool },
+    /// DUPLICATE + a group: the music of a track (steps, length, division, kit and players) over another track; the instrument, the effect,
+    /// the LFO and the mix stay.
+    CopyTrack { from: u8, to: u8 },
     /// Copy a pattern of a track over another one.
     CopyPattern { track: u8, from: u8, to: u8 },
     /// Empty a pattern of a track.
@@ -636,6 +652,13 @@ impl Project {
                     }
                 }
             }
+            CopyTrack { from, to } => {
+                if (from as usize) < TRACKS && (to as usize) < TRACKS && from != to {
+                    let s = self.tracks[from as usize].clone();
+                    let t = &mut self.tracks[to as usize];
+                    (t.steps, t.length, t.division, t.kit, t.players) = (s.steps, s.length, s.division, s.kit, s.players);
+                }
+            }
             ClearPattern { track, index } => {
                 let t = track as usize;
                 if t < TRACKS && (index as usize) < PATTERNS {
@@ -734,6 +757,20 @@ impl Project {
                     t.steps = [Step::default(); MAX_STEPS];
                 }
             }
+            Vary { track, seed } => {
+                if let Some(t) = self.tracks.get_mut(track as usize) {
+                    let mut rng = crate::Rng::new(seed);
+                    let len = t.len();
+                    for s in t.steps.iter_mut().take(len).filter(|s| s.active) {
+                        let d = rng.below(25) as i32 - 12;
+                        s.velocity = (s.velocity as i32 + d).clamp(1, 127) as u8;
+                        let has_chance = s.components.iter().any(|c| matches!(c, StepComponent::Chance(_)));
+                        if rng.below(4) == 0 && !has_chance {
+                            s.components.push(StepComponent::Chance(75));
+                        }
+                    }
+                }
+            }
             SetLength { track, length } => {
                 if let Some(t) = self.tracks.get_mut(track as usize) {
                     t.length = length.clamp(1, MAX_STEPS as u8);
@@ -763,7 +800,12 @@ impl Project {
             }
             SetLfo { track, lfo } => {
                 if let Some(t) = self.tracks.get_mut(track as usize) {
-                    t.lfo = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), ..lfo };
+                    t.lfo = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), sync: lfo.sync.min(crate::rack::LFO_SYNC.len() as u8), ..lfo };
+                }
+            }
+            SetLfo2 { track, lfo } => {
+                if let Some(t) = self.tracks.get_mut(track as usize) {
+                    t.lfo2 = Lfo { target: lfo.target.min(crate::rack::LFO_TARGETS - 1), sync: lfo.sync.min(crate::rack::LFO_SYNC.len() as u8), ..lfo };
                 }
             }
             SetMasterComp { index, value } => self.comp.set(index as usize, value),

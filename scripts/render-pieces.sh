@@ -1,5 +1,5 @@
 #!/bin/sh
-# Renders the eight pieces that come with Octachrome to WAV files (12 seconds each), so they can be heard without the MK3:
+# Renders the pieces that come with Octachrome to WAV files (12 seconds each), so they can be heard without the MK3:
 #   scripts/render-pieces.sh            # writes out/pieces/piece-1-house.wav ... piece-8-breaks.wav and opens the folder
 set -e
 cd "$(dirname "$0")/.."

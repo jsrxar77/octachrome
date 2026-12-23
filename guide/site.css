@@ -16,3 +16,8 @@ footer.site small{display:block;margin-top:14px;font-size:13px;opacity:.8}
 a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc,#707AFF);outline-offset:3px;border-radius:4px}
 html{scroll-padding-top:64px}
 @media (max-width:560px){header.site{padding:8px 12px;font-size:14px}header.site .home b{display:none}}
+
+/* the icons of the instruments (crates/octachrome-ui/icons.txt, put in by scripts/build-site.py) */
+.ico{width:1.3em;height:1.3em;vertical-align:-.28em;margin-right:.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico .f{fill:currentColor;stroke:none}
+td.inst{white-space:nowrap}

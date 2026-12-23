@@ -56,18 +56,18 @@ fn f_f05_save_and_open_a_user_slot() {
     b.knob(4, 120);
     let tune = b.param(0, 0);
     b.press(Button::File);
-    assert!(!b.ui().files[8].1, "the slot is empty");
+    assert!(!b.ui().files[10].1, "the slot is empty");
     b.button_down(Button::Shift);
-    b.tap(pad_of(8)); // the first of the player's slots
+    b.tap(pad_of(10)); // the first of the player's slots
     b.button_up(Button::Shift);
     assert!(b.ui().file_note.starts_with("saved"), "{}", b.ui().file_note);
     assert!(dir.join("user-1.ocp").is_file());
-    assert!(b.ui().files[8].1, "now it is occupied");
+    assert!(b.ui().files[10].1, "now it is occupied");
     // open another project, then come back to the saved one
     b.tap(pad_of(2));
     assert_ne!(b.project().bpm, bpm);
     b.press(Button::File);
-    b.tap(pad_of(8));
+    b.tap(pad_of(10));
     assert_eq!(b.project().bpm, bpm, "the tempo is back");
     b.run_ms(100);
     assert!((b.param(0, 0) - tune).abs() < 1e-3, "and so is the instrument's knob");
@@ -83,7 +83,7 @@ fn f_f06_empty_factory_and_damaged_slots() {
     b.set_projects_dir(dir.clone());
     let _before = b.project().clone();
     b.press(Button::File);
-    b.tap(pad_of(10)); // an empty slot of the player's: a new project
+    b.tap(pad_of(12)); // an empty slot of the player's: a new project
     assert_eq!(b.ui().main, Main::Instrument, "opening goes back to composing");
     b.run_ms(50);
     let used: Vec<usize> = (0..8).filter(|&t| b.project().tracks[t].steps.iter().any(|s| s.active)).collect();
@@ -101,9 +101,37 @@ fn f_f06_empty_factory_and_damaged_slots() {
     std::fs::write(dir.join("user-1.ocp"), b"not a project").unwrap();
     b.press(Button::File); // out of FILE
     b.press(Button::File); // and in again, so it looks at the folder
-    b.tap(pad_of(8));
+    b.tap(pad_of(10));
     assert_eq!(b.ui().main, Main::File, "a damaged file is not loaded");
     assert!(b.ui().file_note.contains("damaged"));
     assert_eq!(*b.project(), before, "and the project is untouched");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// F-F22: DUPLICATE + a project, then DUPLICATE + one of the player's empty places, puts a copy of it there, with its name; a place that
+// has a project is not overwritten, and the factory places are not a destination.
+#[test]
+fn f_f22_duplicate_copies_a_project_into_another_place() {
+    let dir = temp_dir("copy");
+    let mut b = Bench::demo();
+    b.set_projects_dir(dir.clone());
+    b.press(Button::File);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(2));
+    b.tap(pad_of(11));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.starts_with("copied"), "{}", b.ui().file_note);
+    assert!(dir.join("user-2.ocp").is_file(), "the copy is in the second place of the player");
+    assert_eq!(b.ui().main, Main::File, "FILE stays open");
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(3));
+    b.tap(pad_of(11));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.contains("ERASE"), "a full place is not overwritten: {}", b.ui().file_note);
+    b.button_down(Button::Duplicate);
+    b.tap(pad_of(11));
+    b.tap(pad_of(1));
+    b.button_up(Button::Duplicate);
+    assert!(b.ui().file_note.contains("factory"), "{}", b.ui().file_note);
     let _ = std::fs::remove_dir_all(&dir);
 }

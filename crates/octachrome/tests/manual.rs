@@ -63,7 +63,7 @@ fn recipe_02_a_drum_beat() {
     let _one_at_a_time = serial();
     let mut b = Bench::demo();
     b.press(Button::File);
-    b.tap(pad(10)); // an empty place of yours: a new empty project
+    b.tap(pad(11)); // an empty place of yours: a new empty project
     assert!(b.project().tracks.iter().all(|t| t.steps.iter().all(|s| !s.active)), "nothing in the steps");
     b.press(Button::Group(0)); // A is the drums
     for s in [1, 5, 9, 13] {
@@ -339,7 +339,7 @@ fn recipe_12_save_and_come_back() {
     b.run_ms(100);
     b.capture("r12-file");
     b.button_down(Button::Shift);
-    b.tap(pad(9)); // the first of your own
+    b.tap(pad(11)); // the first of your own
     b.button_up(Button::Shift);
     assert!(b.ui().file_note.starts_with("saved"));
     let own_bpm = b.project().bpm;
@@ -347,14 +347,14 @@ fn recipe_12_save_and_come_back() {
     assert_eq!(b.project().bpm, octachrome::factory::project(6).bpm);
     assert_ne!(b.project().bpm, own_bpm);
     b.press(Button::File);
-    b.tap(pad(9));
+    b.tap(pad(11));
     assert_eq!(b.project().bpm, own_bpm, "your project is back");
     assert!(b.project().tracks[1].steps[0].active, "with its kick");
     assert!(dir.join("user-1.name").is_file(), "it carries a name, the day and the tempo");
     // to name it: SELECT and the place
     b.press(Button::File);
     b.button_down(Button::Select);
-    b.tap(pad(9));
+    b.tap(pad(11));
     b.button_up(Button::Select);
     assert_eq!(b.ui().main, octachrome_ui::Main::Name);
     b.tap(pad(13)); // clear
@@ -373,7 +373,7 @@ fn recipe_12_save_and_come_back() {
     b.press(Button::File);
     for _ in 0..2 {
         b.button_down(Button::Erase);
-        b.tap(pad(9));
+        b.tap(pad(11));
         b.button_up(Button::Erase);
     }
     assert!(!dir.join("user-1.ocp").exists() && !dir.join("user-1.name").exists(), "erased");
@@ -865,4 +865,62 @@ fn recipe_22_settings_audio_midi_and_light() {
     assert_eq!((b.ui().settings.screen, b.ui().settings.pads), (4, 3));
     b.press(Button::Screen(1));
     b.press(Button::ChannelMidi);
+}
+
+// F-G04
+#[test]
+fn recipe_27_install_an_instrument() {
+    let _one_at_a_time = serial();
+    let d = std::env::temp_dir().join(format!("octachrome-manual-instruments-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    octachrome_cartridges::patch::make_folder(&d).unwrap();
+    let mut b = Bench::empty();
+    b.set_instruments_dir(d.clone());
+    b.press(Button::Group(3));
+    b.press(Button::PlugIn);
+    b.press(Button::ArrowRight);
+    b.run_ms(100);
+    b.capture("r27-installed");
+    for (slot, file) in ["comet", "glass", "reese"].iter().enumerate() {
+        b.tap(pad(slot as u8 + 1));
+        assert_eq!(b.instrument(3).as_deref(), Some(*file));
+        if slot == 0 {
+            b.tap(pad(1));
+            b.press(Button::Play);
+        }
+        b.run_ms(1500);
+        assert!(b.rms_db(b.now_ms() - 1400, b.now_ms()) > -60.0, "{file} makes a sound");
+        b.capture(&format!("r27-{file}"));
+        b.press(Button::PlugIn);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// F-G04: the pictures of the instruments (the manual's "The instruments"): each one is put on a track from PLUG-IN, plays a step, and
+// both of its pages are saved, so that the picture shown is the real screen. Each one must also make a sound.
+#[test]
+fn the_pictures_of_the_instruments() {
+    let _one_at_a_time = serial();
+    let names = ["drums", "KickSyn", "FmBass", "resonator", "sampler", "granular", "macro", "MidiOutBridge", "pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"];
+    let files = ["drums", "kicksyn", "fmbass", "resonator", "sampler", "granular", "macro", "midiout", "pad", "acid", "keys", "voice", "riser", "poly", "wind", "bow"];
+    for (slot, (name, file)) in names.iter().zip(files).enumerate() {
+        let mut b = Bench::empty();
+        b.press(Button::Group(5));
+        b.press(Button::PlugIn);
+        b.tap(pad(slot as u8 + 1));
+        if *name == "MidiOutBridge" {
+            b.press(Button::Group(5)); // the bridge moved here from its own track
+        }
+        assert_eq!(b.instrument(5).as_deref(), Some(*name), "{name} is on the track");
+        b.tap(pad(1));
+        b.press(Button::Play);
+        b.run_ms(1500);
+        if *name != "MidiOutBridge" {
+            assert!(b.rms_db(b.now_ms() - 1500, b.now_ms()) > -60.0, "{name} makes a sound");
+        }
+        b.capture(&format!("i-{file}-sound"));
+        b.press(Button::Screen(6));
+        b.run_ms(200);
+        b.capture(&format!("i-{file}-shape"));
+    }
 }

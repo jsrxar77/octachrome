@@ -45,8 +45,7 @@ fn draw_right_view(
         return crate::files::draw_right(fb, ui);
     }
     if ui.main == crate::Main::Browser {
-        let title = format!("browser · {}", ui.browse_inst);
-        return crate::files::pick_right(fb, &title, &[("tap a pad", "loads that preset"), ("shift + tap", "saves the knobs into your presets"), ("erase + tap twice", "erases one of yours")], &ui.browse_note);
+        return crate::files::presets_right(fb, ui);
     }
     if ui.main == crate::Main::Sampling {
         return crate::sampling::draw_right(fb, ui);
@@ -61,7 +60,7 @@ fn draw_right_view(
         return crate::pattern::draw_right(fb, ui);
     }
     if ui.main == crate::Main::Plugin {
-        return crate::files::pick_right(fb, "plug-in", &[("tap a pad", "puts that instrument on the selected track")], &ui.plug_note);
+        return crate::files::instruments_right(fb, ui);
     }
     let t = theme();
     let accent = track_color(ui.track);
@@ -85,11 +84,13 @@ fn draw_right_view(
     // If the audio thread holds the cartridge, keep the previous frame.
     let Ok(c) = c.try_lock() else { return };
     fb.clear(t.bg);
-    fill_circle(fb, 16.0, HEADER_CY, 6.0, accent);
+    // the instrument: its icon, in the colour of the track, and its name
+    let name = c.info().name;
+    crate::icons::draw(fb, &name, 18.0, HEADER_CY, 20.0, accent);
     text_v(
         fb,
-        &c.info().name.to_lowercase(),
-        30,
+        &crate::icons::label(&name),
+        36,
         HEADER_CY as i32,
         FontSize::Large,
         t.fg,

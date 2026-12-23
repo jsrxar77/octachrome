@@ -205,6 +205,11 @@ fn run(mut script: Option<Script>, theme_given: bool) -> Result<()> {
     app.ctl.samples_dir = octachrome_cartridges::sampler::default_dir();
     app.ctl.watch_samples();
     app.ctl.presets_dir = octachrome::controller::default_presets_dir();
+    app.ctl.instruments_dir = octachrome::controller::default_instruments_dir();
+    if let Some(Err(e)) = app.ctl.instruments_dir.as_deref().map(octachrome_cartridges::patch::make_folder) {
+        eprintln!("instruments: {e}");
+    }
+    app.ctl.look_at_instruments();
     app.log_events = std::env::var_os("OCTACHROME_LOG_EVENTS").is_some();
     app.no_leds = std::env::var_os("OCTACHROME_NO_LEDS").is_some();
     if let Some(dir) = std::env::var_os("OCTACHROME_DUMP_DIR") {

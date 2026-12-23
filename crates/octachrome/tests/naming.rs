@@ -44,8 +44,8 @@ fn f_n16_a_project_is_named_on_the_unit() {
     let mut b = Bench::demo();
     b.set_projects_dir(d.clone());
     b.press(Button::File);
-    shift_tap(&mut b, pad_of(10)); // saved in user 3, named by the day
-    select_tap(&mut b, pad_of(10));
+    shift_tap(&mut b, pad_of(12)); // saved in user 3, named by the day
+    select_tap(&mut b, pad_of(12));
     assert_eq!(b.ui().main, Main::Name);
     assert!(b.ui().naming.what.contains("user 3"), "{}", b.ui().naming.what);
     b.run_ms(100);
@@ -83,29 +83,29 @@ fn f_n16_a_project_is_named_on_the_unit() {
     b.press(Button::JogPush);
     assert_eq!(b.ui().main, Main::File);
     assert_eq!(std::fs::read_to_string(d.join("user-3.name")).unwrap().trim(), "my jam");
-    assert_eq!(b.ui().files[10].0, "my jam");
+    assert_eq!(b.ui().files[12].0, "my jam");
     assert!(b.ui().file_note.contains("named my jam"), "{}", b.ui().file_note);
     // the pad that is `save` does the same: a name changed and saved by it
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(12));
     assert_eq!(b.ui().naming.text(), "my jam", "it starts from the name it has");
     b.tap(pad_of(0));
     letter(&mut b, 'M');
     b.tap(pad_of(15));
     assert_eq!(b.ui().main, Main::File);
-    assert_eq!(b.ui().files[10].0, "My jam");
+    assert_eq!(b.ui().files[12].0, "My jam");
     // an empty name takes the name away
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(12));
     b.tap(pad_of(12));
     b.press(Button::JogPush);
-    assert_eq!(b.ui().files[10].0, "user 3");
+    assert_eq!(b.ui().files[12].0, "user 3");
     assert!(!d.join("user-3.name").exists());
     // FILE cancels: nothing is changed
-    select_tap(&mut b, pad_of(10));
+    select_tap(&mut b, pad_of(12));
     b.tap(pad_of(12));
     letter(&mut b, 'z');
     b.press(Button::File);
     assert_eq!(b.ui().main, Main::File);
-    assert_eq!(b.ui().files[10].0, "user 3");
+    assert_eq!(b.ui().files[12].0, "user 3");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -119,7 +119,7 @@ fn f_n16_only_places_with_something_are_named() {
     select_tap(&mut b, pad_of(2)); // a factory project
     assert_eq!(b.ui().main, Main::File);
     assert!(b.ui().file_note.contains("keep their names"), "{}", b.ui().file_note);
-    select_tap(&mut b, pad_of(12)); // a place of her own with nothing in it
+    select_tap(&mut b, pad_of(13)); // a place of her own with nothing in it
     assert_eq!(b.ui().main, Main::File);
     assert!(b.ui().file_note.contains("save a project first"), "{}", b.ui().file_note);
     let _ = std::fs::remove_dir_all(&d);
@@ -202,5 +202,29 @@ fn f_n18_a_recording_is_named_on_the_unit() {
     b.press(Button::JogPush);
     assert!(b.ui().smp.names[2].is_empty());
     assert!(!d.join("rec-3.name").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// F-N19: a WAV the player copied into the samples folder (whatever its name) takes a free place, shows as kept there, and SELECT + its pad
+// names it: the name goes next to that file, not next to a `rec-N.wav` that is not there.
+#[test]
+fn f_n19_a_sound_copied_in_as_a_file_is_named() {
+    let d = dir("copied");
+    std::fs::create_dir_all(&d).unwrap();
+    let wav = octachrome_cartridges::wav::encode_16(&vec![0.3f32; 4800], 48_000);
+    std::fs::write(d.join("my kick.wav"), &wav).unwrap();
+    let mut b = Bench::demo();
+    b.set_samples_dir(d.clone());
+    b.press(Button::Sampling);
+    b.run_ms(100);
+    select_tap(&mut b, pad_of(0)); // the first free place has the copied file
+    assert_eq!(b.ui().main, Main::Name, "{}", b.ui().smp.note);
+    for c in ['h', 'a', 't'] {
+        letter(&mut b, c);
+        b.press(Button::JogRight);
+    }
+    b.press(Button::JogPush);
+    assert_eq!(b.ui().smp.names[0], "hat");
+    assert_eq!(std::fs::read_to_string(d.join("my kick.name")).unwrap().trim(), "hat");
     let _ = std::fs::remove_dir_all(&d);
 }

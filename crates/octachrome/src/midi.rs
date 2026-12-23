@@ -8,8 +8,9 @@
 //! * macOS: a CoreMIDI port via `midir` whose name contains "Maschine", or
 //!   `OCTACHROME_MIDI_PORT=<name substring>`.
 //!
-//! Messages go out as soon as they are drained (≤ 1 ms + one audio block
-//! late). Scheduling against `sample_time` is a TODO for tight external sync.
+//! Messages go out at their `sample_time`, not when they are drained: see [`Dejitter`]. They leave a fixed [`LATENCY`] after the audio
+//! block that made them was rendered, so the gaps between them are the ones the sequencer made (the jitter that is left is the 1 ms
+//! of the thread's sleep, not a whole audio block).
 
 use octachrome_cartridges::MidiMessage;
 use std::{
@@ -295,6 +296,55 @@ pub fn open_default() -> anyhow::Result<Box<dyn MidiPort>> {
     open_port(None)
 }
 
+/// How long a message waits, after the audio block that made it was rendered, so that the ones of a block can be spread over the
+/// block's own time: a little more than the 2.7 ms of a block of 128 frames.
+pub const LATENCY: Duration = Duration::from_millis(4);
+
+/// Turns the sample time of a message into the moment it is written. The audio thread renders blocks ahead of the sound and the MIDI
+/// thread sees them in bursts; the one thing that is certain is that a message cannot arrive before its block was rendered. So the
+/// difference between when messages arrive and their sample time is followed at its smallest (and let to creep up by 50 ppm, for a
+/// sound card whose clock runs slow), and a message leaves at its sample time plus that, plus [`LATENCY`]. The messages of a block arrive
+/// together, so only the first of each batch is used for that difference (the others would pull it down to the arrival of the last one
+/// and the whole burst would leave at once); it undershoots by the offset of that first message inside its block, which is less than
+/// the block, so nothing leaves before its block was rendered.
+pub struct Dejitter {
+    origin: std::time::Instant,
+    /// Seconds: the smallest `arrival - sample_time` seen, in the time since `origin`.
+    base: Option<f64>,
+    last: f64,
+}
+
+impl Dejitter {
+    pub fn new(origin: std::time::Instant) -> Self {
+        Self { origin, base: None, last: 0.0 }
+    }
+
+    /// When a message of this sample time that arrives at `now` is to be written.
+    pub fn due(&mut self, sample_time: u64, now: std::time::Instant, first_of_batch: bool) -> std::time::Instant {
+        let t = sample_time as f64 / octachrome_cartridge::SAMPLE_RATE as f64;
+        let arrival = now.saturating_duration_since(self.origin).as_secs_f64();
+        let d = arrival - t;
+        let base = match self.base {
+            Some(b) if first_of_batch => (b + 5e-5 * (arrival - self.last).max(0.0)).min(d),
+            Some(b) => b,
+            None => d,
+        };
+        self.base = Some(base);
+        if first_of_batch {
+            self.last = arrival;
+        }
+        let at = (t + base).max(0.0);
+        self.origin + Duration::from_secs_f64(at) + LATENCY
+    }
+}
+
+/// A message waiting for its moment.
+struct Waiting {
+    at: std::time::Instant,
+    bytes: [u8; 3],
+    len: u8,
+}
+
 /// What the thread that writes to the port can be told to do while it runs.
 enum Command {
     /// Use this port from now on (the old one is silenced first).
@@ -339,8 +389,7 @@ pub fn spawn(rx: rtrb::Consumer<MidiMessage>, port: Box<dyn MidiPort>, stop: Arc
 }
 
 /// Like [`spawn`], and the [`Link`] through which SETTINGS can switch the port, play a test note and silence it. `sync` is the engine's
-/// MIDI clock (start, clock, stop): each is one byte, written to the port as it comes. They leave when the thread takes them (within a
-/// millisecond), not at their sample time, so the clock carries that much jitter on top of the audio block (2.7 ms at 128 frames).
+/// MIDI clock (start, clock, stop). Both it and the notes are written at their sample time (see [`Dejitter`]).
 pub fn spawn_linked(
     mut rx: rtrb::Consumer<MidiMessage>,
     mut sync: Option<rtrb::Consumer<octachrome_engine::SyncMessage>>,
@@ -355,6 +404,10 @@ pub fn spawn_linked(
         .name("octachrome-midi".into())
         .spawn(move || {
             let mut note_off_at: Option<std::time::Instant> = None;
+            let origin = std::time::Instant::now();
+            let (mut notes_clock, mut sync_clock) = (Dejitter::new(origin), Dejitter::new(origin));
+            let mut notes: std::collections::VecDeque<Waiting> = std::collections::VecDeque::with_capacity(2048);
+            let mut clocks: std::collections::VecDeque<Waiting> = std::collections::VecDeque::with_capacity(2048);
             while !stop.load(Ordering::Relaxed) {
                 while let Ok(c) = cmds.try_recv() {
                     match c {
@@ -382,13 +435,29 @@ pub fn spawn_linked(
                     let _ = port.send(&[0x80, 60, 0]);
                     note_off_at = None;
                 }
-                // the clock first: it is the message that is late if it waits
+                let now = std::time::Instant::now();
+                let (mut first_clock, mut first_note) = (true, true);
                 while let Some(m) = sync.as_mut().and_then(|s| s.pop().ok()) {
-                    let _ = port.send(&[m.byte]);
+                    let (bytes, len) = if m.byte == 0xF2 { ([0xF2, m.data[0], m.data[1]], 3) } else { ([m.byte, 0, 0], 1) };
+                    if clocks.len() < 2048 {
+                        clocks.push_back(Waiting { at: sync_clock.due(m.sample_time, now, first_clock), bytes, len });
+                        first_clock = false;
+                    }
                 }
                 while let Ok(m) = rx.pop() {
-                    if let Err(e) = port.send(m.as_bytes()) {
-                        eprintln!("midi: {e}");
+                    if notes.len() < 2048 {
+                        notes.push_back(Waiting { at: notes_clock.due(m.sample_time, now, first_note), bytes: m.bytes, len: m.len });
+                        first_note = false;
+                    }
+                }
+                // what is due goes out, the clock first: it is the message that is late if it waits
+                let now = std::time::Instant::now();
+                for q in [&mut clocks, &mut notes] {
+                    while q.front().is_some_and(|w| w.at <= now) {
+                        let w = q.pop_front().unwrap();
+                        if let Err(e) = port.send(&w.bytes[..w.len as usize]) {
+                            eprintln!("midi: {e}");
+                        }
                     }
                 }
                 thread::sleep(Duration::from_millis(1));
@@ -439,6 +508,44 @@ mod tests {
             thread::sleep(Duration::from_millis(5));
         }
         false
+    }
+
+    #[derive(Clone, Default)]
+    struct Stamped(Arc<Mutex<Vec<(std::time::Instant, Vec<u8>)>>>);
+    impl MidiPort for Stamped {
+        fn send(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
+            self.0.lock().unwrap().push((std::time::Instant::now(), bytes.to_vec()));
+            Ok(())
+        }
+        fn name(&self) -> String {
+            "stamped".into()
+        }
+    }
+
+    // F-M11: messages that reach the thread together, because the audio thread rendered them in one block, leave at the gaps of their sample
+    // times (here 10 ms), not all at once.
+    #[test]
+    fn messages_leave_at_their_sample_time() {
+        let (mut tx, rx) = rtrb::RingBuffer::<MidiMessage>::new(16);
+        let port = Stamped::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (handle, _link) = spawn_linked(rx, None, Box::new(port.clone()), stop.clone());
+        for k in 0..5u64 {
+            tx.push(MidiMessage { bytes: [0x90, 60 + k as u8, 100], len: 3, sample_time: 1_000_000 + k * 480 }).unwrap();
+        }
+        for _ in 0..200 {
+            if port.0.lock().unwrap().len() == 5 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        stop.store(true, Ordering::Relaxed);
+        handle.join().unwrap();
+        let got = port.0.lock().unwrap().clone();
+        assert_eq!(got.len(), 5, "all of them leave");
+        assert_eq!(got.iter().map(|g| g.1[1]).collect::<Vec<_>>(), vec![60, 61, 62, 63, 64], "in order");
+        let span = got[4].0.duration_since(got[0].0).as_secs_f64() * 1000.0;
+        assert!((38.0..=46.0).contains(&span), "four gaps of 10 ms: {span:.1} ms");
     }
 
     // F-C15: the thread that writes to the port can be told to play a test note (and let go of it), to silence the port, and to switch to

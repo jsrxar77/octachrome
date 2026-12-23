@@ -52,10 +52,12 @@ pub enum ChordType {
     Sus2,
     Sus4,
     Power,
+    /// Not a chord of its own: the notes are the ones of the chord the Brain has sounding now, from the note of the step upwards.
+    Brain,
 }
 
 impl ChordType {
-    pub const ALL: [ChordType; 7] = [
+    pub const ALL: [ChordType; 8] = [
         ChordType::Major,
         ChordType::Minor,
         ChordType::Seventh,
@@ -63,6 +65,7 @@ impl ChordType {
         ChordType::Sus2,
         ChordType::Sus4,
         ChordType::Power,
+        ChordType::Brain,
     ];
     pub const fn label(self) -> &'static str {
         match self {
@@ -73,12 +76,14 @@ impl ChordType {
             ChordType::Sus2 => "sus2",
             ChordType::Sus4 => "sus4",
             ChordType::Power => "power",
+            ChordType::Brain => "brain",
         }
     }
     /// Semitones above the root.
     pub const fn intervals(self) -> &'static [u8] {
         match self {
-            ChordType::Major => &[0, 4, 7],
+            // (what the Brain makes is worked out from the chord that sounds; this is what a view that has no chord draws)
+            ChordType::Major | ChordType::Brain => &[0, 4, 7],
             ChordType::Minor => &[0, 3, 7],
             ChordType::Seventh => &[0, 4, 7, 10],
             ChordType::MinorSeventh => &[0, 3, 7, 10],
@@ -127,6 +132,31 @@ impl Players {
         n
     }
 
+    /// The notes of the Brain's chord (`mask`: the pitch classes it has), from `root` upwards over `octaves`, low to high.
+    pub fn brain_notes(&self, root: u8, mask: u16, out: &mut [u8; MAX_PLAYED]) -> usize {
+        let mut n = 0;
+        for off in 0..12 * self.octaves.clamp(1, 3) as u32 {
+            let note = root as u32 + off;
+            if note <= 127 && mask & (1 << (note % 12)) != 0 && n < MAX_PLAYED {
+                out[n] = note as u8;
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// A drum roll's `k`-th hit of `count`, as a share of the step's velocity: up swells, down fades, up-down does both, random is uneven.
+    pub fn roll_gain(&self, k: u32, count: u32, rng: &mut Rng) -> f32 {
+        let x = if count > 1 { k as f32 / (count - 1) as f32 } else { 1.0 };
+        let g = match self.mode {
+            PlayMode::Up => x,
+            PlayMode::Down => 1.0 - x,
+            PlayMode::UpDown => 1.0 - (2.0 * x - 1.0).abs(),
+            _ => rng.below(1000) as f32 / 999.0,
+        };
+        0.45 + 0.55 * g
+    }
+
     /// The index into the chord's notes of the `k`-th arpeggio note (k counts on across steps), for `n` notes.
     pub fn arp_index(&self, k: u64, n: usize, rng: &mut Rng) -> usize {
         let n = n.max(1);
@@ -160,10 +190,12 @@ pub enum FxKind {
     Chorus,
     Filter,
     Drive,
+    Crush,
+    Phaser,
 }
 
 impl FxKind {
-    pub const ALL: [FxKind; 6] = [FxKind::Off, FxKind::Delay, FxKind::Reverb, FxKind::Chorus, FxKind::Filter, FxKind::Drive];
+    pub const ALL: [FxKind; 8] = [FxKind::Off, FxKind::Delay, FxKind::Reverb, FxKind::Chorus, FxKind::Filter, FxKind::Drive, FxKind::Crush, FxKind::Phaser];
     pub const fn label(self) -> &'static str {
         match self {
             FxKind::Off => "off",
@@ -172,6 +204,8 @@ impl FxKind {
             FxKind::Chorus => "chorus",
             FxKind::Filter => "filter",
             FxKind::Drive => "drive",
+            FxKind::Crush => "crush",
+            FxKind::Phaser => "phaser",
         }
     }
     /// The names of the three knobs of this effect (knobs 6–8).
@@ -183,6 +217,8 @@ impl FxKind {
             FxKind::Chorus => ["rate", "depth", "mix"],
             FxKind::Filter => ["sweep", "resonance", "mix"],
             FxKind::Drive => ["drive", "tone", "mix"],
+            FxKind::Crush => ["bits", "rate", "mix"],
+            FxKind::Phaser => ["rate", "depth", "mix"],
         }
     }
 }
@@ -266,11 +302,16 @@ pub struct Lfo {
     pub depth: u8,
     /// See [`LFO_TARGETS`].
     pub target: u8,
+    /// 0 runs free at `rate`; 1..=8 follow the tempo, a cycle lasting the length of [`LFO_SYNC`] (and `rate` is not used).
+    pub sync: u8,
 }
+
+/// The tempo-locked cycles of an LFO: (beats, name). A beat is a quarter note.
+pub const LFO_SYNC: [(f32, &str); 8] = [(16.0, "4 bars"), (8.0, "2 bars"), (4.0, "1 bar"), (2.0, "2 beats"), (1.0, "1 beat"), (0.5, "1/8"), (0.25, "1/16"), (0.125, "1/32")];
 
 impl Default for Lfo {
     fn default() -> Self {
-        Self { shape: LfoShape::Sine, rate: 110, depth: 128, target: 0 }
+        Self { shape: LfoShape::Sine, rate: 110, depth: 128, target: 0, sync: 0 }
     }
 }
 
@@ -280,6 +321,13 @@ impl Lfo {
     }
     pub fn hz(&self) -> f32 {
         0.05 * 400f32.powf(self.rate as f32 / 255.0)
+    }
+    /// Cycles a second now: the free rate, or what the tempo (`bpm`) and the synced length make.
+    pub fn hz_at(&self, bpm: f32) -> f32 {
+        match LFO_SYNC.get((self.sync as usize).wrapping_sub(1)) {
+            Some((beats, _)) => bpm / 60.0 / beats,
+            None => self.hz(),
+        }
     }
     pub fn depth_f(&self) -> f32 {
         self.depth as f32 / 255.0

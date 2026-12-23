@@ -1,4 +1,4 @@
-//! The twin (twin/octachrome-twin.html) plays the eight pieces from a copy of them, written here from `factory.rs`: the steps of every pattern,
+//! The twin (twin/octachrome-twin.html) plays the ten pieces from a copy of them, written here from `factory.rs`: the steps of every pattern,
 //! the scenes, the song, what each track carries and how each piece voices its instruments. This test checks that the copy is the
 //! same; `OCTACHROME_WRITE_TWIN=1 cargo test -p octachrome --test twin_pieces` writes it. The twin has no parameter locks: they are left out.
 use octachrome::factory;
@@ -86,14 +86,23 @@ fn voicing(i: usize) -> (String, String, String) {
 fn block() -> String {
     let mut out = String::from(BEGIN);
     out.push_str("const PIECES = [\n");
-    for i in 0..8 {
+    for i in 0..factory::COUNT {
         out.push_str(&format!("  {},\n", piece(i)));
     }
     out.push_str("];\n");
-    let v: Vec<_> = (0..8).map(voicing).collect();
+    let v: Vec<_> = (0..factory::COUNT).map(voicing).collect();
     out.push_str(&format!("const PIECE_PRESETS = [{}];\n", v.iter().map(|x| x.0.clone()).collect::<Vec<_>>().join(", ")));
     out.push_str(&format!("const PIECE_KNOBS = [{}];\n", v.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(", ")));
     out.push_str(&format!("const PIECE_KIT = [{}];\n", v.iter().map(|x| x.2.clone()).collect::<Vec<_>>().join(", ")));
+    let twin_name = |n: &str| match n {
+        "" => "null".to_string(),
+        "KickSyn" => "\"kick\"".to_string(),
+        "FmBass" => "\"fm\"".to_string(),
+        "MidiOutBridge" => "\"midi\"".to_string(),
+        n => format!("\"{n}\""),
+    };
+    let layouts: Vec<String> = (0..factory::COUNT).map(|i| format!("[{}]", factory::layout(i).iter().map(|n| twin_name(n)).collect::<Vec<_>>().join(", "))).collect();
+    out.push_str(&format!("const PIECE_LAYOUT = [{}];\n", layouts.join(", ")));
     out.push_str(END);
     out
 }

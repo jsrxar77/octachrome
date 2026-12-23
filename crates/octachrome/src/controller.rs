@@ -33,7 +33,7 @@ use octachrome_seq::{
     BrainMode, Chord, ChordKind, ChordType, Command, Division, FxKind, LfoShape, PlayMode, Scale, Step,
     StepComponent, TrackFx, LFO_TARGETS, MAX_COMPONENTS, TRACKS,
 };
-use octachrome_ui::{LeftPage, Main, Mode, NavKind, UiState, COMPONENT_PRESETS};
+use octachrome_ui::{LeftPage, Main, Mode, NavKind, StripMode, UiState, COMPONENT_PRESETS};
 use std::sync::atomic::Ordering::Relaxed;
 
 /// Where the player's presets are: next to the settings file, in `presets/`.
@@ -44,9 +44,30 @@ pub fn default_presets_dir() -> Option<std::path::PathBuf> {
     crate::settings::default_path().and_then(|p| p.parent().map(|d| d.join("presets")))
 }
 
+/// Where the instruments the player installs are: next to the settings file, in `instruments/`.
+pub fn default_instruments_dir() -> Option<std::path::PathBuf> {
+    if let Some(p) = std::env::var_os("OCTACHROME_INSTRUMENTS").filter(|p| !p.is_empty()) {
+        return Some(std::path::PathBuf::from(p));
+    }
+    crate::settings::default_path().and_then(|p| p.parent().map(|d| d.join("instruments")))
+}
+
+/// How often the folder of the installed instruments is looked at while their bank is open.
+const INSTALL_LOOK_MS: u64 = 1500;
+
 pub const HOLD_MS: u64 = 300;
 /// The velocity a pad plays and REC writes while FIXED VEL is on.
 const FIXED_VELOCITY: u8 = 100;
+/// What DUPLICATE copies: a step (track, step), a whole track, or a pattern (track, slot).
+#[derive(Clone, Copy, PartialEq)]
+enum Dup {
+    Step(u8, u8),
+    Track(u8),
+    Pattern(u8, u8),
+    /// A place of FILE (0..16): a copy of a project is made from it.
+    File(u8),
+}
+
 /// SAMPLING: the beats the count-in counts before a recording.
 const COUNT_IN_BEATS: u8 = 3;
 
@@ -113,9 +134,10 @@ fn stamp_of(path: &std::path::Path) -> Option<SampleStamp> {
     Some((path.to_path_buf(), m.len(), m.modified().unwrap_or(std::time::UNIX_EPOCH)))
 }
 
-/// The factory instruments in the order of the PLUG-IN pads (the top two rows), from the most guttural to the
-/// most refined: the name shown, the name the registry knows, and whether it exists yet.
-pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 8] = [
+/// The instruments in the order of the PLUG-IN pads: the first eight (the top two rows), from the most guttural to the most refined, and
+/// the eight that came after (2026-12-18 and 19), which fill the sixteen places. The name shown, the name the
+/// registry knows, and whether it exists yet.
+pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 16] = [
     ("drums", "drums", true),
     ("KickSyn", "KickSyn", true),
     ("FmBass", "FmBass", true),
@@ -124,6 +146,14 @@ pub const FACTORY_INSTRUMENTS: [(&str, &str, bool); 8] = [
     ("granular", "granular", true),
     ("macro", "macro", true),
     ("midi out", "MidiOutBridge", true),
+    ("pad", "pad", true),
+    ("acid", "acid", true),
+    ("keys", "keys", true),
+    ("voice", "voice", true),
+    ("riser", "riser", true),
+    ("poly", "poly", true),
+    ("wind", "wind", true),
+    ("bow", "bow", true),
 ];
 
 /// The notes of a chord, ascending from its root in the octave below middle C (C3 = 48).
@@ -147,6 +177,13 @@ pub struct Controller {
     sample_stamps: Vec<Option<SampleStamp>>,
     /// Where the player's presets are saved, one folder per instrument (`<name>/user-1.preset` …), if anywhere.
     pub presets_dir: Option<std::path::PathBuf>,
+    /// Where the instruments the player installs are (`*.txt`, see `octachrome_cartridges::patch`), if anywhere.
+    pub instruments_dir: Option<std::path::PathBuf>,
+    /// The second bank of PLUG-IN: the file and the name of each installed instrument, in the order of the places.
+    installed: Vec<(std::path::PathBuf, String)>,
+    /// When the folder of the instruments was last looked at, and what was wrong in it.
+    installed_at: u64,
+    installed_wrong: Vec<String>,
     /// How many samples of the take the drawing of its wave was made from.
     smp_drawn: usize,
     /// NAME: the file that is being named and the view it came from (it goes back there).
@@ -167,6 +204,21 @@ pub struct Controller {
     sends_accum: [f32; octachrome_seq::SENDS_PARAMS],
     /// SAMPLING: the count-in that is going before a recording starts.
     countin: Option<CountIn>,
+    /// SHIFT + REC while composing: when the count-in began and how many clicks have sounded.
+    rec_countin: Option<(u64, u8)>,
+    /// Replace: the track, step and time of the last step REC wiped.
+    rec_last: Option<(usize, usize, u64)>,
+    /// NOTE REPEAT: when the held pads sound next (0: not counting) and which of them.
+    rep_next: u64,
+    /// LOCK: the eight knobs of each track as SHIFT + LOCK left them (kept until the app closes).
+    lock_snap: [Option<[f32; 8]>; TRACKS],
+    /// The note the Smart Strip is sounding in NOTES mode, and the track it sounds on.
+    strip_note: Option<(u8, u8)>,
+    /// The last aftertouch (0..=127) sent for each pad, so that only a change goes out.
+    pressure_sent: [u8; 16],
+    rep_idx: usize,
+    /// DUPLICATE: what was touched first and is copied by the next touch.
+    dup_src: Option<Dup>,
     /// When the last taps of TAP were, to work out a tempo.
     taps: Vec<u64>,
     /// The time of the event being handled (ms).
@@ -186,6 +238,8 @@ pub struct Controller {
     pad_down_at: [Option<u64>; 16],
     /// The pad whose hold opened the inspector (its release must not toggle).
     inspector_pad: Option<u8>,
+    /// The last step touched on each track (a tap, a hold, the 4D): what EVENTS and screen button 2 open.
+    last_step: [u8; 8],
     knob_accum: [i32; 8],
     /// What is left over of a turn of a knob that moves a 0..=255 value in whole steps.
     knob_frac: [f32; 8],
@@ -248,8 +302,15 @@ struct Held {
     shift: bool,
     mute: bool,
     erase: bool,
-    /// SELECT is down: a pad of FILE or BROWSER chooses a place to name instead of opening it.
+    /// SOLO is down: a group solos that track (again lets it go).
+    solo: bool,
+    /// DUPLICATE is down: the first step, group or pattern touched is the source, the next one the destination.
+    duplicate: bool,
+    /// SELECT is down: a pad of FILE, BROWSER or SAMPLING names its place; while composing a pad or a group is chosen without
+    /// sounding.
     select: bool,
+    /// AUTO is down: an instrument knob turned while the sequencer runs is written into the track.
+    auto: bool,
 }
 
 impl Controller {
@@ -326,10 +387,54 @@ impl Controller {
             }
             ControlEvent::Strip { position } => {
                 self.ui.strip = position;
-                let v = position.map_or(0.0, |x| x * 2.0 - 1.0);
-                h.send(EngineCommand::MasterFilter(v));
+                self.strip_touch(position, h);
             }
         }
+    }
+
+    /// The Smart Strip under a finger (`None` = lifted): PITCH bends the track's pitch two semitones either way and springs back, MOD sweeps the
+    /// master filter (low-pass left, high-pass right), NOTES plays the notes of the scale along it, and REC writes them.
+    fn strip_touch(&mut self, position: Option<f32>, h: &mut EngineHandle) {
+        let track = self.ui.track as u8;
+        match self.ui.strip_mode {
+            StripMode::Mod => {
+                h.send(EngineCommand::MasterFilter(position.map_or(0.0, |x| x * 2.0 - 1.0)));
+            }
+            StripMode::Pitch => {
+                let semitones = position.map_or(0.0, |x| (x * 2.0 - 1.0) * 2.0);
+                h.send(EngineCommand::PitchBend { track, semitones });
+            }
+            StripMode::Notes => {
+                let want = position.map(|x| {
+                    let idx = (x.clamp(0.0, 1.0) * 14.0).round() as i32;
+                    let iv = h.project.brain.scale.intervals();
+                    (48 + h.project.brain.key as i32 + iv[(idx % 7) as usize] as i32 + 12 * (idx / 7)).clamp(0, 127) as u8
+                });
+                if want == self.strip_note.map(|(n, _)| n) {
+                    return;
+                }
+                if let Some((note, t)) = self.strip_note.take() {
+                    h.send(EngineCommand::LiveNote { track: t, note, velocity: 0.0, on: false });
+                }
+                if let Some(note) = want {
+                    let velocity = self.pad_velocity(0.8);
+                    h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
+                    self.strip_note = Some((note, track));
+                    self.record(h, note, velocity);
+                }
+            }
+        }
+    }
+
+    /// PITCH, MOD or NOTES: the strip changes what it does, so what the old mode was holding is let go first.
+    fn set_strip_mode(&mut self, m: StripMode, h: &mut EngineHandle) {
+        if m == self.ui.strip_mode {
+            return;
+        }
+        self.strip_touch(None, h);
+        h.send(EngineCommand::MasterFilter(0.0));
+        h.send(EngineCommand::PitchBend { track: self.ui.track as u8, semitones: 0.0 });
+        self.ui.strip_mode = m;
     }
 
     fn inspected<'a>(&self, h: &'a EngineHandle) -> Option<&'a Step> {
@@ -360,8 +465,31 @@ impl Controller {
                 self.ui.shift = pressed;
             }
             Button::Mute => self.held.mute = pressed,
+            Button::Erase if self.held.shift => {
+                // SHIFT + ERASE: replace on or off (REC then writes over the step instead of adding to it)
+                if pressed {
+                    self.ui.replace = !self.ui.replace;
+                }
+            }
             Button::Erase => self.held.erase = pressed,
+            Button::Solo => self.held.solo = pressed,
+            // AUTO + a knob records it; SHIFT + AUTO leaves it on (again, or AUTO alone, turns it off)
+            Button::Auto => {
+                if pressed && self.held.shift {
+                    self.ui.auto = !self.ui.auto;
+                } else if pressed && self.ui.auto {
+                    self.ui.auto = false;
+                } else {
+                    self.held.auto = pressed;
+                }
+            }
             Button::Select => self.held.select = pressed,
+            Button::Duplicate => {
+                self.held.duplicate = pressed;
+                if !pressed {
+                    self.dup_src = None;
+                }
+            }
             _ if !pressed => {}
             Button::Group(_) if self.ui.main != Main::Instrument => {}
             Button::Group(g) => {
@@ -376,6 +504,23 @@ impl Controller {
                         track: g,
                         muted: !h.project.tracks[t].muted,
                     });
+                } else if self.held.solo {
+                    // SOLO + a group: only that track sounds; the same again (or another track's) changes it, and the soloed
+                    // one again lets them all sound
+                    let s = (h.solo != Some(g)).then_some(g);
+                    h.send(EngineCommand::Solo(s));
+                } else if self.held.duplicate {
+                    // DUPLICATE + a group, then another: the music of the first over the second (the selected track stays)
+                    match self.dup_src {
+                        Some(Dup::Track(s)) if s != g => {
+                            h.seq(Command::CopyTrack { from: s, to: g });
+                        }
+                        _ => self.dup_src = Some(Dup::Track(g)),
+                    };
+                } else if self.held.erase {
+                    // ERASE + a group empties that track: every step of the pattern it shows (its instrument, length and
+                    // sound stay)
+                    h.seq(Command::ClearTrack { track: g });
                 } else {
                     if matches!(self.ui.mode, Mode::Pads | Mode::Keys | Mode::Brain) {
                         // held notes belong to the track they were played on
@@ -391,12 +536,28 @@ impl Controller {
                     self.inspector_pad = None;
                 }
             }
-            Button::Play => h.toggle_play(),
+            Button::Play => {
+                self.cancel_rec_count();
+                h.toggle_play();
+            }
             Button::Stop => {
-                h.send(EngineCommand::Stop);
+                // once: stop and back to step 1 (the tails ring on); again, stopped there: silence everything (the MIDI out
+                // lets go of the notes it holds, as every instrument does)
+                self.cancel_rec_count();
+                h.stop();
             }
             Button::Restart => {
-                h.send(EngineCommand::Play);
+                self.cancel_rec_count();
+                if self.held.shift {
+                    // SHIFT + RESTART repeats the step of the song that plays, and again lets the song go on (with no song
+                    // there is nothing to do: every track already goes round)
+                    if h.status.song_step.load(std::sync::atomic::Ordering::Relaxed) != 255 {
+                        let held = h.status.song_hold.load(std::sync::atomic::Ordering::Relaxed);
+                        h.send(EngineCommand::HoldSection(!held));
+                    }
+                } else {
+                    h.send(EngineCommand::Play);
+                }
             }
             Button::Step => self.set_mode(Mode::Step, h),
             // Pressing the button of the mode you are in leaves it for STEP, so
@@ -404,7 +565,26 @@ impl Controller {
             Button::PadMode => self.toggle_mode(Mode::Pads, h),
             Button::Keyboard => self.toggle_mode(Mode::Keys, h),
             Button::Chords => self.toggle_mode(Mode::Brain, h),
-            Button::Perform | Button::NoteRepeat => self.toggle_mode(Mode::Punch, h),
+            Button::Perform if self.held.shift => {
+                // SHIFT + PERFORM: choose the effects of the pads (opens PERFORM if it is not open); again, back to playing them
+                if pressed {
+                    if self.ui.main == Main::Instrument && self.ui.mode == Mode::Punch && self.ui.punch_choose {
+                        self.ui.punch_choose = false;
+                    } else {
+                        if !(self.ui.main == Main::Instrument && self.ui.mode == Mode::Punch) {
+                            self.set_mode(Mode::Punch, h);
+                        }
+                        self.ui.punch_choose = true;
+                    }
+                }
+            }
+            Button::Perform => self.toggle_mode(Mode::Punch, h),
+            // NOTE REPEAT: a held pad sounds again and again, several held one after the other; SHIFT + it: the rate
+            Button::NoteRepeat if self.held.shift => self.ui.repeat_rate = (self.ui.repeat_rate + 1) % octachrome_ui::REPEAT_RATES.len(),
+            Button::NoteRepeat => {
+                self.ui.repeat = !self.ui.repeat;
+                self.rep_next = 0;
+            }
             // Main modes: SETTINGS toggles the settings view (both screens);
             // CHANNEL goes back to composing.
             Button::Settings => {
@@ -420,7 +600,18 @@ impl Controller {
                 let to = if self.ui.main == Main::Mixer { Main::Instrument } else { Main::Mixer };
                 self.set_main(to, h);
             }
-            Button::Rec if self.ui.main == Main::Instrument => self.ui.rec = !self.ui.rec,
+            // REC arms; SHIFT + REC, stopped, counts three beats first and then records and plays; REC again during the
+            // count cancels it
+            Button::Rec if self.ui.main == Main::Instrument => {
+                if !self.cancel_rec_count() {
+                    if self.held.shift && !self.ui.rec && !h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+                        self.rec_countin = Some((self.now, 0));
+                        self.ui.rec_count = COUNT_IN_BEATS;
+                    } else {
+                        self.ui.rec = !self.ui.rec;
+                    }
+                }
+            }
             Button::Rec if self.ui.main == Main::Sampling => self.toggle_record(h),
             Button::Tap if self.ui.main == Main::Sampling => {
                 let on = !self.ui.smp.count_in;
@@ -502,17 +693,97 @@ impl Controller {
             Button::Screen(3) if self.ui.main == Main::Instrument => self.open_left(LeftPage::Players, h),
             Button::Screen(4) if self.ui.main == Main::Instrument => self.open_left(LeftPage::Bar, h),
             Button::Screen(7) if self.ui.main == Main::Instrument => self.ui.right_page = 2,
-            Button::Screen(8) if self.ui.main == Main::Instrument => self.ui.right_page = 3,
-            Button::Screen(2) if self.ui.main == Main::Instrument => {
-                self.set_mode(Mode::Step, h);
-                self.ui.inspect_step = Some(0);
-                self.ui.comp_cursor = 0;
-                self.ui.focus = NavKind::Comp(0);
+            // `mod`: the LFO of the track; pressed again while it is open, the second LFO (and then the first again)
+            Button::Screen(8) if self.ui.main == Main::Instrument => {
+                if octachrome_ui::right_page(&self.ui) == 3 {
+                    self.ui.lfo_two = !self.ui.lfo_two;
+                }
+                self.ui.right_page = 3;
+            }
+            Button::Screen(2) if self.ui.main == Main::Instrument => self.open_components(h),
+            // EVENTS: the components of the last step touched, like button 2; pressed again, it closes them
+            // VARIATION: a little random variation of the selected track (velocity and chance)
+            Button::Variation if self.ui.main == Main::Instrument => {
+                h.seq(Command::Vary { track: self.ui.track as u8, seed: self.now });
+            }
+            // FOLLOW: what is shown follows what plays; SHIFT + FOLLOW: how REC rounds a note (nearest, down, up)
+            Button::Follow if matches!(self.ui.main, Main::Instrument | Main::Pattern) => {
+                if self.held.shift {
+                    self.ui.quantize = (self.ui.quantize + 1) % 3;
+                } else {
+                    self.ui.follow = !self.ui.follow;
+                }
+            }
+            // LOCK: the knobs of the selected track go back to what SHIFT + LOCK saved; SHIFT + LOCK saves them as they are now
+            Button::Lock if self.ui.main == Main::Instrument => {
+                let t = self.ui.track;
+                if self.held.shift {
+                    self.lock_snap[t] = Some(std::array::from_fn(|i| h.param(t, i)));
+                } else if let Some(snap) = self.lock_snap[t] {
+                    for (i, &value) in snap.iter().enumerate() {
+                        h.send(EngineCommand::SetParam { track: t as u8, index: i as u8, value });
+                    }
+                }
+            }
+            // MACRO: the auxiliary places one after the other: the Brain, the sends of the mixer, the inputs and outputs of the audio
+            // settings, and back to composing
+            Button::Pitch => self.set_strip_mode(if self.ui.strip_mode == StripMode::Pitch { StripMode::Mod } else { StripMode::Pitch }, h),
+            Button::Mod => self.set_strip_mode(StripMode::Mod, h),
+            Button::Notes => self.set_strip_mode(if self.ui.strip_mode == StripMode::Notes { StripMode::Mod } else { StripMode::Notes }, h),
+            Button::Macro => match crate::lights::macro_at(&self.ui) {
+                None => {
+                    self.set_main(Main::Instrument, h);
+                    self.set_mode(Mode::Brain, h);
+                }
+                Some(0) => {
+                    self.set_main(Main::Mixer, h);
+                    self.ui.mixer.page = 3;
+                }
+                Some(1) => {
+                    self.set_main(Main::Settings, h);
+                    self.set_settings_page(1);
+                }
+                Some(_) => {
+                    self.set_main(Main::Instrument, h);
+                    self.set_mode(Mode::Step, h);
+                }
+            },
+            // PAGE ◀ ▶: the previous and the next page of what the unit is showing (the right screen's, settings' or the mixer's)
+            Button::ArrowLeft | Button::ArrowRight => {
+                let pages = crate::lights::pages(&self.ui);
+                let now = crate::lights::page_now(&self.ui);
+                let to = if b == Button::ArrowLeft { pages.iter().rev().find(|&&p| p < now) } else { pages.iter().find(|&&p| p > now) };
+                if let Some(&p) = to {
+                    match self.ui.main {
+                        Main::Instrument => self.ui.right_page = p,
+                        Main::Settings => self.set_settings_page(p as u8),
+                        Main::Plugin => self.open_bank(p, h),
+                        _ => self.ui.mixer.page = p as u8,
+                    }
+                }
+            }
+            Button::Events if self.ui.main == Main::Instrument => {
+                if self.ui.inspect_step.is_some() {
+                    self.ui.inspect_step = None;
+                    self.inspector_pad = None;
+                } else {
+                    self.open_components(h);
+                }
             }
             Button::Screen(5) if self.ui.main == Main::Instrument => self.ui.right_page = 0,
             Button::Screen(6) if self.ui.main == Main::Instrument => self.ui.right_page = 1,
             _ => {}
         }
+    }
+
+    /// The components of the last step touched on the selected track (step 1 if none was), in STEP (button 2 and EVENTS).
+    fn open_components(&mut self, h: &mut EngineHandle) {
+        self.set_mode(Mode::Step, h);
+        let t = self.ui.track;
+        let len = h.project.tracks[t].length.max(1);
+        self.ui.inspect_step = Some(self.last_step[t].min(len - 1));
+        self.ui.comp_cursor = 0;
+        self.ui.focus = NavKind::Comp(0);
     }
 
     /// Whether this step shows as on: on a kit, whether the chosen lane is on in it.
@@ -528,12 +799,12 @@ impl Controller {
         self.ui.confirm = None;
         self.ui.files = (0..16)
             .map(|i| {
-                if i < 8 {
+                if i < crate::factory::COUNT {
                     (crate::factory::NAMES[i].to_string(), true)
                 } else {
-                    let path = self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, i - 8));
+                    let path = self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, i - crate::factory::COUNT));
                     let has = path.as_ref().is_some_and(|p| p.is_file());
-                    let name = path.as_deref().and_then(crate::projectfile::read_name).unwrap_or_else(|| format!("user {}", i - 7));
+                    let name = path.as_deref().and_then(crate::projectfile::read_name).unwrap_or_else(|| format!("user {}", i - crate::factory::COUNT + 1));
                     (if has { name } else { String::new() }, has)
                 }
             })
@@ -640,6 +911,7 @@ impl Controller {
                 if self.ui.main == Main::Instrument {
                     // SHIFT + push on a step opens its inspector (what holding the pad does)
                     if self.held.shift && self.ui.mode == Mode::Step {
+                        self.last_step[self.ui.track] = c;
                         self.ui.inspect_step = Some(c);
                         self.ui.comp_cursor = 0;
                         self.ui.focus = NavKind::Comp(0);
@@ -647,6 +919,10 @@ impl Controller {
                         return;
                     }
                     // an effect of PERFORM is engaged and kept (the wheel is then its intensity); a second push lets it go
+                    if self.ui.mode == Mode::Punch && self.ui.punch_choose {
+                        self.punch_pad(octachrome_ui::nav_punch_slot(c as usize) as u8, PadEvent::Press, h);
+                        return;
+                    }
                     if self.ui.mode == Mode::Punch {
                         let slot = octachrome_ui::nav_punch_slot(c as usize);
                         if self.ui.punch.map(|(s, _)| s) == Some(slot) {
@@ -654,7 +930,7 @@ impl Controller {
                             h.send(EngineCommand::Punch(None, 0.0));
                         } else {
                             self.ui.punch = Some((slot, 0.5));
-                            h.send(EngineCommand::Punch(Some(PUNCH_SLOTS[slot].0), 0.5));
+                            h.send(EngineCommand::Punch(Some(PUNCH_SLOTS[self.ui.punch_effect(slot)].0), 0.5));
                         }
                         return;
                     }
@@ -847,13 +1123,48 @@ impl Controller {
         changed
     }
 
+    /// The WAV file in each of the eight places of the player's own, as the samples folder lays them out (`rec-N.wav` is place N; the other
+    /// files fill the free places in the order of their names).
+    fn sample_files(&self) -> Vec<Option<std::path::PathBuf>> {
+        self.samples_dir.as_deref().map(octachrome_cartridges::sampler::scan_folder).unwrap_or_default().into_iter().map(|f| f.map(|f| f.path)).collect()
+    }
+
     /// Which of the eight places of the player's own have a recording file.
     fn refresh_samples(&mut self) {
-        let dir = self.samples_dir.clone();
+        // the file of each place is the one the folder gives it: `rec-N.wav`, or a WAV the player copied in (which takes a free place)
+        let files = self.sample_files();
         for k in 0..8 {
-            let file = dir.as_ref().map(|d| d.join(octachrome_cartridges::sampler::recording_file(k)));
-            self.ui.smp.saved[k] = file.as_ref().is_some_and(|f| f.is_file());
-            self.ui.smp.names[k] = file.filter(|f| f.is_file()).and_then(|f| crate::projectfile::read_name(&f)).unwrap_or_default();
+            let file = files.get(k).cloned().flatten();
+            self.ui.smp.saved[k] = file.as_ref().is_some_and(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("rec-")));
+            self.ui.smp.names[k] = file.and_then(|f| crate::projectfile::read_name(&f)).unwrap_or_default();
+        }
+    }
+
+    /// Drop the count-in of REC, if one is going.
+    fn cancel_rec_count(&mut self) -> bool {
+        self.ui.rec_count = 0;
+        self.rec_countin.take().is_some()
+    }
+
+    /// Every frame while REC counts in: a click on each beat of the project's tempo, then REC is armed and it plays.
+    fn rec_count_tick(&mut self, h: &mut EngineHandle, now_ms: u64) {
+        let Some((from_ms, done)) = self.rec_countin else { return };
+        if self.ui.main != Main::Instrument || h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+            self.cancel_rec_count(); // left composing, or something else started it (the outside clock)
+            return;
+        }
+        let beat_ms = (60_000.0 / h.project.bpm.max(20.0)) as u64;
+        let beat = (now_ms.saturating_sub(from_ms) / beat_ms.max(1)) as u8;
+        if beat >= COUNT_IN_BEATS {
+            self.cancel_rec_count();
+            self.ui.rec = true;
+            h.toggle_play();
+        } else {
+            if beat >= done {
+                h.send(EngineCommand::Click(beat + 1 == COUNT_IN_BEATS));
+                self.rec_countin = Some((from_ms, beat + 1));
+            }
+            self.ui.rec_count = COUNT_IN_BEATS - beat;
         }
     }
 
@@ -924,7 +1235,7 @@ impl Controller {
         let peak = st.rec_peak();
         s.level = if s.recording || s.armed { peak.max(s.level * 0.9) } else { s.level * 0.9 };
         if was && !s.recording && s.len > 0 {
-            s.note = if s.len >= octachrome_engine::MAX_RECORD { "ten seconds: that is all it keeps".into() } else { String::new() };
+            s.note = if s.len >= octachrome_engine::MAX_RECORD { "thirty seconds: that is all it keeps".into() } else { String::new() };
         }
         if s.len != self.smp_drawn {
             if let Ok(take) = st.take.try_lock() {
@@ -993,7 +1304,7 @@ impl Controller {
         let slot = Self::pad_to_step(pad) as usize;
         // SELECT held: name the recording that is in that place (it has none of its own to name before it is saved)
         if self.held.select && slot < 8 {
-            let path = self.samples_dir.as_ref().map(|d| d.join(octachrome_cartridges::sampler::recording_file(slot)));
+            let path = self.sample_files().get(slot).cloned().flatten();
             self.begin_naming(slot + 8, path, "recording", Main::Sampling, h);
             return;
         }
@@ -1034,13 +1345,84 @@ impl Controller {
 
     fn refresh_plugs(&mut self, h: &EngineHandle) {
         self.ui.plugs = (0..16)
-            .map(|i| match FACTORY_INSTRUMENTS.get(i) {
-                Some((name, _, built)) => (name.to_string(), *built),
-                None => (String::new(), false), // the places for installed instruments start empty
+            .map(|i| match (self.ui.plug_bank, FACTORY_INSTRUMENTS.get(i), self.installed.get(i)) {
+                (0, Some((name, _, built)), _) => (name.to_string(), *built),
+                (1, _, Some((_, name))) => (name.clone(), true),
+                _ => (String::new(), false),
             })
             .collect();
-        let now = h.slots[self.ui.track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name));
-        self.ui.plug_current = now.and_then(|n| FACTORY_INSTRUMENTS.iter().position(|f| f.1 == n));
+        self.ui.plug_current = self.instrument_name(h).and_then(|n| match self.ui.plug_bank {
+            0 => FACTORY_INSTRUMENTS.iter().position(|f| f.1 == n),
+            _ => self.installed.iter().position(|f| f.1 == n),
+        });
+    }
+
+    /// PAGE ◀ ▶ in PLUG-IN: the sixteen that come with it (0) or the sixteen places for the installed ones (1).
+    fn open_bank(&mut self, bank: usize, h: &EngineHandle) {
+        self.ui.plug_bank = bank;
+        self.ui.confirm = None;
+        self.ui.plug_note.clear();
+        if bank == 1 {
+            self.look_at_instruments();
+            self.tell_wrong();
+        }
+        self.refresh_plugs(h);
+        self.ui.grabbed = false;
+        self.ui.focus = NavKind::Cell(self.ui.plug_current.unwrap_or(0) as u8);
+    }
+
+    /// Read the folder of the installed instruments: what is in it is what the second bank of PLUG-IN has, and what `create()`, BROWSER and
+    /// the icons know. Returns whether it is different from the last time.
+    pub fn look_at_instruments(&mut self) -> bool {
+        self.installed_at = self.now;
+        let Some(dir) = &self.instruments_dir else { return false };
+        let scan = octachrome_cartridges::patch::scan(dir);
+        octachrome_ui::icons::install(scan.found.iter().map(|(_, p)| (p.name.clone(), p.icon.clone())).collect());
+        let found: Vec<_> = scan.found.iter().map(|(path, p)| (path.clone(), p.name.clone())).collect();
+        octachrome_cartridges::patch::install(scan.found.into_iter().map(|f| f.1).collect());
+        let changed = found != self.installed || scan.wrong != self.installed_wrong;
+        (self.installed, self.installed_wrong) = (found, scan.wrong);
+        changed
+    }
+
+    /// Say what is wrong with the first text that could not be read, if there is one.
+    fn tell_wrong(&mut self) {
+        if let Some(w) = self.installed_wrong.first() {
+            self.ui.plug_note = w.clone();
+        }
+    }
+
+    /// While the bank of the installed ones is open, a file that is copied into the folder (or taken out of it) is seen by itself.
+    fn watch_instruments(&mut self, h: &EngineHandle) {
+        if self.ui.main != Main::Plugin || self.ui.plug_bank != 1 || self.now.saturating_sub(self.installed_at) < INSTALL_LOOK_MS {
+            return;
+        }
+        let before = self.installed.len();
+        if self.look_at_instruments() {
+            self.ui.confirm = None;
+            self.ui.plug_note = if self.installed.len() > before { "a new instrument is here".into() } else { String::new() };
+            self.tell_wrong();
+            self.refresh_plugs(h);
+        }
+    }
+
+    /// ERASE held and a pad of the installed ones: the second touch takes its file away (the first marks it). A track that has the
+    /// instrument keeps it until it gets another.
+    fn erase_installed(&mut self, slot: usize, h: &EngineHandle) {
+        let Some((path, name)) = self.installed.get(slot).cloned() else {
+            self.ui.confirm = None;
+            self.ui.plug_note = "nothing to erase there".into();
+            return;
+        };
+        if self.ui.confirm != Some(slot) {
+            self.ui.confirm = Some(slot);
+            self.ui.plug_note = format!("erase {name}? touch it again");
+            return;
+        }
+        self.ui.confirm = None;
+        self.ui.plug_note = if std::fs::remove_file(&path).is_ok() { format!("erased {name}") } else { "could not erase it".into() };
+        self.look_at_instruments();
+        self.refresh_plugs(h);
     }
 
     /// PLUG-IN: a pad puts that instrument on the selected track. The MIDI out is one bridge that owns the MIDI
@@ -1054,7 +1436,16 @@ impl Controller {
         }
         self.pad_down_at[pad as usize] = Some(0);
         let slot = Self::pad_to_step(pad) as usize;
-        if let Err(note) = self.put_instrument(self.ui.track, slot, h) {
+        if self.held.erase {
+            if self.ui.plug_bank == 1 {
+                self.erase_installed(slot, h);
+            } else {
+                self.ui.plug_note = "the instruments that come with it stay".into();
+            }
+            return;
+        }
+        self.ui.confirm = None;
+        if let Err(note) = self.put_instrument(self.ui.track, self.ui.plug_bank * 16 + slot, h) {
             self.ui.plug_note = note;
             return;
         }
@@ -1065,27 +1456,27 @@ impl Controller {
         self.pad_down_at[pad as usize] = None;
     }
 
-    /// Put the instrument of place `slot` of PLUG-IN on `track` (what a pad of PLUG-IN does, and a program change). The MIDI out is one
+    /// Put the instrument of place `slot` of PLUG-IN (0..16 the first bank, 16..32 the installed ones) on `track` (what a pad of PLUG-IN
+    /// does, and a program change). The MIDI out is one
     /// bridge that owns the MIDI queue, so choosing it moves the bridge from the track that has it. The reason, if it cannot.
     fn put_instrument(&mut self, track: usize, slot: usize, h: &mut EngineHandle) -> Result<(), String> {
-        let Some(&(label, name, built)) = FACTORY_INSTRUMENTS.get(slot) else {
-            return Err("empty: installed instruments will go here".into());
+        let own = slot.checked_sub(16).and_then(|i| self.installed.get(i)).map(|i| i.1.clone());
+        let (label, name, built) = match (FACTORY_INSTRUMENTS.get(slot), &own) {
+            (Some(&f), _) => f,
+            (None, Some(n)) => (n.as_str(), n.as_str(), true),
+            (None, None) => return Err("empty: copy a file into the instruments folder".into()),
         };
         if !built {
             return Err(format!("{label} is not built yet"));
         }
-        let current = h.slots[track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info().name));
-        if current.as_deref() != Some(name) {
+        // (one that was missing when its project opened has the name but not the sound)
+        let current = h.slots[track].as_ref().and_then(|c| c.lock().ok().map(|c| c.info())).filter(|i| i.category != octachrome_cartridges::patch::Missing::CATEGORY);
+        if current.map(|i| i.name).as_deref() != Some(name) {
             if name == "MidiOutBridge" {
                 // move the running bridge here
-                let from = (0..TRACKS).find(|&t| h.slots[t].as_ref().is_some_and(|c| c.lock().is_ok_and(|c| c.info().name == name)));
-                let Some(from) = from else {
+                if !h.put_midi_out(track) {
                     return Err("no MIDI out is running".into());
-                };
-                let bridge = h.slots[from].take();
-                h.send(EngineCommand::LoadCartridge { track: from as u8, cartridge: None });
-                h.slots[track] = bridge.clone();
-                h.send(EngineCommand::LoadCartridge { track: track as u8, cartridge: bridge });
+                }
             } else if let Some(c) = octachrome_cartridges::create(name) {
                 h.load_cartridge(track, c);
             }
@@ -1107,7 +1498,18 @@ impl Controller {
                     return;
                 }
                 self.pad_down_at[pad as usize] = Some(0);
-                if self.held.erase {
+                if self.held.duplicate {
+                    match self.dup_src {
+                        Some(Dup::Pattern(t, from)) if t == track && from != slot => {
+                            h.seq(Command::CopyPattern { track, from, to: slot });
+                            self.ui.pattern_note = format!("pattern {} copied over {}", from + 1, slot + 1);
+                        }
+                        _ => {
+                            self.dup_src = Some(Dup::Pattern(track, slot));
+                            self.ui.pattern_note = format!("pattern {}: tap where to copy it", slot + 1);
+                        }
+                    }
+                } else if self.held.erase {
                     h.seq(Command::ClearPattern { track, index: slot });
                     self.ui.pattern_note = format!("pattern {} is empty", slot + 1);
                 } else if let Some((first, _)) = self.pattern_held.filter(|(first, _)| *first != pad) {
@@ -1293,13 +1695,17 @@ impl Controller {
         self.pad_down_at[pad as usize] = Some(0);
         let slot = Self::pad_to_step(pad) as usize; // reading order: the top two rows are the factory projects
         self.ui.file_last = Some(slot);
+        if self.held.duplicate {
+            self.file_copy(slot);
+            return;
+        }
         if self.held.select {
-            let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
+            let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
             self.begin_naming(slot, path, "project", Main::File, h);
             return;
         }
         if self.held.erase {
-            let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
+            let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
             let (note, done) = self.erase_place(slot, path, "project");
             self.ui.file_note = note;
             if done {
@@ -1309,7 +1715,7 @@ impl Controller {
         }
         self.ui.confirm = None;
         if self.held.shift {
-            if slot < 8 {
+            if slot < crate::factory::COUNT {
                 self.ui.file_note = "the factory projects stay as they are".into();
                 return;
             }
@@ -1318,22 +1724,22 @@ impl Controller {
                 return;
             };
             let f = crate::projectfile::ProjectFile::capture(h);
-            let path = crate::projectfile::user_path(dir, slot - 8);
+            let path = crate::projectfile::user_path(dir, slot - crate::factory::COUNT);
             self.ui.file_note = match crate::projectfile::save(&path, &f) {
                 Ok(()) => {
                     // named by the day and the tempo, unless the player has named it already (the name is a text file next to it)
                     if crate::projectfile::read_name(&path).is_none() {
                         crate::projectfile::write_name(&path, &format!("{} {:.0}", crate::projectfile::today(), h.project.bpm));
                     }
-                    format!("saved in user {}", slot - 7)
+                    format!("saved in user {}", slot - crate::factory::COUNT + 1)
                 }
                 Err(e) => format!("could not save: {e}"),
             };
             self.refresh_files();
             return;
         }
-        let path = (slot >= 8).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - 8))).flatten();
-        let file = if slot < 8 {
+        let path = (slot >= crate::factory::COUNT).then(|| self.projects_dir.as_ref().map(|d| crate::projectfile::user_path(d, slot - crate::factory::COUNT))).flatten();
+        let file = if slot < crate::factory::COUNT {
             Some(crate::factory::file(slot))
         } else {
             path.as_ref().and_then(|p| crate::projectfile::load(p))
@@ -1359,10 +1765,58 @@ impl Controller {
         }
     }
 
+    /// DUPLICATE held in FILE: a touch on a project marks it, and a touch on one of the player's own places puts a copy of it there (with
+    /// its name, so the two can be told apart by the day). A place with a project in it is not overwritten.
+    fn file_copy(&mut self, slot: usize) {
+        let Some(dir) = self.projects_dir.clone() else {
+            self.ui.file_note = "nowhere to save".into();
+            return;
+        };
+        let src = match self.dup_src {
+            Some(Dup::File(s)) => s as usize,
+            _ => {
+                let has = slot < crate::factory::COUNT || crate::projectfile::user_path(&dir, slot - crate::factory::COUNT).is_file();
+                if has {
+                    self.dup_src = Some(Dup::File(slot as u8));
+                    self.ui.file_note = "copy: now touch one of your empty places".into();
+                } else {
+                    self.ui.file_note = "nothing there to copy".into();
+                }
+                return;
+            }
+        };
+        if slot < crate::factory::COUNT {
+            self.ui.file_note = "the factory projects stay as they are".into();
+            return;
+        }
+        let to = crate::projectfile::user_path(&dir, slot - crate::factory::COUNT);
+        if slot == src || to.is_file() {
+            self.ui.file_note = if slot == src { "a copy goes in another place".into() } else { "that place has a project: ERASE it first".into() };
+            return;
+        }
+        let from = (src >= crate::factory::COUNT).then(|| crate::projectfile::user_path(&dir, src - crate::factory::COUNT));
+        let file = match &from {
+            None => Some(crate::factory::file(src)),
+            Some(p) => crate::projectfile::load(p),
+        };
+        self.ui.file_note = match file.map(|f| crate::projectfile::save(&to, &f)) {
+            Some(Ok(())) => {
+                let name = from.as_ref().and_then(|p| crate::projectfile::read_name(p)).unwrap_or_else(|| format!("copy {}", crate::projectfile::today()));
+                crate::projectfile::write_name(&to, &name);
+                self.dup_src = None;
+                format!("copied into user {}", slot + 1 - crate::factory::COUNT)
+            }
+            Some(Err(e)) => format!("could not save: {e}"),
+            None => "damaged: not copied".into(),
+        };
+        self.refresh_files();
+    }
+
     /// ERASE held and a pad of FILE or BROWSER: the player's own places are erased, but only on the second touch of the same one (the
     /// first marks it, in red, and says so; any other touch lets it be). Returns what to say and whether something was erased.
     fn erase_place(&mut self, slot: usize, path: Option<std::path::PathBuf>, what: &str) -> (String, bool) {
-        if slot < 8 {
+        let first = if what == "project" { crate::factory::COUNT } else { 8 };
+        if slot < first {
             self.ui.confirm = None;
             return (format!("the {what}s that come with it stay as they are"), false);
         }
@@ -1372,11 +1826,11 @@ impl Controller {
         };
         if self.ui.confirm == Some(slot) {
             self.ui.confirm = None;
-            let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot - 7));
+            let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot + 1 - first));
             return if crate::projectfile::erase(&path) { (format!("erased {name}"), true) } else { ("could not erase it".into(), false) };
         }
         self.ui.confirm = Some(slot);
-        let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot - 7));
+        let name = crate::projectfile::read_name(&path).unwrap_or_else(|| format!("user {}", slot + 1 - first));
         (format!("erase {name}? touch it again"), false)
     }
 
@@ -1446,16 +1900,23 @@ impl Controller {
         self.pad_down_at = [None; 16];
     }
 
-    /// PAD MODE and KEYBOARD: a pad plays its note on the track's instrument while it is held (no recording yet).
+    /// PAD MODE and KEYBOARD: a pad plays its note on the track's instrument while it is held (and REC, when armed, writes it).
     fn play_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let p = pad as usize;
         let track = self.ui.track as u8;
         match ev {
+            // SELECT + a pad chooses it without sounding it: on a kit, the sound of that pad (nothing is written either)
+            PadEvent::Press | PadEvent::Strike(_) if self.held.select => {
+                if self.ui.lane.is_some() && pad < 8 {
+                    h.send(EngineCommand::SetParam { track, index: 7, value: (pad as f32 + 0.5) / 8.0 });
+                }
+            }
             PadEvent::Press | PadEvent::Strike(_) if self.held_notes[p].is_none() => {
                 let Some(note) = octachrome_ui::pad_note(&self.ui, &h.project, pad) else { return };
                 let velocity = self.pad_velocity(if let PadEvent::Strike(v) = ev { v } else { 0.8 });
                 h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
                 self.held_notes[p] = Some(note);
+                self.pressure_sent[p] = u8::MAX;
                 self.ui.pads_down[p] = true;
                 self.record(h, note, velocity);
             }
@@ -1465,8 +1926,81 @@ impl Controller {
                 }
                 self.ui.pads_down[p] = false;
             }
+            // the finger pressing harder on a held pad: channel aftertouch to the instrument (only the MIDI out sends it)
+            PadEvent::Pressure(v) if self.held_notes[p].is_some() => {
+                let value = (v.clamp(0.0, 1.0) * 127.0).round() as u8;
+                if value != self.pressure_sent[p] {
+                    self.pressure_sent[p] = value;
+                    h.send(EngineCommand::Pressure { track, value: v });
+                }
+            }
             _ => {}
         }
+    }
+
+    /// NOTE REPEAT: while a pad is held in PAD MODE or KEYBOARD, its note sounds again every step of the rate (with several held,
+    /// one pad after the other, from the lowest: an arpeggio), and REC writes each one.
+    fn repeat_tick(&mut self, h: &mut EngineHandle) {
+        let held: Vec<usize> = (0..16).filter(|&p| self.held_notes[p].is_some()).collect();
+        if !self.ui.repeat || held.is_empty() || !matches!(self.ui.mode, Mode::Pads | Mode::Keys) || self.ui.main != Main::Instrument {
+            self.rep_next = 0;
+            self.rep_idx = 0;
+            return;
+        }
+        let per_beat = octachrome_ui::REPEAT_RATES[self.ui.repeat_rate_index()].1 as f32;
+        let interval = (60_000.0 / h.project.bpm.max(20.0) / per_beat) as u64;
+        if self.rep_next == 0 {
+            self.rep_next = self.now + interval;
+        }
+        if self.now < self.rep_next {
+            return;
+        }
+        self.rep_next += interval;
+        if self.rep_next <= self.now {
+            self.rep_next = self.now + interval;
+        }
+        let track = self.ui.track as u8;
+        for &p in &held {
+            if let Some(n) = self.held_notes[p] {
+                h.send(EngineCommand::LiveNote { track, note: n, velocity: 0.0, on: false });
+            }
+        }
+        self.rep_idx = (self.rep_idx + 1) % held.len();
+        if let Some(note) = self.held_notes[held[self.rep_idx]] {
+            let velocity = self.pad_velocity(0.8);
+            h.send(EngineCommand::LiveNote { track, note, velocity, on: true });
+            self.record(h, note, velocity);
+        }
+    }
+
+    /// The step REC and AUTO write to: the one nearest to now (late in a step it belongs to the next one), the one sounding, or the next,
+    /// by how REC rounds.
+    fn rec_step(&self, h: &EngineHandle) -> usize {
+        use std::sync::atomic::Ordering::Relaxed;
+        let t = self.ui.track;
+        let len = h.project.tracks[t].len();
+        let mut step = h.status.playhead[t].load(Relaxed) as usize % len;
+        let late = h.status.phase[t].load(Relaxed) >= 128;
+        if self.ui.quantize == 2 || (self.ui.quantize == 0 && late) {
+            step = (step + 1) % len;
+        }
+        step
+    }
+
+    /// AUTO: the value an instrument knob has now is written as the lock of that parameter on the step the sequencer is at (the lock it
+    /// had there is replaced); it sounds when that step plays.
+    fn record_auto(&mut self, h: &mut EngineHandle, index: usize) {
+        use octachrome_seq::step::StepComponent;
+        let t = self.ui.track;
+        let step = self.rec_step(h);
+        let value = (h.param(t, index) * 255.0).round().clamp(0.0, 255.0) as u8;
+        let lock = StepComponent::ParamLock { index: index as u8, value };
+        let comps = h.project.tracks[t].steps[step].components;
+        let (track, step) = (t as u8, step as u8);
+        match comps.iter().position(|c| matches!(c, StepComponent::ParamLock { index: i, .. } if *i as usize == index)) {
+            Some(i) => h.seq(Command::SetComponent { track, step, index: i as u8, component: lock }),
+            None => h.seq(Command::AddComponent { track, step, component: lock }),
+        };
     }
 
     /// REC: write a note played by hand into the selected track, at the step nearest to now. On a drum
@@ -1479,15 +2013,17 @@ impl Controller {
             return;
         }
         let t = self.ui.track;
-        let len = h.project.tracks[t].len();
-        let mut step = h.status.playhead[t].load(Relaxed) as usize % len;
-        // nearest: late in the step it belongs to the next one; down: the step sounding; up: the next
-        let late = h.status.phase[t].load(Relaxed) >= 128;
-        if self.ui.quantize == 2 || (self.ui.quantize == 0 && late) {
-            step = (step + 1) % len;
-        }
+        let step = self.rec_step(h);
         let track = t as u8;
         let mut v = h.project.tracks[t].steps[step];
+        // replace: the first note of a pass over the step wipes what it had (notes struck together, within 300 ms, still add up)
+        if self.ui.replace {
+            let same = self.rec_last.is_some_and(|(lt, ls, at)| lt == t && ls == step && self.now.saturating_sub(at) < 300);
+            if !same {
+                v = octachrome_seq::step::Step { gate: v.gate, ..Default::default() };
+            }
+            self.rec_last = Some((t, step, if same { self.rec_last.map_or(self.now, |r| r.2) } else { self.now }));
+        }
         if self.ui.lane.is_some() {
             if !h.project.tracks[t].kit {
                 h.seq(Command::SetKit { track, kit: true });
@@ -1561,6 +2097,9 @@ impl Controller {
     /// A pad mode button: choose the pad mode, and go back to composing.
     fn set_mode(&mut self, m: Mode, h: &mut EngineHandle) {
         self.release_pads(h);
+        if m != Mode::Punch {
+            self.ui.punch_choose = false;
+        }
         self.ui.main = Main::Instrument;
         self.ui.left_page = LeftPage::Steps;
         self.ui.mode = m;
@@ -1594,6 +2133,10 @@ impl Controller {
             }
         }
         if m == Main::Plugin {
+            // it opens on the bank where the instrument of the track is
+            self.ui.confirm = None;
+            self.look_at_instruments();
+            self.ui.plug_bank = self.instrument_name(h).is_some_and(|n| self.installed.iter().any(|i| i.1 == n)) as usize;
             self.refresh_plugs(h);
             self.ui.plug_note = heard(news);
         }
@@ -1775,6 +2318,24 @@ impl Controller {
             PadEvent::Press | PadEvent::Strike(_) => {
                 if self.pad_down_at[p].is_none() {
                     self.pad_down_at[p] = Some(now);
+                    self.last_step[track as usize] = step;
+                    // SELECT + a step only chooses it (EVENTS opens it): the press is forgotten, so letting go changes nothing
+                    if self.held.select {
+                        self.pad_down_at[p] = None;
+                        return;
+                    }
+                    // DUPLICATE + a step, then another: the first step over the second
+                    if self.held.duplicate {
+                        self.pad_down_at[p] = None;
+                        match self.dup_src {
+                            Some(Dup::Step(t, s)) if (t, s) != (track, step) => {
+                                let value = h.project.tracks[t as usize].steps[s as usize];
+                                h.seq(Command::SetStep { track, step, value });
+                            }
+                            _ => self.dup_src = Some(Dup::Step(track, step)),
+                        }
+                        return;
+                    }
                     if self.held.erase {
                         h.seq(Command::SetStep {
                             track,
@@ -1817,15 +2378,23 @@ impl Controller {
 
     fn brain_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let b = h.project.brain;
-        let chord = match pad {
-            0..=6 => Chord::diatonic(b.key, b.scale, pad, ChordKind::Triad),
-            7 => Chord::diatonic(b.key, b.scale, 0, ChordKind::Sus4),
-            8..=14 => Chord::diatonic(b.key, b.scale, pad - 8, ChordKind::Seventh),
-            _ => Chord::diatonic(b.key, b.scale, 4, ChordKind::Sus2),
+        let (degree, kind) = match pad {
+            0..=6 => (pad, ChordKind::Triad),
+            7 => (0, ChordKind::Sus4),
+            8..=14 => (pad - 8, ChordKind::Seventh),
+            _ => (4, ChordKind::Sus2),
         };
+        let chord = Chord::diatonic(b.key, b.scale, degree, kind);
         match ev {
             PadEvent::Press | PadEvent::Strike(_) => {
                 if self.ui.live_chord_pad != Some(pad) {
+                    // REC armed and playing: the chord is written into the slot of the progression that is sounding (its length stays)
+                    if self.ui.rec && h.status.playing.load(std::sync::atomic::Ordering::Relaxed) {
+                        let index = h.status.chord_slot.load(std::sync::atomic::Ordering::Relaxed);
+                        if let Some(old) = h.project.brain.progression.get(index as usize) {
+                            h.seq(Command::SetProgressionSlot { index, slot: octachrome_seq::ChordSlot { degree, kind, length: old.length } });
+                        }
+                    }
                     self.release_chord(h);
                     self.ui.live_chord_pad = Some(pad);
                     h.seq(Command::SetLiveChord(Some(chord)));
@@ -1860,7 +2429,19 @@ impl Controller {
 
     fn punch_pad(&mut self, pad: u8, ev: PadEvent, h: &mut EngineHandle) {
         let slot = pad as usize;
-        let fx = PUNCH_SLOTS[slot].0;
+        if self.ui.punch_choose {
+            // choosing: a press gives the pad the next effect (SHIFT: the one before), swapping with the pad that had it, so the sixteen stay
+            if matches!(ev, PadEvent::Press | PadEvent::Strike(_)) && self.ui.punch.is_none() {
+                let mut perm = self.ui.punch_perm.unwrap_or(std::array::from_fn(|i| i as u8));
+                let to = if self.held.shift { (perm[slot] + 15) % 16 } else { (perm[slot] + 1) % 16 };
+                let other = perm.iter().position(|&e| e == to).unwrap_or(slot);
+                perm.swap(slot, other);
+                self.ui.punch_perm = Some(perm);
+                // a short sound of the new effect would need the strip; the name on the pad is the answer
+            }
+            return;
+        }
+        let fx = PUNCH_SLOTS[self.ui.punch_effect(slot)].0;
         match ev {
             PadEvent::Press => {
                 if self.ui.punch.map(|(s, _)| s) != Some(slot) {
@@ -1907,6 +2488,8 @@ impl Controller {
             FxKind::Chorus => (70, 140, 128),
             FxKind::Filter => (80, 60, 255),
             FxKind::Drive => (100, 170, 200),
+            FxKind::Crush => (110, 90, 200),
+            FxKind::Phaser => (60, 170, 150),
         };
         TrackFx { kind, a, b, c }
     }
@@ -1940,12 +2523,18 @@ impl Controller {
     /// Button 8, knobs 5–8: the LFO of the track.
     fn lfo_knob(&mut self, k: usize, delta: i32, h: &mut EngineHandle) {
         let track = self.ui.track as u8;
-        let mut lfo = h.project.tracks[self.ui.track].lfo;
+        let two = self.ui.lfo_two;
+        let mut lfo = if two { h.project.tracks[self.ui.track].lfo2 } else { h.project.tracks[self.ui.track].lfo };
         match k {
             4 => {
                 let n = self.detents(k, delta);
                 let i = LfoShape::ALL.iter().position(|x| *x == lfo.shape).unwrap_or(0) as i32;
                 lfo.shape = LfoShape::ALL[(i + n).clamp(0, LfoShape::ALL.len() as i32 - 1) as usize];
+            }
+            // the rate: free in hertz, or a length that follows the tempo; SHIFT turns it between the two (and through the lengths)
+            5 if lfo.sync > 0 || self.held.shift => {
+                let n = self.detents(k, delta);
+                lfo.sync = (lfo.sync as i32 + n).clamp(0, octachrome_seq::LFO_SYNC.len() as i32) as u8;
             }
             5 => lfo.rate = self.nudge_u8(k, lfo.rate, delta),
             6 => lfo.depth = self.nudge_u8(k, lfo.depth, delta),
@@ -1954,7 +2543,7 @@ impl Controller {
                 lfo.target = (lfo.target as i32 + n).clamp(0, LFO_TARGETS as i32 - 1) as u8;
             }
         }
-        h.seq(Command::SetLfo { track, lfo });
+        h.seq(if two { Command::SetLfo2 { track, lfo } } else { Command::SetLfo { track, lfo } });
     }
 
     /// Buttons 3 and 4, knobs 1–4: the players, or the bar.
@@ -1966,7 +2555,25 @@ impl Controller {
             return;
         }
         match self.ui.left_page {
-            LeftPage::Players if !t.kit => {
+            // a drum kit has no chords: its players are a roll (the arpeggio's four ways, as the swell of the hits) and how many hits
+            LeftPage::Players if t.kit => {
+                let mut pl = t.players;
+                let rolls = [PlayMode::Off, PlayMode::Up, PlayMode::Down, PlayMode::UpDown, PlayMode::Random];
+                match k {
+                    0 => {
+                        let i = rolls.iter().position(|x| *x == pl.mode).unwrap_or(0) as i32;
+                        let was = pl.mode;
+                        pl.mode = rolls[(i + n).clamp(0, rolls.len() as i32 - 1) as usize];
+                        if pl.mode.is_arp() && !was.is_arp() {
+                            pl.speed = 2;
+                        }
+                    }
+                    2 => pl.speed = (pl.speed as i32 + n).clamp(0, 4) as u8,
+                    _ => return,
+                }
+                h.seq(Command::SetPlayers { track, players: pl });
+            }
+            LeftPage::Players => {
                 let mut pl = t.players;
                 match k {
                     0 => {
@@ -2081,14 +2688,14 @@ impl Controller {
                 _ => s.ui.browse_note = text,
             }
         };
-        if slot < 8 {
+        if slot < if what == "project" { crate::factory::COUNT } else { 8 } {
             return say(self, format!("the {what}s that come with it keep their names"));
         }
         let Some(path) = path.filter(|p| p.is_file()) else {
             return say(self, format!("nothing there to name: save a {what} first"));
         };
         let current = crate::projectfile::read_name(&path).unwrap_or_default();
-        self.ui.naming = octachrome_ui::NameView::new(format!("{what} user {}", slot - 7), &current);
+        self.ui.naming = octachrome_ui::NameView::new(format!("{what} user {}", slot + 1 - if what == "project" { crate::factory::COUNT } else { 8 }), &current);
         self.name_target = Some((path, from));
         self.set_main(Main::Name, h);
     }
@@ -2134,7 +2741,7 @@ impl Controller {
                     h.send(EngineCommand::LiveNote { track, note, velocity: 0.0, on: false });
                 }
             }
-            // a program change picks the instrument of that place of PLUG-IN for the track (0..=7 are the eight that come with it); a place
+            // a program change picks the instrument of that place of PLUG-IN for the track (0..=15 the ones that come with it, 16..=31 the installed ones); a place
             // with nothing in it, or the instrument that is already there, changes nothing
             0xC0 => {
                 if self.put_instrument(target, data(1) as usize, h).is_ok() && target == self.ui.track {
@@ -2322,7 +2929,11 @@ impl Controller {
                 2 => self.fx_knob(k, delta, h),
                 3 => self.lfo_knob(k, delta, h),
                 page => {
-                    h.nudge_param(self.ui.track, page * 4 + (k - 4), delta as f32 / SWEEP);
+                    let index = page * 4 + (k - 4);
+                    h.nudge_param(self.ui.track, index, delta as f32 / SWEEP);
+                    if (self.held.auto || self.ui.auto || self.ui.rec) && h.status.playing.load(Relaxed) {
+                        self.record_auto(h, index);
+                    }
                 }
             }
             // Hear what the knob did, once, when it has been still for a moment (see `tick`).
@@ -2492,10 +3103,14 @@ impl Controller {
     }
 
     pub fn tick(&mut self, h: &mut EngineHandle, now_ms: u64) {
+        self.now = now_ms;
+        self.ui.locked = self.lock_snap[self.ui.track].is_some();
         self.ui.master = h.master;
+        self.watch_instruments(h);
+        self.repeat_tick(h);
         // What is shown follows what plays while the song goes: each track shows the pattern it is playing (it changes at the start of the
         // track's own loop, so the steps, PATTERN and the lights move by themselves, section after section).
-        if Self::song_plays(h) {
+        if Self::song_plays(h) || (self.ui.follow && h.status.playing.load(Relaxed)) {
             for t in 0..TRACKS {
                 let now = h.status.pattern[t].load(Relaxed);
                 if now != h.project.current[t] {
@@ -2522,6 +3137,7 @@ impl Controller {
             m.reduction = h.status.comp_reduction();
             m.input = h.status.comp_input();
         }
+        self.rec_count_tick(h, now_ms);
         if self.ui.main != Main::Sampling && self.countin.take().is_some() {
             self.ui.smp.counting = 0; // leaving SAMPLING cancels a count-in
         }
@@ -2529,12 +3145,15 @@ impl Controller {
             self.sampling_tick(h, now_ms);
         }
         self.ui.metronome = h.metronome;
+        self.ui.section_held = h.status.song_hold.load(std::sync::atomic::Ordering::Relaxed);
         {
             let t = &h.project.tracks[self.ui.track];
-            (self.ui.players, self.ui.track_fx, self.ui.lfo, self.ui.kit) = (t.players, t.fx, t.lfo, t.kit);
-            if t.lfo.target != 1 {
+            let lfo = if self.ui.lfo_two { t.lfo2 } else { t.lfo };
+            (self.ui.players, self.ui.track_fx, self.ui.lfo, self.ui.kit) = (t.players, t.fx, lfo, t.kit);
+            self.ui.bpm = h.project.bpm;
+            if lfo.target != 1 {
                 // the name of the knob the LFO moves, from the instrument (the last name is kept if the audio thread holds it)
-                let i = t.lfo.param();
+                let i = lfo.param();
                 if let Some(c) = h.slots[self.ui.track].as_ref().and_then(|c| c.try_lock().ok()) {
                     self.ui.lfo_target = match i {
                         None => "nothing".into(),
@@ -2587,6 +3206,7 @@ impl Controller {
             {
                 self.inspector_pad = Some(pad);
                 self.ui.left_page = LeftPage::Steps;
+                self.last_step[self.ui.track] = Self::pad_to_step(pad);
                 self.ui.inspect_step = Some(Self::pad_to_step(pad));
                 self.ui.comp_cursor = 0;
                 self.ui.focus = NavKind::Comp(0);
@@ -2595,6 +3215,19 @@ impl Controller {
         // what the 4D's list depends on: how many components the inspected step has; and when the inspector is closed the focus
         // is not on one of them any more
         self.ui.comp_count = self.inspected(h).map_or(0, |s| s.components.len());
+        if self.ui.main == Main::Mixer || self.ui.held == Some(octachrome_ui::Held::Volume) {
+            for t in 0..TRACKS {
+                // (one that the audio has at this moment is asked again at the next frame)
+                match &h.slots[t] {
+                    Some(c) => {
+                        if let Ok(c) = c.try_lock() {
+                            self.ui.inst[t] = c.info().name;
+                        }
+                    }
+                    None => self.ui.inst[t].clear(),
+                }
+            }
+        }
         self.ui.mix = std::array::from_fn(|i| (h.project.tracks[i].level, h.project.tracks[i].pan));
         if let (NavKind::Comp(i), Some(_)) = (self.ui.focus, self.ui.inspect_step) {
             // a component taken away leaves the focus on the `+` at the end of the stack
@@ -2633,7 +3266,7 @@ impl Controller {
             for pad in 0..16u8 {
                 let slot = Self::pad_to_step(pad) as usize;
                 let level = match self.ui.files.get(slot) {
-                    Some((_, true)) if slot < 8 => 2,
+                    Some((_, true)) if slot < crate::factory::COUNT => 2,
                     Some((_, true)) => 3,
                     _ => 1,
                 };
@@ -2765,7 +3398,7 @@ impl Controller {
             out.set_button_color(Button::Group(t as u8), colors[t], level);
         }
         // Every other button, from one table (see `lights`): dark, faint white, or strong white.
-        let ctx = crate::lights::Context { playing, shift: self.held.shift, mute: self.held.mute, erase: self.held.erase, down: &self.down };
+        let ctx = crate::lights::Context { playing, shift: self.held.shift, mute: self.held.mute, erase: self.held.erase, solo: self.held.solo || h.solo.is_some(), down: &self.down };
         for b in crate::lights::all() {
             let l = crate::lights::light(&self.ui, &ctx, b);
             if octachrome_hw::leds::button_is_colour(b) {
