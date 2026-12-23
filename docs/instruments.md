@@ -102,6 +102,31 @@ Clouds' granular code was checked on 2026-11-16: the files carry the MIT notice 
 
 Legal note on Mutable Instruments: the code of the STM32 modules (Plaits, Braids, Rings, Elements, Clouds, Beads) is MIT, but the name "Mutable Instruments" is a registered trademark and its author asks that the module names not be used in derived works. Octachrome instruments based on that code carry names of their own (for example "macro", "resonator") and say in the credits where they come from.
 
+### FM-1 firmwares (evaluated 2026-12-23, not built)
+
+The [M-VAVE FM-1](https://github.com/aroum/fm1-custom-fw) is a pocket synthesiser (JieLi AC791N, two cores at about 240 MHz, a 240 x 240 screen, four knobs, 27 keys) with close to two hundred community firmwares. They cannot be flashed on the MK3, which has another chip. They can run in `fm1-emu` (MIT, Rust), and an emulated FM-1 fits the contract of a cartridge: it takes notes, gives audio and draws the right screen. One track, one FM-1.
+
+**Measured** with `fm1-soc` 0.6.1 and its compiler on, a chord of three notes for 12 s, on a server with two virtual cores of a 2.3 GHz Xeon (not a Mac, not a phone). More than 1x is faster than real time:
+
+| Firmware | Alone | Both at once |
+| :-- | :-- | :-- |
+| S1Vave | 3.20x | 2.38x |
+| SLOOP 2.8.5 | 2.46x | 1.68x |
+
+Both booted, sounded and drew their screens. Four and eight at once have not been measured anywhere.
+
+**What it needs**
+
+- A thread of its own for each FM-1, never inside `process` (the contract forbids allocating and waiting there); the audio arrives through a queue.
+- 44,117 Hz converted to 48,000 Hz, and the lead of that queue compensated so that the track stays in time with the others.
+- A place for the firmware's own buttons: the contract has no way to receive them. Proposed: SHIFT + PLUG-IN makes the pads the FM-1's panel. The four knobs of the FM-1 are knobs 5 to 8, and its screen is drawn at its own size, not scaled.
+- The MIDI clock of Octachrome sent to each FM-1; which firmwares follow it has to be tried one by one.
+- The name of the firmware and the flash sectors it changed, saved in the project.
+
+Synthesisers fit better than grooveboxes, whose own sequencer competes with ours. First candidate: S1Vave.
+
+**Licence.** The emulator is MIT; nearly all the firmwares are GPL-3.0 and a few are closed. Proposed: ship none, and let the player copy the `.fwsc` files into a folder. Javi decides; it has not been checked with a lawyer.
+
 ### Proposed order
 
 1. ~~**macro**~~ (from Plaits): done.

@@ -2,7 +2,7 @@
 
 It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
-Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. What is left is in phases 11 and 12; phase 10 was finished on 2026-12-17. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, which have not been started. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
 
 ## Done
 
@@ -130,6 +130,30 @@ All the buttons of the unit work: nothing is left of this phase.
 ## Done — A bank of sixteen for installed instruments (asked by Javi, built on 2026-12-19)
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
+
+## Phase 13 — Octachrome on Android, played on the MK3 ○ (evaluated 2026-12-23, nothing built)
+
+Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
+
+**What is known**
+
+- `cargo check` for `aarch64-linux-android` passes with no change for the engine, the sequencer, the instruments and the screens (`octachrome`, library, no default features). The C++ of `octachrome-plaits` was left out of that check, so it still has to be compiled with the NDK.
+- With the `mk3` feature it fails for one cause: `crates/octachrome-hw/src/mk3/usb.rs` has its `hid` module only for Linux and macOS.
+- Load of the ten factory pieces, 60 s each, sound and both screens in one thread, on one core of a 2.3 GHz Xeon: 15 to 24 % on average, 40 % in the worst 100 ms, 74 MB of memory. Nothing has been measured on an Android device.
+
+**The order**
+
+| # | Step | Status |
+| :-- | :-- | :-- |
+| 1 | Try Open MK3 on the Thor with the MK3: ten minutes with the screens off, then with the lid closed, then pulling the cable and plugging it again. It answers whether the Thor gives the 480 mA the MK3 asks for | ○ |
+| 2 | Decide the licence (Javi). Proposed: a separate repository, `octachrome-android`, GPL-3.0, that takes the Android layer of Open MK3 and uses Octachrome as a dependency; this repository stays MIT or Apache-2.0 with no GPL code. The other way is an Android layer of our own | ○ |
+| 3 | A smallest app: a `ControlSurface` for Android, both screens at brightness 50, the LEDs and the pads | ○ |
+| 4 | The audio of the MK3 fed by `Engine::render` at 48 kHz, from a USB stream that follows the MK3's clock ([architecture.md §13](architecture.md)) | ○ |
+| 5 | The rest: the settings folder (today from `HOME`), MIDI (today ALSA and CoreMIDI), the service in the background and coming back after the cable is pulled | ○ |
+
+## Phase 14 — An FM-1 as an instrument ○ (evaluated 2026-12-23, nothing built)
+
+What it is, what was measured and what it needs are in [instruments.md](instruments.md), *FM-1 firmwares*. The order: one cartridge with S1Vave on the Mac (notes, four knobs, screen, audio); then 2, 4 and 8 at once, measured on the Mac; then the same on Android, only when phase 13 works.
 
 ## To try on the unit, all together
 
