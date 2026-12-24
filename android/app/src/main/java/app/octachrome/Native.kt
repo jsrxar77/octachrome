@@ -20,4 +20,7 @@ object Native {
     @JvmStatic external fun stop()
     @JvmStatic external fun state(): Int
     @JvmStatic external fun detail(): String?
+
+    /** What is being played, for the screen: lines of `key=value` (crates/octachrome-android/src/panel.rs). */
+    @JvmStatic external fun status(): String?
 }

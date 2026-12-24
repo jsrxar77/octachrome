@@ -312,6 +312,10 @@ Settings is a **main mode** (SETTINGS button; see [buttons.md](buttons.md)): it 
 - **Choosing.** On the pages with choices the focus (the frame) is on the first choice; the 4D turns it along them (left screen first, then the right), its arrows move it across the screens, and a push chooses: a device is asked for and opened at once, kept in the settings file, and the line at the bottom of the right screen says what happened. The pads, knobs and groups do nothing here.
 - **Nothing is drawn for a control that does nothing here** (rule 11): no footer, no page dots. The pads go dark.
 
+### The panel of the Android app
+
+The device is the brain and its screen is extra: it informs, and nothing is played on it (Javi, 2026-12-23). It follows this treatise: absolute black, Jost, the base colours of the theme the MK3 has, grey for context, a drawing before text. From the top: what is going on in one or two words, the connection, the tempo with the four beats, the eight tracks **as the group keys, four and four** (each lights up with its sound in its own colour; muted, it goes dark), then the facts in rows of name and value, where whatever is added later goes. It has two buttons, *reconnect* and *quit*, with the rule of the MK3's: lit only if they do something now. Two columns from 680 dp of width, one below that. *Quit* asks first, because what is not saved is lost.
+
 ## 5. Components
 
 - **Dial:** 270° arc, 3 px; background `faint`, value in the encoder colour, a dot at the tip. Value in `fg` and name in the encoder colour beside it.

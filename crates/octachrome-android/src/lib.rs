@@ -5,6 +5,7 @@
 mod cpu;
 mod log;
 mod midi;
+mod panel;
 mod session;
 mod sound;
 
@@ -68,6 +69,14 @@ pub extern "system" fn Java_app_octachrome_Native_stop(_: JNIEnv, _: JClass) {
 #[no_mangle]
 pub extern "system" fn Java_app_octachrome_Native_state(_: JNIEnv, _: JClass) -> jint {
     session().as_ref().map_or(0, |s| s.state() as jint)
+}
+
+/// What is being played, for the app's screen (see `panel.rs`). Only worked out while someone asks for it.
+#[no_mangle]
+pub extern "system" fn Java_app_octachrome_Native_status(env: JNIEnv, _: JClass) -> jstring {
+    let text = session().as_ref().map(Session::status).unwrap_or_default();
+    env.new_string(text)
+        .map_or(std::ptr::null_mut(), |s| s.into_raw())
 }
 
 /// One line for whoever has to find out what happens: the error, or the measurements.
