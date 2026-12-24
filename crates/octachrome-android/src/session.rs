@@ -1,15 +1,19 @@
-//! One MK3, from the moment it is opened until it is unplugged or the app lets go of it.
+//! What is being played, from the first time the MK3 is plugged in until the app ends. The MK3 can come and go: while it
+//! is not there everything stays in memory and waits.
 
 use crate::{cpu, log, sound::Sound};
 use octachrome::{controller, demo, midi, projectfile, settings, App};
 use octachrome_engine::EngineCommand;
-use octachrome_hw::mk3::Mk3Surface;
+use octachrome_hw::{
+    mk3::Mk3Surface, ControlEvent, ControlSurface, FrameBuffer480x272, HwError, HwResult, LedFrame,
+    Rect, Screen,
+};
 use std::{
     io,
     os::fd::OwnedFd,
     sync::{
         atomic::{AtomicBool, AtomicU8, Ordering::Relaxed},
-        Arc, Mutex,
+        Arc, Condvar, Mutex,
     },
     thread::JoinHandle,
     time::{Duration, Instant},
@@ -20,19 +24,48 @@ pub enum State {
     Opening = 1,
     Playing = 2,
     Failed = 3,
+    /// The MK3 was let go of; what was being played waits for it.
+    Waiting = 4,
+}
+
+/// Two connections to the MK3: one for the screens and the controls, one for the sound (see `usb_audio.rs`).
+pub struct Connections {
+    pub controls: io::Result<OwnedFd>,
+    pub audio: io::Result<OwnedFd>,
 }
 
 struct Shared {
     stop: Arc<AtomicBool>,
+    /// Asks the session to let go of the MK3.
+    let_go: AtomicBool,
     state: AtomicU8,
     detail: Mutex<String>,
+    /// The MK3 to take next. The condition says that it, or the state, changed.
+    next: Mutex<Option<Connections>>,
+    changed: Condvar,
 }
 
 impl Shared {
     fn set(&self, state: State, detail: String) {
         log::line(&detail);
         *self.detail.lock().unwrap_or_else(|e| e.into_inner()) = detail;
+        // With the lock held, so whoever waits for the state does not miss it.
+        let _next = self.next.lock().unwrap_or_else(|e| e.into_inner());
         self.state.store(state as u8, Relaxed);
+        self.changed.notify_all();
+    }
+
+    /// The next MK3, or `None` when the session ends.
+    fn wait_for_mk3(&self) -> Option<Connections> {
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        while !self.stop.load(Relaxed) {
+            if let Some(c) = next.take() {
+                self.let_go.store(false, Relaxed);
+                return Some(c);
+            }
+            next = self.changed.wait(next).unwrap_or_else(|e| e.into_inner());
+        }
+        None
     }
 }
 
@@ -42,29 +75,70 @@ pub struct Session {
 }
 
 impl Session {
-    /// `audio` is a second connection to the same MK3 (see `usb_audio.rs`).
-    pub fn start(fd: io::Result<OwnedFd>, audio: io::Result<OwnedFd>, dir: String) -> Self {
+    pub fn start(first: Connections, dir: String) -> Self {
         let shared = Arc::new(Shared {
             stop: Arc::new(AtomicBool::new(false)),
+            let_go: AtomicBool::new(false),
             state: AtomicU8::new(State::Opening as u8),
             detail: Mutex::new(String::new()),
+            next: Mutex::new(Some(first)),
+            changed: Condvar::new(),
         });
         // The settings, projects and presets live under this folder: Android gives the app no HOME.
         // Set here, before any thread of ours reads it.
         std::env::set_var("XDG_CONFIG_HOME", dir);
         let of_thread = shared.clone();
-        let thread = std::thread::Builder::new().name("octachrome".into()).spawn(move || {
-            let end = fd.map_err(|e| format!("USB connection: {e}")).and_then(|fd| play(fd, audio, &of_thread));
-            // The other threads of the session end with it, also after an error.
-            of_thread.stop.store(true, Relaxed);
-            if let Err(e) = end {
-                of_thread.set(State::Failed, e);
-            }
-        });
+        let thread = std::thread::Builder::new()
+            .name("octachrome".into())
+            .spawn(move || {
+                let end = play(&of_thread);
+                // The other threads of the session end with it, also after an error.
+                of_thread.stop.store(true, Relaxed);
+                if let Err(e) = end {
+                    of_thread.set(State::Failed, e);
+                }
+            });
         if let Err(e) = &thread {
             shared.set(State::Failed, format!("starting: {e}"));
         }
-        Self { shared, thread: thread.ok() }
+        Self {
+            shared,
+            thread: thread.ok(),
+        }
+    }
+
+    /// The MK3 is back: go on with it. False if this session is over and a new one is needed.
+    pub fn attach(&self, mk3: Connections) -> bool {
+        if self.shared.stop.load(Relaxed) {
+            return false;
+        }
+        self.release();
+        self.shared.set(State::Opening, String::new());
+        *self.shared.next.lock().unwrap_or_else(|e| e.into_inner()) = Some(mk3);
+        self.shared.changed.notify_all();
+        true
+    }
+
+    /// Let go of the MK3 and keep what is being played. Returns when it is done.
+    pub fn release(&self) {
+        let mut next = self.shared.next.lock().unwrap_or_else(|e| e.into_inner());
+        if next.take().is_some() {
+            // It had not been opened yet.
+            self.shared.state.store(State::Waiting as u8, Relaxed);
+        }
+        self.shared.let_go.store(true, Relaxed);
+        let holds = |s: u8| s == State::Playing as u8 || s == State::Opening as u8;
+        // It takes a frame and the time to paint the screens black.
+        let until = Instant::now() + Duration::from_secs(2);
+        while holds(self.state()) && Instant::now() < until {
+            let left = until.saturating_duration_since(Instant::now());
+            next = self
+                .shared
+                .changed
+                .wait_timeout(next, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
     }
 
     pub fn state(&self) -> u8 {
@@ -72,16 +146,56 @@ impl Session {
     }
 
     pub fn detail(&self) -> String {
-        self.shared.detail.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.shared
+            .detail
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        self.shared.stop.store(true, Relaxed);
+        {
+            let _next = self.shared.next.lock().unwrap_or_else(|e| e.into_inner());
+            self.shared.stop.store(true, Relaxed);
+            self.shared.changed.notify_all();
+        }
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+/// The place of the MK3 in the app: empty while it is unplugged. The old one has to be gone before the new one is
+/// opened, because it holds the interfaces.
+struct Seat(Option<Mk3Surface>);
+
+impl Seat {
+    fn mk3(&mut self) -> HwResult<&mut Mk3Surface> {
+        self.0
+            .as_mut()
+            .ok_or_else(|| HwError("the MK3 is not there".into()))
+    }
+}
+
+impl ControlSurface for Seat {
+    fn name(&self) -> &str {
+        self.0.as_ref().map_or("no MK3", |s| s.name())
+    }
+    fn poll(&mut self, out: &mut Vec<ControlEvent>) -> HwResult<()> {
+        self.mk3()?.poll(out)
+    }
+    fn write_leds(&mut self, leds: &LedFrame) -> HwResult<()> {
+        self.mk3()?.write_leds(leds)
+    }
+    fn write_screen(
+        &mut self,
+        screen: Screen,
+        fb: &FrameBuffer480x272,
+        rects: &[Rect],
+    ) -> HwResult<()> {
+        self.mk3()?.write_screen(screen, fb, rects)
     }
 }
 
@@ -89,28 +203,24 @@ const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 /// How often the measurements are said.
 const REPORT: Duration = Duration::from_secs(5);
 
-fn play(fd: OwnedFd, audio: io::Result<OwnedFd>, shared: &Arc<Shared>) -> Result<(), String> {
+fn play(shared: &Arc<Shared>) -> Result<(), String> {
     // Before anything else: the threads started from here (the screens') are born with it.
     log::line(&format!("frames: {}", cpu::hurry(cpu::DISPLAY)));
-    let (surface, screens) = Mk3Surface::open_fd(fd).map_err(|e| e.to_string())?;
-    if let Some(e) = screens {
-        return Err(e.to_string());
-    }
-    log::line(surface.power_note());
 
     let (engine, mut handle, midi_rx) = demo::start_rig();
     let sync = handle.take_midi_sync();
-    let (_midi, _link) = midi::spawn_linked(midi_rx, sync, Box::new(midi::NullPort), shared.stop.clone());
-    let mut sound = Sound::start(engine, audio, shared.stop.clone())?;
+    let (_midi, _link) =
+        midi::spawn_linked(midi_rx, sync, Box::new(midi::NullPort), shared.stop.clone());
+    let mut sound = Sound::start(engine, shared.stop.clone())?;
 
-    let mut app = App::new(surface, handle);
+    let mut app = App::new(Seat(None), handle);
     if let Some(path) = settings::default_path() {
         app.ctl.settings = settings::Settings::load(&path);
         octachrome_gfx::set_theme(app.ctl.settings.theme);
         app.settings_path = Some(path);
     }
-    app.handle.send(EngineCommand::MidiClock(app.ctl.settings.midi_clock));
-    app.ctl.ui.settings.supply = app.surface.power_note().to_string();
+    app.handle
+        .send(EngineCommand::MidiClock(app.ctl.settings.midi_clock));
     app.ctl.projects_dir = projectfile::default_dir();
     app.ctl.samples_dir = octachrome_cartridges::sampler::default_dir();
     app.ctl.watch_samples();
@@ -118,36 +228,72 @@ fn play(fd: OwnedFd, audio: io::Result<OwnedFd>, shared: &Arc<Shared>) -> Result
     app.ctl.instruments_dir = controller::default_instruments_dir();
     app.ctl.look_at_instruments();
 
-    shared.set(State::Playing, "playing".into());
-    let result = frames(&mut app, &mut sound, shared);
-    shared.stop.store(true, Relaxed);
-    if result.is_ok() {
-        let _ = app.shutdown();
-        // The screens have a thread of their own: give it time to paint them black.
-        std::thread::sleep(Duration::from_millis(150));
+    let start = Instant::now();
+    while let Some(mk3) = shared.wait_for_mk3() {
+        let end = open(mk3.controls).and_then(|surface| {
+            app.ctl.ui.settings.supply = surface.power_note().to_string();
+            log::line(surface.power_note());
+            app.surface = Seat(Some(surface));
+            app.invalidate();
+            sound.attach(mk3.audio);
+            shared.set(State::Playing, "playing".into());
+            frames(&mut app, &mut sound, shared, start)
+        });
+        sound.detach();
+        if end.is_ok() {
+            let _ = app.shutdown();
+            // The screens have a thread of their own: give it time to paint them black.
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        app.surface = Seat(None);
+        match end {
+            Ok(()) => shared.set(State::Waiting, "waiting for the MK3".into()),
+            Err(e) => shared.set(State::Failed, e),
+        }
     }
-    result
+    Ok(())
 }
 
-/// Sixty frames a second until the app stops it or the MK3 goes away.
-fn frames(app: &mut App<Mk3Surface>, sound: &mut Sound, shared: &Shared) -> Result<(), String> {
-    let start = Instant::now();
-    let mut next = start;
+fn open(fd: io::Result<OwnedFd>) -> Result<Mk3Surface, String> {
+    let fd = fd.map_err(|e| format!("USB connection: {e}"))?;
+    let (surface, screens) = Mk3Surface::open_fd(fd).map_err(|e| e.to_string())?;
+    screens.map_or(Ok(surface), |e| Err(e.to_string()))
+}
+
+/// Sixty frames a second until the app lets go of the MK3 (`Ok`) or it goes away. `start` is the session's: the clock of
+/// the frames does not go back when the MK3 changes.
+fn frames(
+    app: &mut App<Seat>,
+    sound: &mut Sound,
+    shared: &Shared,
+    start: Instant,
+) -> Result<(), String> {
+    let mut next = Instant::now();
     let mut lit = None;
-    let (mut count, mut busy, mut worst, mut events, mut since) = (0u32, Duration::ZERO, Duration::ZERO, 0usize, start);
-    while !shared.stop.load(Relaxed) {
+    let (mut count, mut busy, mut worst, mut events, mut since) =
+        (0u32, Duration::ZERO, Duration::ZERO, 0usize, next);
+    while !shared.stop.load(Relaxed) && !shared.let_go.load(Relaxed) {
         // The light of the theme, again whenever the player changes it.
-        let want = (octachrome_gfx::theme_id(), app.ctl.settings.screen, app.ctl.settings.pads);
+        let want = (
+            octachrome_gfx::theme_id(),
+            app.ctl.settings.screen,
+            app.ctl.settings.pads,
+        );
         if lit != Some(want) {
             let look = settings::effective_light(octachrome_gfx::theme().light, want.1, want.2);
-            app.surface.set_look(look).map_err(|e| e.to_string())?;
+            app.surface
+                .mk3()
+                .and_then(|s| s.set_look(look))
+                .map_err(|e| e.to_string())?;
             lit = Some(want);
         }
         // Nothing to choose yet in SETTINGS: the sound always goes to the MK3, and MIDI is step 6.
         app.ctl.requests.clear();
 
         let began = Instant::now();
-        let stats = app.frame(start.elapsed().as_millis() as u64).map_err(|e| e.to_string())?;
+        let stats = app
+            .frame(start.elapsed().as_millis() as u64)
+            .map_err(|e| e.to_string())?;
         let took = began.elapsed();
         count += 1;
         busy += took;
@@ -168,7 +314,8 @@ fn frames(app: &mut App<Mk3Surface>, sound: &mut Sound, shared: &Shared) -> Resu
                 line = format!("no sound: {e}\n{line}");
             }
             shared.set(State::Playing, line);
-            (count, busy, worst, events, since) = (0, Duration::ZERO, Duration::ZERO, 0, Instant::now());
+            (count, busy, worst, events, since) =
+                (0, Duration::ZERO, Duration::ZERO, 0, Instant::now());
         }
 
         next += FRAME;

@@ -4,5 +4,5 @@
   "repo_url": "https://github.com/jsrxar77/octachrome",
   "name": "Octachrome",
   "tagline": "A groovebox you play with a Maschine MK3",
-  "description": "Octachrome is a standalone groovebox in Rust for the Raspberry Pi, played with a Native Instruments Maschine MK3: polymetric steps, a chord Brain, eight instruments, a sampler, and every screen and light of the MK3."
+  "description": "Octachrome is a standalone groovebox in Rust for the Raspberry Pi, the Mac and Android, played with a Native Instruments Maschine MK3: polymetric steps, a chord Brain, eight instruments, a sampler, and every screen and light of the MK3."
 }

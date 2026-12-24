@@ -49,6 +49,7 @@ class MainActivity : Activity() {
                 Native.OPENING -> R.string.opening
                 Native.PLAYING -> R.string.playing
                 Native.FAILED -> R.string.failed
+                Native.WAITING -> if (message == R.string.allow || message == R.string.denied) message else R.string.waiting
                 else -> message
             }
             state.setText(now)
@@ -109,10 +110,8 @@ class MainActivity : Activity() {
             return
         }
         message = R.string.failed // what is left on the screen if it cannot even start
-        PlayService.start(this, device)
+        PlayService.start(this)
     }
-
-    private fun UsbDevice.isMk3() = vendorId == 0x17cc && productId == 0x1600
 
     private companion object {
         const val PERMISSION = "app.octachrome.USB_PERMISSION"

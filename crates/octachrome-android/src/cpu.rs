@@ -16,8 +16,16 @@ pub fn hurry(nice: i32) -> String {
     let urgent = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, nice) } == 0;
     format!(
         "cores {}, priority {}",
-        if pinned { format!("{:?}", fast_cores()) } else { "any".into() },
-        if urgent { nice.to_string() } else { "normal".into() }
+        if pinned {
+            format!("{:?}", fast_cores())
+        } else {
+            "any".into()
+        },
+        if urgent {
+            nice.to_string()
+        } else {
+            "normal".into()
+        }
     )
 }
 
@@ -41,9 +49,19 @@ fn fast_cores() -> &'static [usize] {
 
 fn find_fast_cores() -> Vec<usize> {
     let capacity = |c: usize| -> Option<u32> {
-        read_to_string(format!("/sys/devices/system/cpu/cpu{c}/cpu_capacity")).ok()?.trim().parse().ok()
+        read_to_string(format!("/sys/devices/system/cpu/cpu{c}/cpu_capacity"))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
     };
     let cores: Vec<(usize, u32)> = (0..64).map_while(|c| Some((c, capacity(c)?))).collect();
-    let Some(slowest) = cores.iter().map(|c| c.1).min() else { return Vec::new() };
-    cores.into_iter().filter(|c| c.1 > slowest).map(|c| c.0).collect()
+    let Some(slowest) = cores.iter().map(|c| c.1).min() else {
+        return Vec::new();
+    };
+    cores
+        .into_iter()
+        .filter(|c| c.1 > slowest)
+        .map(|c| c.0)
+        .collect()
 }

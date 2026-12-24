@@ -15,7 +15,7 @@
   <b><a href="CHANGELOG.md">Changelog</a></b>
 </p>
 
-A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and tested on **macOS Apple Silicon**) that uses a **Native Instruments Maschine MK3** as its only control surface: pads, knobs, Smart Strip, LEDs and the two 480×272 screens. No computer in the loop once it runs, and no hardware needed to try it: there is a simulator, a test bench and an interactive twin that runs in a browser.
+A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and tested on **macOS Apple Silicon**) and for **Android** that uses a **Native Instruments Maschine MK3** as its only control surface: pads, knobs, Smart Strip, LEDs and the two 480×272 screens. No computer in the loop once it runs, and no hardware needed to try it: there is a simulator, a test bench and an interactive twin that runs in a browser.
 
 > **Collaborators are welcome.** Octachrome is free and open source, a gift to whoever wants to use it, and anyone who wants to help it go on, or to extend it with their own instruments, songs or ideas, is invited: see [Contributing](#contributing).
 
@@ -35,6 +35,8 @@ A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and teste
 ## Get it and try it
 
 ### Install
+
+**Ready to run (alpha):** the [releases](https://github.com/jsrxar77/octachrome/releases) carry an `.apk` for Android, a `.dmg` for Macs with Apple Silicon and a package for the Raspberry Pi 4 and the 5. What to do with each is in the [manual](https://jsrxar77.github.io/octachrome/manual.html#unit). From the source:
 
 One command, in a terminal, on macOS (Apple Silicon or Intel) or Linux (Debian, Ubuntu, Raspberry Pi OS, Fedora):
 
@@ -195,13 +197,17 @@ To add an instrument: a new crate or module that implements `InstrumentCartridge
 * The protocol is our own implementation. **No code from Encdr, autotel or Deckard was used**: they are GPL and depending on them would force Octachrome to be GPL too. Protocol facts have no copyright; code does.
 * All parsing and encoding are pure functions with tests (pads and their ordering quirks, knobs that wrap around, the free-running counter of analog field 0, the screen transfer format with a reference reader).
 
+### Android
+
+An Android device (13 or newer, 64-bit ARM) can be the brain: it powers the MK3 and stays asleep, and everything is played, seen and heard on the MK3. The app is in `android/` and `crates/octachrome-android`, with a USB driver of its own that follows the MK3's clock and no GPL code. Tried on an AYN Thor: ten minutes of music with the device asleep and not one gap. MIDI, recording from the input and copying files in are not there yet. How to use it: [the manual](https://jsrxar77.github.io/octachrome/manual.html#android). How to build it: [docs/architecture.md §11](docs/architecture.md).
+
 ### Raspberry Pi
 
 * `scripts/build-pi.sh [pi@host]`: cross-compilation with `cross` for `aarch64-unknown-linux-gnu` and, if given a host, installs and restarts.
 * `deploy/pi-setup.sh`: creates the `octachrome` user, installs the udev rules, the real-time limits and the `performance` governor, boots to the console without a desktop and enables `deploy/octachrome.service`.
 * `deploy/octachrome.service`: direct start, automatic restart, a 64-frame buffer (`OCTACHROME_BUFFER`), `LimitRTPRIO`, affinity to cores 1–3.
 * On the Pi it can be compiled natively with `cargo build --release` (`libasound2-dev` is needed).
-* **Without compiling:** each [release](https://github.com/jsrxar77/octachrome/releases) carries `octachrome-linux-aarch64-pi5.tar.gz` (with its `.sha256`). On a 64-bit Raspberry Pi OS: `tar xzf octachrome-linux-aarch64-pi5.tar.gz && sudo bash pi-setup.sh .`. That binary is built for the **Pi 5** (Cortex-A76); on a Pi 4 build it yourself with `RUSTFLAGS="-C target-cpu=cortex-a72" cargo build --release`. The macOS release (`octachrome-macos-arm64`) is for Apple Silicon.
+* **Without compiling:** each [release](https://github.com/jsrxar77/octachrome/releases) carries `octachrome-linux-aarch64-pi5.tar.gz` and, from v0.1.1-alpha, `octachrome-linux-aarch64-pi4.tar.gz` (each with its `.sha256`). On a 64-bit Raspberry Pi OS: `tar xzf octachrome-linux-aarch64-pi5.tar.gz && sudo bash pi-setup.sh .`. That binary is built for the **Pi 5** (Cortex-A76); the Pi 4 needs its own (Cortex-A72). The macOS release (`octachrome-macos-arm64`) is for Apple Silicon.
 
 ## Controls
 

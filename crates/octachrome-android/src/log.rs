@@ -10,7 +10,9 @@ extern "C" {
 const INFO: c_int = 4;
 
 pub fn line(text: &str) {
-    let Ok(text) = CString::new(text.replace('\0', " ")) else { return };
+    let Ok(text) = CString::new(text.replace('\0', " ")) else {
+        return;
+    };
     // SAFETY: both strings end in a zero and outlive the call.
     unsafe { __android_log_write(INFO, c"octachrome".as_ptr(), text.as_ptr()) };
 }
