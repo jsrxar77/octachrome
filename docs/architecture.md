@@ -4,7 +4,7 @@ How the system is divided and how everything goes in and out. Read this first, t
 
 ## What Octachrome is
 
-A standalone groovebox in Rust. It runs on a **Raspberry Pi 4/5** and is developed on **macOS Apple Silicon**. The only control is a **Native Instruments Maschine MK3**: pads, 8 knobs, Smart Strip, LEDs and two 480×272 screens. The product owner is **Javi**, who writes in Rioplatense Spanish; answer in that language.
+A standalone groovebox in Rust. It is made for a **Raspberry Pi 4/5** (not tried on one yet), is developed and played on **macOS Apple Silicon**, and runs on **Android** (tried on an AYN Thor). The only control is a **Native Instruments Maschine MK3**: pads, 8 knobs, Smart Strip, LEDs and two 480×272 screens. The product owner is **Javi**, who writes in Rioplatense Spanish; answer in that language.
 
 The model is Teenage Engineering's OP-XY: a sequencer with polymeter, *Step Components*, a harmony track (*Brain*) and *Punch-in FX*. The centre is something else: **instruments are the product**. The sequencer and the buttons stay small and fixed; what grows is the collection of instruments ("cartridges"), each with few knobs and a drawing that explains the sound.
 
