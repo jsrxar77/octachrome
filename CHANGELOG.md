@@ -7,7 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
-- A first Android app (`android/`): the device is the brain and everything is played on the MK3, with its screens, LEDs and pads. No sound yet. Tried on an AYN Thor.
+- A first Android app (`android/`): the device is the brain and everything is played on the MK3, with its screens, LEDs, pads and sound, also with the device asleep. Tried on an AYN Thor.
 
 ### Changed
 - The eight styles have colour and not only space: their tracks had almost nothing but reverb and delay. Now a slow phaser turns the electric piano of house, the arpeggio of trance and the cloud of ambient; drive dirties the acid of techno, the reese of dnb and the log drum of amapiano; crush ages the cut voice of garage and the kit of lo-fi. Each track keeps its level, and the melodic ones keep their echo or their room from the shared sends.

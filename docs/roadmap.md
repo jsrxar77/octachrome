@@ -2,7 +2,7 @@
 
 It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
-Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, of which only steps 1 to 3 of phase 13 are done, and phase 15, which has not been started. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, of which only steps 1 to 4 of phase 13 are done, and phase 15, which has not been started. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
 
 ## Done
 
@@ -75,8 +75,10 @@ Checked with another app, not with Octachrome:
 
 Checked on an AYN Thor (Android 13, QCS8550):
 
-- **Octachrome plays the MK3 from the Thor, without sound (2026-12-23, F-H09).** Javi reports that all of it works: screens, LEDs and controls. The log covers 6 min 10 s with no error and no reset, until the cable was pulled, which the app noticed.
-- **It is slower than it should be.** Most of the time it drew 36 frames a second and not 60 (27.7 ms a frame), with stretches at 60 (12.4 ms). The engine took 34 to 69 % of real time, 48 % on average (averages of a second, read every five), before any audio is sent. Probable cause, not checked: Android keeps both threads on the slow cores of the processor, because nothing tells it that they are urgent.
+- **Octachrome plays the MK3 from the Thor, without sound (2026-12-23, F-H09).** Javi reports that all of it works: screens, LEDs and controls. It drew 36 to 60 frames a second, for the cause given below. The log covers 6 min 10 s with no error and no reset, until the cable was pulled, which the app noticed.
+- **The sound of the MK3 from the Thor, clean for ten minutes (2026-12-23, F-A52).** Factory pieces, with the Thor asleep, 22:03 to 22:13: no gap, no lost packet, no block late, 60 frames a second. The engine took 21 % of real time on average (27 % at most) and its worst block 15 % of the time it had. The MK3's clock asked for 47,995 frames a second. Javi reports that it sounds right.
+- **It has to be a foreground service on the fast cores.** The first trial with sound was slow and crackling: the Thor was asleep, so Android kept the app in its background group, which is cores 0 to 2, the slow ones, where the engine needed all of the time. The simulator, sound and screens, 8 s in one thread: 12.7 s on a slow core, 2.3 s on a middle one, 1.4 s on the fastest.
+- **Power, with the MK3 on it and the Thor asleep:** 0.88 to 0.98 A from the battery (about 3.9 W, three readings), so about six hours from full by calculation, not by a trial; 80 % to 79 % in the ten minutes, 30 °C, no thermal warning. The Thor reads 0.29 A on its USB port. Memory 48 MB. Of one core, the screens took 41 %, the engine 11 % and the USB audio 11 %.
 
 Not yet checked:
 
@@ -140,7 +142,7 @@ All the buttons of the unit work: nothing is left of this phase.
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
-## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 to 3 of 7 done 2026-12-23)
+## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 to 4 of 7 done 2026-12-23)
 
 Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
 
@@ -157,10 +159,10 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 | 1 | Try Open MK3 on the Thor with the MK3 | Ten minutes with the screens off, ten with the lid closed, and the cable pulled and plugged again. Done 2026-12-23: the three went well (*Hardware status*) | ✓ |
 | 2 | Decide the licence | Decided by Javi on 2026-12-23: an Android layer of our own, with no GPL code ([architecture.md §10](architecture.md)) | ✓ |
 | 3 | The smallest app: both screens at brightness 50, the LEDs and the pads. No sound | On the Thor, both screens draw, the LEDs light and a pad answers. Done 2026-12-23 (`android/`, `crates/octachrome-android`, F-H09; *Hardware status*) | ✓ |
-| 4 | Sound: `Engine::render` at 48 kHz feeds the MK3 through a USB stream that follows its clock ([architecture.md §13](architecture.md)). The hard step: `nusb` 0.1.14 offers no isochronous transfers, so this part is written by us. First, the engine and the frames have to run fast enough on the Thor: *Hardware status* | A factory piece plays ten minutes on the Thor with no pops | ○ |
-| 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome | ○ |
+| 4 | Sound: `Engine::render` at 48 kHz feeds the MK3 through a USB stream of our own that follows its clock ([architecture.md §13](architecture.md)) | A factory piece plays ten minutes on the Thor with no pops. Done 2026-12-23 (F-A51, F-A52; *Hardware status*) | ✓ |
+| 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome. The service is done (`PlayService.kt`) and plays with the Thor asleep; coming back after the cable is pulled is not tried | ◐ |
 | 6 | The rest: the settings and projects folder (today from `HOME`) and MIDI (today ALSA and CoreMIDI) | A project saved on the Thor opens after closing the app, and MIDI goes in and out | ○ |
-| 7 | Measure on the Thor: processor load, the current it gives the MK3, brightness and battery | The numbers are in *Hardware status* | ○ |
+| 7 | Measure on the Thor: processor load, the current it gives the MK3, brightness and battery | The numbers are in *Hardware status*. Missing: a brighter screen than 50, and a whole battery | ◐ |
 
 If the sound of step 4 does not work well on the Thor, Javi can go back to the other option of step 2 (a separate GPL-3.0 repository with the audio driver of Open MK3); step 3 is of use either way.
 

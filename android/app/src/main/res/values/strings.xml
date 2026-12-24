@@ -5,6 +5,6 @@
     <string name="allow">Allow Octachrome to use the MK3</string>
     <string name="denied">Without the permission Octachrome cannot use the MK3. Unplug it and plug it in again.</string>
     <string name="opening">Opening the MK3…</string>
-    <string name="playing">Play on the MK3\nNo sound yet</string>
+    <string name="playing">Play on the MK3</string>
     <string name="failed">The MK3 stopped answering. Unplug it and plug it in again.</string>
 </resources>

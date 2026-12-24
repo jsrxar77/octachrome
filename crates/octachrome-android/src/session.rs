@@ -1,14 +1,14 @@
 //! One MK3, from the moment it is opened until it is unplugged or the app lets go of it.
 
-use crate::log;
+use crate::{cpu, log, sound::Sound};
 use octachrome::{controller, demo, midi, projectfile, settings, App};
-use octachrome_engine::{Engine, EngineCommand};
+use octachrome_engine::EngineCommand;
 use octachrome_hw::mk3::Mk3Surface;
 use std::{
     io,
     os::fd::OwnedFd,
     sync::{
-        atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU8, Ordering::Relaxed},
         Arc, Mutex,
     },
     thread::JoinHandle,
@@ -26,8 +26,6 @@ struct Shared {
     stop: Arc<AtomicBool>,
     state: AtomicU8,
     detail: Mutex<String>,
-    /// Share of real time the engine takes, in thousandths.
-    load: AtomicU32,
 }
 
 impl Shared {
@@ -44,19 +42,19 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn start(fd: io::Result<OwnedFd>, dir: String) -> Self {
+    /// `audio` is a second connection to the same MK3 (see `usb_audio.rs`).
+    pub fn start(fd: io::Result<OwnedFd>, audio: io::Result<OwnedFd>, dir: String) -> Self {
         let shared = Arc::new(Shared {
             stop: Arc::new(AtomicBool::new(false)),
             state: AtomicU8::new(State::Opening as u8),
             detail: Mutex::new(String::new()),
-            load: AtomicU32::new(0),
         });
         // The settings, projects and presets live under this folder: Android gives the app no HOME.
         // Set here, before any thread of ours reads it.
         std::env::set_var("XDG_CONFIG_HOME", dir);
         let of_thread = shared.clone();
         let thread = std::thread::Builder::new().name("octachrome".into()).spawn(move || {
-            let end = fd.map_err(|e| format!("USB connection: {e}")).and_then(|fd| play(fd, &of_thread));
+            let end = fd.map_err(|e| format!("USB connection: {e}")).and_then(|fd| play(fd, audio, &of_thread));
             // The other threads of the session end with it, also after an error.
             of_thread.stop.store(true, Relaxed);
             if let Err(e) = end {
@@ -91,7 +89,9 @@ const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 /// How often the measurements are said.
 const REPORT: Duration = Duration::from_secs(5);
 
-fn play(fd: OwnedFd, shared: &Arc<Shared>) -> Result<(), String> {
+fn play(fd: OwnedFd, audio: io::Result<OwnedFd>, shared: &Arc<Shared>) -> Result<(), String> {
+    // Before anything else: the threads started from here (the screens') are born with it.
+    log::line(&format!("frames: {}", cpu::hurry(cpu::DISPLAY)));
     let (surface, screens) = Mk3Surface::open_fd(fd).map_err(|e| e.to_string())?;
     if let Some(e) = screens {
         return Err(e.to_string());
@@ -101,13 +101,7 @@ fn play(fd: OwnedFd, shared: &Arc<Shared>) -> Result<(), String> {
     let (engine, mut handle, midi_rx) = demo::start_rig();
     let sync = handle.take_midi_sync();
     let (_midi, _link) = midi::spawn_linked(midi_rx, sync, Box::new(midi::NullPort), shared.stop.clone());
-    let clock = {
-        let shared = shared.clone();
-        std::thread::Builder::new()
-            .name("silent-clock".into())
-            .spawn(move || silent_clock(engine, &shared))
-            .map_err(|e| format!("starting the clock: {e}"))?
-    };
+    let mut sound = Sound::start(engine, audio, shared.stop.clone())?;
 
     let mut app = App::new(surface, handle);
     if let Some(path) = settings::default_path() {
@@ -125,19 +119,18 @@ fn play(fd: OwnedFd, shared: &Arc<Shared>) -> Result<(), String> {
     app.ctl.look_at_instruments();
 
     shared.set(State::Playing, "playing".into());
-    let result = frames(&mut app, shared);
+    let result = frames(&mut app, &mut sound, shared);
     shared.stop.store(true, Relaxed);
     if result.is_ok() {
         let _ = app.shutdown();
         // The screens have a thread of their own: give it time to paint them black.
         std::thread::sleep(Duration::from_millis(150));
     }
-    let _ = clock.join();
     result
 }
 
 /// Sixty frames a second until the app stops it or the MK3 goes away.
-fn frames(app: &mut App<Mk3Surface>, shared: &Shared) -> Result<(), String> {
+fn frames(app: &mut App<Mk3Surface>, sound: &mut Sound, shared: &Shared) -> Result<(), String> {
     let start = Instant::now();
     let mut next = start;
     let mut lit = None;
@@ -150,7 +143,7 @@ fn frames(app: &mut App<Mk3Surface>, shared: &Shared) -> Result<(), String> {
             app.surface.set_look(look).map_err(|e| e.to_string())?;
             lit = Some(want);
         }
-        // Nothing to choose yet in SETTINGS: no audio or MIDI devices (steps 4 and 6).
+        // Nothing to choose yet in SETTINGS: the sound always goes to the MK3, and MIDI is step 6.
         app.ctl.requests.clear();
 
         let began = Instant::now();
@@ -160,14 +153,20 @@ fn frames(app: &mut App<Mk3Surface>, shared: &Shared) -> Result<(), String> {
         busy += took;
         worst = worst.max(took);
         events += stats.events;
+        if count % 60 == 0 {
+            cpu::stay_fast();
+        }
         if since.elapsed() >= REPORT {
-            let line = format!(
-                "{:.0} fps, frame {:.1} ms (worst {:.1}), engine {:.0} %, {events} events",
+            let mut line = format!(
+                "{:.0} fps, frame {:.1} ms (worst {:.1}), {events} events, {}",
                 count as f32 / since.elapsed().as_secs_f32(),
                 busy.as_secs_f32() * 1000.0 / count as f32,
                 worst.as_secs_f32() * 1000.0,
-                shared.load.load(Relaxed) as f32 / 10.0,
+                sound.report(),
             );
+            if let Some(e) = sound.error() {
+                line = format!("no sound: {e}\n{line}");
+            }
             shared.set(State::Playing, line);
             (count, busy, worst, events, since) = (0, Duration::ZERO, Duration::ZERO, 0, Instant::now());
         }
@@ -179,33 +178,4 @@ fn frames(app: &mut App<Mk3Surface>, shared: &Shared) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// Runs the engine at its real pace and throws the audio away.
-fn silent_clock(mut engine: Engine, shared: &Shared) {
-    const BLOCK: usize = 128;
-    let rate = octachrome_cartridge::SAMPLE_RATE as f64;
-    let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
-    let mut start = Instant::now();
-    let (mut done, mut busy) = (0u64, Duration::ZERO);
-    while !shared.stop.load(Relaxed) {
-        let due = (start.elapsed().as_secs_f64() * rate) as u64;
-        // After a long stop (the device slept) go on from now.
-        if due > done + rate as u64 {
-            (start, done, busy) = (Instant::now(), 0, Duration::ZERO);
-            continue;
-        }
-        while done + BLOCK as u64 <= due {
-            let began = Instant::now();
-            engine.render(&mut l, &mut r);
-            busy += began.elapsed();
-            done += BLOCK as u64;
-        }
-        if done >= rate as u64 {
-            shared.load.store((busy.as_secs_f64() / (done as f64 / rate) * 1000.0) as u32, Relaxed);
-            start += Duration::from_secs_f64(done as f64 / rate);
-            (done, busy) = (0, Duration::ZERO);
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
 }

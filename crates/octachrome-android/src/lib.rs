@@ -1,12 +1,11 @@
 //! Octachrome on Android. The app (`android/`) asks for the USB permission, opens the MK3 and
-//! hands its file descriptor over; everything else (screens, LEDs, pads) happens here.
-//!
-//! No sound yet (docs/roadmap.md, phase 13, step 4): a thread runs the engine at its real pace and
-//! throws the audio away, because the sequencer's clock lives in `Engine::render`.
+//! hands its file descriptor over; everything else (screens, LEDs, pads, sound) happens here.
 #![cfg(target_os = "android")]
 
+mod cpu;
 mod log;
 mod session;
+mod sound;
 
 use jni::{
     objects::{JClass, JString},
@@ -25,17 +24,17 @@ fn session() -> MutexGuard<'static, Option<Session>> {
     SESSION.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Play on the MK3 behind `fd`, a connection of `UsbManager.openDevice`. The descriptor is
-/// duplicated: the app closes its own. `dir` is the app's private folder, for the settings.
+/// Play on the MK3 behind `fd` and `audio`, two connections of `UsbManager.openDevice`: the sound needs one of
+/// its own. The descriptors are duplicated: the app closes its own. `dir` is the app's private folder, for the settings.
 #[no_mangle]
-pub extern "system" fn Java_app_octachrome_Native_start(mut env: JNIEnv, _: JClass, fd: jint, dir: JString) {
+pub extern "system" fn Java_app_octachrome_Native_start(mut env: JNIEnv, _: JClass, fd: jint, audio: jint, dir: JString) {
     let mut current = session();
     // The old session lets go of the interfaces before the new one claims them.
     drop(current.take());
     let dir: String = env.get_string(&dir).map(Into::into).unwrap_or_default();
-    // SAFETY: the app keeps its connection open during this call.
-    let own = unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned();
-    *current = Some(Session::start(own, dir));
+    // SAFETY: the app keeps its connections open during this call.
+    let own = |fd| unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned();
+    *current = Some(Session::start(own(fd), own(audio), dir));
 }
 
 /// Leave the MK3 dark and let go of it. Returns when it is done.

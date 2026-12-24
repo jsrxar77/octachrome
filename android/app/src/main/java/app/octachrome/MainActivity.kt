@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
-import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.os.Handler
@@ -19,7 +18,7 @@ import android.widget.TextView
 
 /**
  * Everything is played and seen on the MK3. This screen only says how it is going: it asks for the
- * permission, opens the MK3 and hands the connection to [Native].
+ * permission and starts [PlayService], which goes on without it.
  */
 class MainActivity : Activity() {
     private val usb by lazy { getSystemService(UsbManager::class.java) }
@@ -27,9 +26,7 @@ class MainActivity : Activity() {
     private lateinit var state: TextView
     private lateinit var detail: TextView
 
-    /** The MK3 in use, and the one the player said no to (it is not asked again until it is replugged). */
-    private var playing: UsbDevice? = null
-    private var connection: UsbDeviceConnection? = null
+    /** The one the player said no to (it is not asked again until it is replugged). */
     private var asked: UsbDevice? = null
     private var message = R.string.plug
 
@@ -40,7 +37,6 @@ class MainActivity : Activity() {
                 PERMISSION -> connect()
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> if (device?.isMk3() == true) {
                     asked = null
-                    release()
                     message = R.string.plug
                 }
             }
@@ -96,13 +92,12 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         unregisterReceiver(receiver)
-        release()
         super.onDestroy()
     }
 
     private fun connect() {
         val device = usb.deviceList.values.firstOrNull { it.isMk3() } ?: return
-        if (device == playing) return
+        if (device == PlayService.playing) return
         if (!usb.hasPermission(device)) {
             message = if (asked == device) R.string.denied else R.string.allow
             if (asked != device) {
@@ -113,23 +108,8 @@ class MainActivity : Activity() {
             }
             return
         }
-        release()
-        val opened = usb.openDevice(device)
-        if (opened == null) {
-            message = R.string.failed
-            return
-        }
-        playing = device
-        connection = opened
-        Native.start(opened.fileDescriptor, filesDir.path)
-    }
-
-    /** First Octachrome lets go of the MK3, then the connection is closed. */
-    private fun release() {
-        Native.stop()
-        connection?.close()
-        connection = null
-        playing = null
+        message = R.string.failed // what is left on the screen if it cannot even start
+        PlayService.start(this, device)
     }
 
     private fun UsbDevice.isMk3() = vendorId == 0x17cc && productId == 0x1600
