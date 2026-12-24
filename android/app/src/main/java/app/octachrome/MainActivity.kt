@@ -29,7 +29,7 @@ class MainActivity : Activity() {
 
     /** The MK3 in use, and the one the player said no to (it is not asked again until it is replugged). */
     private var playing: UsbDevice? = null
-    private var connection: UsbDeviceConnection? = null
+    private var connections = emptyList<UsbDeviceConnection>()
     private var asked: UsbDevice? = null
     private var message = R.string.plug
 
@@ -114,21 +114,23 @@ class MainActivity : Activity() {
             return
         }
         release()
-        val opened = usb.openDevice(device)
-        if (opened == null) {
+        // Two: one for the screens and the controls, one for the sound.
+        val opened = List(2) { usb.openDevice(device) }.filterNotNull()
+        if (opened.size < 2) {
+            opened.forEach { it.close() }
             message = R.string.failed
             return
         }
         playing = device
-        connection = opened
-        Native.start(opened.fileDescriptor, filesDir.path)
+        connections = opened
+        Native.start(opened[0].fileDescriptor, opened[1].fileDescriptor, filesDir.path)
     }
 
-    /** First Octachrome lets go of the MK3, then the connection is closed. */
+    /** First Octachrome lets go of the MK3, then the connections are closed. */
     private fun release() {
         Native.stop()
-        connection?.close()
-        connection = null
+        connections.forEach { it.close() }
+        connections = emptyList()
         playing = null
     }
 

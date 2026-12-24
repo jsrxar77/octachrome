@@ -793,12 +793,14 @@ name = "octachrome-android"
 version = "0.1.0"
 dependencies = [
  "jni",
+ "libc",
  "octachrome",
  "octachrome-cartridge",
  "octachrome-cartridges",
  "octachrome-engine",
  "octachrome-gfx",
  "octachrome-hw",
+ "rtrb",
 ]
 
 [[package]]

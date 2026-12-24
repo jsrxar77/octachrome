@@ -6,11 +6,14 @@
 
 pub mod power;
 pub mod protocol;
+pub mod uac;
 
 #[cfg(feature = "mk3")]
 mod display;
 #[cfg(feature = "mk3")]
 mod usb;
+#[cfg(all(feature = "mk3", target_os = "android"))]
+pub mod usb_audio;
 #[cfg(feature = "mk3")]
 pub use usb::{reset_usb, Mk3Surface};
 
