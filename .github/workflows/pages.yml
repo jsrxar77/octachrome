@@ -7,7 +7,7 @@ name: Guide
 on:
   push:
     branches: [main]
-    paths: [guide/**, twin/**, docs/buttons.md, scripts/build-site.py, scripts/check-site.py]
+    paths: [guide/**, twin/**, docs/buttons.md, scripts/build-site.py, scripts/translate_site.py, scripts/check-site.py]
   workflow_dispatch:
 
 permissions:

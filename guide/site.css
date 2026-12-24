@@ -5,6 +5,9 @@
 header.site{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 18px;background:color-mix(in srgb,var(--bg,#000) 82%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--faint,#454953);font:400 15px/1 Jost,system-ui,sans-serif}
 header.site a{color:var(--dim,#80858F);text-decoration:none}
 header.site a:hover,header.site a[aria-current=page]{color:var(--fg,#EEF0F5)}
+html{overflow-x:clip}
+pre{max-width:100%;overflow-x:auto}
+header.site .lang{border:1px solid var(--faint,#454953);border-radius:7px;padding:5px 9px;margin-block:-6px}
 header.site .home{display:flex;align-items:center;gap:10px;color:var(--fg,#EEF0F5);letter-spacing:.06em}
 header.site .home img{width:34px;height:auto;display:block}
 header.site nav{display:flex;gap:6px 20px;flex-wrap:wrap;justify-content:flex-end;position:static;transform:none;flex-direction:row;right:auto;top:auto}
