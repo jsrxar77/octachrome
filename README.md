@@ -86,7 +86,7 @@ On macOS, close NI's services first (`NIHardwareAgent`, `NIHostIntegrationAgent`
 OCTACHROME_BENCH_DIR=$PWD/out cargo test --release -p octachrome --test songs
 ```
 
-**Guide and manual:** `python3 scripts/build-site.py && open site/index.html` (static, no server). The same site is published with GitHub Pages: [jsrxar77.github.io/octachrome](https://jsrxar77.github.io/octachrome).
+**Guide and manual**, in English and Spanish: `python3 scripts/build-site.py && open site/index.html` (static, no server). The same site is published with GitHub Pages: [jsrxar77.github.io/octachrome](https://jsrxar77.github.io/octachrome).
 
 The interactive twin in HTML (`twin/octachrome-twin.html`) reproduces the two screens, the pads and the knobs with sound in WebAudio and opens in Safari or Chrome, even on the iPad: just open the file, no server needed.
 

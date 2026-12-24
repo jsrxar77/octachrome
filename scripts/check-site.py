@@ -6,7 +6,7 @@ does not exist; a page without a title, a description or exactly one <h1>; an im
 marker left unreplaced; a reference to a file outside the site. Warnings (exit 0): the placeholders that are still to be
 filled in before publishing (the address of the site and of the repository).
 """
-import pathlib, re, sys
+import json, pathlib, re, sys
 from html.parser import HTMLParser
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -99,6 +99,12 @@ for f, (p, text) in pages.items():
             if f'"{frag}"' not in pages[path][1] and f"'{frag}'" not in pages[path][1] and f'id="{frag}"' not in pages[path][1]:
                 errors.append(f"{name}: no #{frag} in {path.relative_to(site)}")
 
+# The Spanish pages say everything the English ones do (guide/es.json).
+language = json.loads((site / "missing-translations.json").read_text())
+errors += [f"guide/es.json: no translation of: {t[:120]}" for t in language["missing"]]
+errors += [f"guide/es.json: this English text is not in the site any more: {t[:120]}" for t in language["unused"]]
+if len(pages[site / "manual.html"][0].refs) != len(pages[site / "es/manual.html"][0].refs) or pages[site / "manual.html"][0].ids != pages[site / "es/manual.html"][0].ids:
+    errors.append("manual.html and es/manual.html do not have the same links and sections")
 for needed in ("robots.txt", "sitemap.xml", "404.html", "og.png", "brand/octachrome-mark.svg"):
     if not (site / needed).exists():
         errors.append(f"missing {needed}")
