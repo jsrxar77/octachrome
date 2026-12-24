@@ -1,8 +1,24 @@
 # Octachrome — Roadmap
 
-It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-17**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
+It comes from the [button map](buttons.md) and from [instruments.md](instruments.md): each MK3 button has an idea assigned, and this roadmap is the order in which they are built. Each step is tried first in the Twin (`twin/octachrome-twin.html`) and then in Rust. Status as of **2026-12-24**. Whether a button is built is said in [buttons.md](buttons.md), checked against the code; this roadmap follows it.
 
-Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) and phases 13 and 14, of which only steps 1 to 4 of phase 13 are done, and phase 15, which has not been started. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by area; the detail of each step is in the git history and in `CHANGELOG.md`. Phases 10 to 12 were finished by 2026-12-18; what is left is the measurements on the Pi (phase 12) phase 13 (Android), of which steps 1 to 5 of 7 are done and 6 and 7 are begun, and phases 14 and 15, which have not been started. *What comes next*, just below, puts what is left in order. Development goes on first and everything is tried on the MK3 together afterwards: unless a line says otherwise, what is done has been tested without hardware and **not yet tried on the unit** (see *Hardware status*).
+
+## What comes next
+
+Android is paused by Javi since 2026-12-24: it is published and played, and what is left of it is mostly to try. The order, when it is taken up again:
+
+| # | What | Who | Where |
+| :-- | :-- | :-- | :-- |
+| 1 | Try on the Thor, with the MK3 plugged in, what is built and not tried: saving a project and opening it after closing the app (F-F05), MIDI in and out through the MK3's sockets (F-M13), the panel with its reconnect and quit buttons (F-H11) | Javi | phase 13, step 6 |
+| 2 | Correct what those trials find, and publish the next alpha: the panel and MIDI are in `main` and **not** in `v0.1.2-alpha` | Claude, when Javi asks | phase 13, step 6 |
+| 3 | Measure a whole battery, and the screens at more than 50 | Javi and Claude | phase 13, step 7 |
+| 4 | A signing key of its own for the APK, before a stable version. The APK signed with it will not install over the alphas: they have to be uninstalled first, and that deletes the projects saved in the app | Javi decides | phase 13 |
+| 5 | The FM-1 as an instrument: step 0 of 3 | Claude, when Javi asks | phase 14 |
+| 6 | The Pi: nothing has run on one yet. Load, latency and screens on a Pi 5 and a Pi 4, and then its packages again | needs a Pi | phase 12, phase 15 |
+| 7 | What has not been tried on the MK3 from the Mac | Javi | *To try on the unit* |
+
+Not on Android, and not planned yet: recording from the MK3's input, copying the player's own samples and instruments in, and MIDI devices plugged in anywhere but the MK3's sockets.
 
 ## Done
 
@@ -150,7 +166,7 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 
 - The whole of Octachrome builds for Android with NDK 29, the C++ of `octachrome-plaits` included (2026-12-23). It runs on the AYN Thor (*Hardware status*).
 - `nusb` 0.1.14 has `Device::from_fd` for Android: it takes the connection Android opens after giving the permission. `Mk3Surface::open_fd` is built on it.
-- Load of the ten factory pieces, 60 s each, sound and both screens in one thread, on one core of a 2.3 GHz Xeon: 15 to 24 % on average, 40 % in the worst 100 ms, 74 MB of memory. Nothing has been measured on an Android device.
+- Load of the ten factory pieces, 60 s each, sound and both screens in one thread, on one core of a 2.3 GHz Xeon: 15 to 24 % on average, 40 % in the worst 100 ms, 74 MB of memory. What it takes on the Thor is in *Hardware status*.
 
 **The order**
 
@@ -166,7 +182,7 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 
 Published in the meantime (asked by Javi, 2026-12-23): `v0.1.1-alpha` and `v0.1.2-alpha`, with the APK and a DMG for the Mac. Only Mac and Android for now (Javi, 2026-12-23): the packages for the Pi are not published from 0.1.2 on. Left for a stable version: a signing key of its own for the APK.
 
-If the sound of step 4 does not work well on the Thor, Javi can go back to the other option of step 2 (a separate GPL-3.0 repository with the audio driver of Open MK3); step 3 is of use either way.
+In `main` and not published yet: MIDI on Android and the panel of the app with its two buttons (2026-12-23). They go in the next alpha.
 
 ## Phase 14 — An FM-1 as an instrument ○ (evaluated 2026-12-23, nothing built)
 
@@ -203,7 +219,8 @@ Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a develo
 
 ## To try on the unit, all together
 
-- The audio input and SAMPLING; BROWSER and the factory presets; the eight pieces; the focus of the 4D everywhere (PERFORM included, and the 4 % step of its intensity turn); ink over colour and the rings at the edges (F-D19, F-N13); the sounds of a kit chosen with the 4D (F-N14); the themes; SETTINGS (devices, reopening the audio while it plays, the brightness steps); PATTERN, SCENE and ARRANGER; the mixer by ear; MIDI in and out with real gear.
+- The audio input and SAMPLING; BROWSER and the factory presets; the ten pieces; the focus of the 4D everywhere (PERFORM included, and the 4 % step of its intensity turn); ink over colour and the rings at the edges (F-D19, F-N13); the sounds of a kit chosen with the 4D (F-N14); the themes; SETTINGS (devices, reopening the audio while it plays, the brightness steps); PATTERN, SCENE and ARRANGER; the mixer by ear; MIDI in and out with real gear.
+- On the Thor: saving and opening a project, MIDI in and out, and the panel with the MK3 plugged in (*What comes next*, 1).
 - Tune the presets and the pieces by ear, with what is heard on the unit.
 - Look at the site on a phone and a laptop.
 
@@ -211,4 +228,7 @@ Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a develo
 
 - The CI of GitHub runs again (on 2026-11-16 it did not start because of the account's billing): pull requests #97 and #98 passed it on 2026-12-06, and the RustSec audit runs every week.
 - Publishing the site: done on 2026-11-18 (the repository is public and Pages serves the site). Left: the social preview image in the repository settings (not set, checked 2026-12-17).
-- Releases and upkeep: `v0.1.0` was tagged on 2026-11-19 and `release.yml` published the macOS and Pi 5 binaries and the eight songs. Dependabot opens its pull requests: #93 (`actions/deploy-pages` 4 to 5) is open, and #99 (seven cargo updates) fails the CI because the new `nusb` changed its API (`bulk_out`), so it needs code changes before it is merged. The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.
+- Releases: `v0.1.0` (2026-11-19: macOS, Pi 5 and the eight songs), `v0.1.1-alpha` and `v0.1.2-alpha` (2026-12-23). The alpha 0.1.2 was built and published by hand from Javi's Mac, because GitHub's queue for macOS took too long.
+- Upkeep (checked 2026-12-24): no pull request of Dependabot is open. The new minor versions of `nusb`, `cpal`, `midir` and `jni` change their API, so Dependabot leaves them out and they are taken by hand. Issue #92 is open: `ttf-parser` is unmaintained (RUSTSEC-2026-0192).
+- A test that depends on how busy the machine is: `messages_leave_at_their_sample_time` (`crates/octachrome/src/midi.rs`) failed on GitHub's macOS on 2026-12-24 (four gaps of 10 ms measured 36.9 ms) and passed on the same code in the next run. Left: make it not depend on the load.
+- The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.
