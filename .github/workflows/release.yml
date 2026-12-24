@@ -1,8 +1,9 @@
 name: Release
 
 # Pushing a tag v<major>.<minor>.<patch> builds the binaries and publishes a GitHub release whose notes are the
-# matching section of CHANGELOG.md. The Linux binary is built with `cross` and, as .cargo/config.toml says,
-# for the Raspberry Pi 5 (Cortex-A76); the Pi 4 has a build of its own. A tag with a suffix (v0.1.1-alpha) is published
+# matching section of CHANGELOG.md. Only for the Mac for now: for the Raspberry Pi, add to the matrix an entry with
+# tool: cross, target: aarch64-unknown-linux-gnu and cpu: cortex-a76 (Pi 5) or cortex-a72 (Pi 4).
+# A tag with a suffix (v0.1.1-alpha) is published
 # as a pre-release. The Android app is not built here, because the key that signs it is not here: architecture.md §11.
 on:
   push:
@@ -20,16 +21,6 @@ jobs:
             name: octachrome-macos-arm64
             target: aarch64-apple-darwin
             tool: cargo
-          - os: ubuntu-latest
-            name: octachrome-linux-aarch64-pi5
-            target: aarch64-unknown-linux-gnu
-            tool: cross
-            cpu: cortex-a76
-          - os: ubuntu-latest
-            name: octachrome-linux-aarch64-pi4
-            target: aarch64-unknown-linux-gnu
-            tool: cross
-            cpu: cortex-a72
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

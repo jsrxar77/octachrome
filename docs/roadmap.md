@@ -164,7 +164,7 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 | 6 | The rest: the settings and projects folder (from `HOME` on the Mac, the app's private folder on Android) and MIDI (ALSA and CoreMIDI elsewhere, the MK3's own sockets on Android) | A project saved on the Thor opens after closing the app, and MIDI goes in and out. Both are built and neither is tried on the Thor (F-F05, F-M13) | ◐ |
 | 7 | Measure on the Thor: processor load, the current it gives the MK3, brightness and battery | The numbers are in *Hardware status*. Missing: a brighter screen than 50, and a whole battery | ◐ |
 
-Published in the meantime (asked by Javi, 2026-12-23): `v0.1.1-alpha` and `v0.1.2-alpha`, with the APK, a DMG for the Mac and a package for the Pi 4 besides the one for the Pi 5. Left for a stable version: a signing key of its own for the APK, and the packages for the Pi tried on a Pi.
+Published in the meantime (asked by Javi, 2026-12-23): `v0.1.1-alpha` and `v0.1.2-alpha`, with the APK and a DMG for the Mac. Only Mac and Android for now (Javi, 2026-12-23): the packages for the Pi are not published from 0.1.2 on. Left for a stable version: a signing key of its own for the APK.
 
 If the sound of step 4 does not work well on the Thor, Javi can go back to the other option of step 2 (a separate GPL-3.0 repository with the audio driver of Open MK3); step 3 is of use either way.
 
