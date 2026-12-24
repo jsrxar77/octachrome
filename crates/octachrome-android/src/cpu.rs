@@ -2,7 +2,7 @@
 //! that sleeps between two frames on a slow one: on the AYN Thor the engine and the screens do not fit there
 //! (docs/roadmap.md, *Hardware status*).
 
-use std::fs::read_to_string;
+use std::{fs::read_to_string, sync::OnceLock};
 
 /// Nice values, as `android.os.Process` names them.
 pub const URGENT_AUDIO: i32 = -19;
@@ -11,23 +11,35 @@ pub const DISPLAY: i32 = -8;
 
 /// Keep this thread, and those it starts, off the slowest cores, with this priority. Says what it got.
 pub fn hurry(nice: i32) -> String {
-    let fast = fast_cores();
-    // SAFETY: plain calls about the calling thread (0); `set` is a plain bitmap filled before it is read.
-    let (pinned, urgent) = unsafe {
-        let mut set: libc::cpu_set_t = std::mem::zeroed();
-        fast.iter().for_each(|&c| libc::CPU_SET(c, &mut set));
-        let pinned = !fast.is_empty() && libc::sched_setaffinity(0, size_of::<libc::cpu_set_t>(), &set) == 0;
-        (pinned, libc::setpriority(libc::PRIO_PROCESS, 0, nice) == 0)
-    };
+    let pinned = stay_fast();
+    // SAFETY: a plain call about the calling thread (0).
+    let urgent = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, nice) } == 0;
     format!(
         "cores {}, priority {}",
-        if pinned { format!("{fast:?}") } else { "any".into() },
+        if pinned { format!("{:?}", fast_cores()) } else { "any".into() },
         if urgent { nice.to_string() } else { "normal".into() }
     )
 }
 
+/// Ask for the fast cores again. Android moves the app between groups of cores, and going through the group of the
+/// slow ones loses the choice; so whoever cares repeats it every second or so.
+pub fn stay_fast() -> bool {
+    let fast = fast_cores();
+    // SAFETY: a plain call about the calling thread (0); `set` is a plain bitmap filled before it is read.
+    unsafe {
+        let mut set: libc::cpu_set_t = std::mem::zeroed();
+        fast.iter().for_each(|&c| libc::CPU_SET(c, &mut set));
+        !fast.is_empty() && libc::sched_setaffinity(0, size_of::<libc::cpu_set_t>(), &set) == 0
+    }
+}
+
 /// Every core but the slowest kind. Empty when they are all the same or the system does not say.
-fn fast_cores() -> Vec<usize> {
+fn fast_cores() -> &'static [usize] {
+    static FAST: OnceLock<Vec<usize>> = OnceLock::new();
+    FAST.get_or_init(find_fast_cores)
+}
+
+fn find_fast_cores() -> Vec<usize> {
     let capacity = |c: usize| -> Option<u32> {
         read_to_string(format!("/sys/devices/system/cpu/cpu{c}/cpu_capacity")).ok()?.trim().parse().ok()
     };

@@ -153,6 +153,9 @@ fn frames(app: &mut App<Mk3Surface>, sound: &mut Sound, shared: &Shared) -> Resu
         busy += took;
         worst = worst.max(took);
         events += stats.events;
+        if count % 60 == 0 {
+            cpu::stay_fast();
+        }
         if since.elapsed() >= REPORT {
             let mut line = format!(
                 "{:.0} fps, frame {:.1} ms (worst {:.1}), {events} events, {}",

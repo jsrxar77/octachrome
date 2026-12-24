@@ -118,8 +118,13 @@ fn feed(
     }
     let listening = Listening(listened, engine);
     let mut flowing = false;
+    let mut calls = 0u32;
     move |l, r| {
         listening.0.store(true, Relaxed);
+        calls = calls.wrapping_add(1);
+        if calls % 1000 == 0 {
+            cpu::stay_fast();
+        }
         let mut missing = 0;
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
             [*l, *r] = rx.pop().unwrap_or_else(|_| {
@@ -174,6 +179,7 @@ fn run_engine(mut engine: Engine, mut tx: rtrb::Producer<[f32; 2]>, stop: &Atomi
             // one second
             meter.load.store((busy.as_secs_f64() * 1000.0) as u32, Relaxed);
             (busy, blocks) = (Duration::ZERO, 0);
+            cpu::stay_fast();
         }
     }
 }
