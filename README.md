@@ -36,7 +36,7 @@ A standalone groovebox in Rust for the **Raspberry Pi 4/5** (developed and teste
 
 ### Install
 
-**Ready to run (alpha):** the [releases](https://github.com/jsrxar77/octachrome/releases) carry an `.apk` for Android, a `.dmg` for Macs with Apple Silicon and a package for the Raspberry Pi 4 and the 5. What to do with each is in the [manual](https://jsrxar77.github.io/octachrome/manual.html#unit). From the source:
+**Ready to run (alpha):** the [releases](https://github.com/jsrxar77/octachrome/releases) carry an `.apk` for Android and a `.dmg` for Macs with Apple Silicon. What to do with each is in the [manual](https://jsrxar77.github.io/octachrome/manual.html#unit). From the source:
 
 One command, in a terminal, on macOS (Apple Silicon or Intel) or Linux (Debian, Ubuntu, Raspberry Pi OS, Fedora):
 
@@ -207,7 +207,7 @@ An Android device (13 or newer, 64-bit ARM) can be the brain: it powers the MK3 
 * `deploy/pi-setup.sh`: creates the `octachrome` user, installs the udev rules, the real-time limits and the `performance` governor, boots to the console without a desktop and enables `deploy/octachrome.service`.
 * `deploy/octachrome.service`: direct start, automatic restart, a 64-frame buffer (`OCTACHROME_BUFFER`), `LimitRTPRIO`, affinity to cores 1–3.
 * On the Pi it can be compiled natively with `cargo build --release` (`libasound2-dev` is needed).
-* **Without compiling:** each [release](https://github.com/jsrxar77/octachrome/releases) carries `octachrome-linux-aarch64-pi5.tar.gz` and, from v0.1.1-alpha, `octachrome-linux-aarch64-pi4.tar.gz` (each with its `.sha256`). On a 64-bit Raspberry Pi OS: `tar xzf octachrome-linux-aarch64-pi5.tar.gz && sudo bash pi-setup.sh .`. That binary is built for the **Pi 5** (Cortex-A76); the Pi 4 needs its own (Cortex-A72). The macOS release (`octachrome-macos-arm64`) is for Apple Silicon.
+* There is no package to download for the Pi for now: the alphas are for the Mac and Android, and Octachrome has not been tried on a Pi yet. `scripts/build-pi.sh` and `deploy/` make and install one from the source.
 
 ## Controls
 

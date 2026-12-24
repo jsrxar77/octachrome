@@ -14,7 +14,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [0.1.2-alpha] - 2026-12-23
 
-Android stops asking each time the MK3 is plugged in. The rest is as in 0.1.1-alpha: the app for the Mac is not registered with Apple, the one for Android is signed with a development key (it installs over 0.1.1-alpha), and the packages for the Raspberry Pi have not been tried on a Pi.
+Android stops asking each time the MK3 is plugged in. The rest is as in 0.1.1-alpha: the app for the Mac is not registered with Apple, the one for Android is signed with a development key (it installs over 0.1.1-alpha). Only for the Mac and Android for now: there are no packages for the Raspberry Pi.
 
 ### Fixed
 - On Android, plugging the MK3 in again brought up a warning and a question every time. The app now asks once for the permission to record audio (the MK3 has an audio input; nothing is recorded), and with it Android offers to open Octachrome always. Pulling the cable and plugging it in again, awake and asleep, is now tried on an AYN Thor: the music goes on where it was.
