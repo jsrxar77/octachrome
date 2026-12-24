@@ -6,17 +6,17 @@ Phases 1 to 9 (2026-11 to 2026-12) are built and are summed up in *Done*, by are
 
 ## What comes next
 
-Android is paused by Javi since 2026-12-24: it is published and played, and what is left of it is mostly to try. The order, when it is taken up again:
+Android is paused by the owner since 2026-12-24: it is published and played, and what is left of it is mostly to try. The order, when it is taken up again:
 
 | # | What | Who | Where |
 | :-- | :-- | :-- | :-- |
-| 1 | Try on the Thor, with the MK3 plugged in, what is built and not tried: saving a project and opening it after closing the app (F-F05), MIDI in and out through the MK3's sockets (F-M13), the panel with its reconnect and quit buttons (F-H11) | Javi | phase 13, step 6 |
-| 2 | Correct what those trials find, and publish the next alpha: the panel and MIDI are in `main` and **not** in `v0.1.2-alpha` | Claude, when Javi asks | phase 13, step 6 |
-| 3 | Measure a whole battery, and the screens at more than 50 | Javi and Claude | phase 13, step 7 |
-| 4 | A signing key of its own for the APK, before a stable version. The APK signed with it will not install over the alphas: they have to be uninstalled first, and that deletes the projects saved in the app | Javi decides | phase 13 |
-| 5 | The FM-1 as an instrument: step 0 of 3 | Claude, when Javi asks | phase 14 |
+| 1 | Try on the Thor, with the MK3 plugged in, what is built and not tried: saving a project and opening it after closing the app (F-F05), MIDI in and out through the MK3's sockets (F-M13), the panel with its reconnect and quit buttons (F-H11) | The owner | phase 13, step 6 |
+| 2 | Correct what those trials find, and publish the next alpha: the panel and MIDI are in `main` and **not** in `v0.1.2-alpha` | Claude, when the owner asks | phase 13, step 6 |
+| 3 | Measure a whole battery, and the screens at more than 50 | The owner and Claude | phase 13, step 7 |
+| 4 | A signing key of its own for the APK, before a stable version. The APK signed with it will not install over the alphas: they have to be uninstalled first, and that deletes the projects saved in the app | The owner decides | phase 13 |
+| 5 | The FM-1 as an instrument: step 0 of 3 | Claude, when the owner asks | phase 14 |
 | 6 | The Pi: nothing has run on one yet. Load, latency and screens on a Pi 5 and a Pi 4, and then its packages again | needs a Pi | phase 12, phase 15 |
-| 7 | What has not been tried on the MK3 from the Mac | Javi | *To try on the unit* |
+| 7 | What has not been tried on the MK3 from the Mac | The owner | *To try on the unit* |
 
 Not on Android, and not planned yet: recording from the MK3's input, copying the player's own samples and instruments in, and MIDI devices plugged in anywhere but the MK3's sockets.
 
@@ -56,7 +56,7 @@ Not on Android, and not planned yet: recording from the MK3's input, copying the
 
 **Projects and pieces**
 - FILE: the ten factory projects (the eight styles, daybreak and horizon, 2026-12-19; the eight styles made again the same day with the newest instruments, a moment of their own each and a new balance, measured and not heard on the unit yet) and the player's six, saved, opened, named on the unit (SELECT + tap) and erased (ERASE + tap, twice). The unit starts empty.
-- The eight factory pieces are whole songs in current styles: house, techno, garage, dnb, trance, amapiano, ambient and lo-fi (2026-11-18, F-F08, F-F10 to F-F18), each voiced by rendering every track alone and measuring it. Javi heard techno and found it right (2026-11-18); none of the others is recorded as heard by him.
+- The eight factory pieces are whole songs in current styles: house, techno, garage, dnb, trance, amapiano, ambient and lo-fi (2026-11-18, F-F08, F-F10 to F-F18), each voiced by rendering every track alone and measuring it. The owner heard techno and found it right (2026-11-18); none of the others is recorded as heard by him.
 - What was saved under the old name OP-8 still opens (F-F19, F-F20).
 
 **Screens, lights and navigation**
@@ -87,12 +87,12 @@ Checked on a real MK3 (macOS, Apple Silicon):
 
 Checked with another app, not with Octachrome:
 
-- **An AYN Thor can drive the MK3 (2026-12-23).** Open MK3 0.76.0 on Android 13 (QCS8550), taken out of the battery saving: ten minutes with the screens of the Thor off, ten with the lid closed, and the cable pulled and plugged again. Javi reports that the three went well. Not recorded: the current the Thor gives, the brightness of the MK3's screens, the battery used and the logs of the Thor.
+- **An AYN Thor can drive the MK3 (2026-12-23).** Open MK3 0.76.0 on Android 13 (QCS8550), taken out of the battery saving: ten minutes with the screens of the Thor off, ten with the lid closed, and the cable pulled and plugged again. The owner reports that the three went well. Not recorded: the current the Thor gives, the brightness of the MK3's screens, the battery used and the logs of the Thor.
 
 Checked on an AYN Thor (Android 13, QCS8550):
 
-- **Octachrome plays the MK3 from the Thor, without sound (2026-12-23, F-H09).** Javi reports that all of it works: screens, LEDs and controls. It drew 36 to 60 frames a second, for the cause given below. The log covers 6 min 10 s with no error and no reset, until the cable was pulled, which the app noticed.
-- **The sound of the MK3 from the Thor, clean for ten minutes (2026-12-23, F-A52).** Factory pieces, with the Thor asleep, 22:03 to 22:13: no gap, no lost packet, no block late, 60 frames a second. The engine took 21 % of real time on average (27 % at most) and its worst block 15 % of the time it had. The MK3's clock asked for 47,995 frames a second. Javi reports that it sounds right.
+- **Octachrome plays the MK3 from the Thor, without sound (2026-12-23, F-H09).** The owner reports that all of it works: screens, LEDs and controls. It drew 36 to 60 frames a second, for the cause given below. The log covers 6 min 10 s with no error and no reset, until the cable was pulled, which the app noticed.
+- **The sound of the MK3 from the Thor, clean for ten minutes (2026-12-23, F-A52).** Factory pieces, with the Thor asleep, 22:03 to 22:13: no gap, no lost packet, no block late, 60 frames a second. The engine took 21 % of real time on average (27 % at most) and its worst block 15 % of the time it had. The MK3's clock asked for 47,995 frames a second. The owner reports that it sounds right.
 - **It has to be a foreground service on the fast cores.** The first trial with sound was slow and crackling: the Thor was asleep, so Android kept the app in its background group, which is cores 0 to 2, the slow ones, where the engine needed all of the time. The simulator, sound and screens, 8 s in one thread: 12.7 s on a slow core, 2.3 s on a middle one, 1.4 s on the fastest.
 - **Power, with the MK3 on it and the Thor asleep:** 0.88 to 0.98 A from the battery (about 3.9 W, three readings), so about six hours from full by calculation, not by a trial; 80 % to 79 % in the ten minutes, 30 °C, no thermal warning. The Thor reads 0.29 A on its USB port. Memory 48 MB. Of one core, the screens took 41 %, the engine 11 % and the USB audio 11 %.
 
@@ -132,7 +132,7 @@ Known limits of the setup:
 
 ## Phase 10 — Finish the buttons in use (from 2026-12-17)
 
-Asked by Javi on 2026-12-17: the small fixes that complete buttons a player already uses, before the big ones. One pull request each, in this order. Each one is tried in the Twin first when it changes what is seen or lit, and brings in the same change: its row in [buttons.md](buttons.md), a feature case with its test in [features.md](features.md), its light (`lights::all()`, F-L09, the Twin), [design.md](design.md) if the screen changes, and the manual (the button list follows buttons.md by itself; a recipe only if the use is not obvious). When it is done, its line here is marked ✓ with the date.
+Asked by the owner on 2026-12-17: the small fixes that complete buttons a player already uses, before the big ones. One pull request each, in this order. Each one is tried in the Twin first when it changes what is seen or lit, and brings in the same change: its row in [buttons.md](buttons.md), a feature case with its test in [features.md](features.md), its light (`lights::all()`, F-L09, the Twin), [design.md](design.md) if the screen changes, and the manual (the button list follows buttons.md by itself; a recipe only if the use is not obvious). When it is done, its line here is marked ✓ with the date.
 
 | # | Fix | Button now → after | Status |
 | :-- | :-- | :-- | :-- |
@@ -143,24 +143,24 @@ Asked by Javi on 2026-12-17: the small fixes that complete buttons a player alre
 | 5 | EVENTS, and screen button 2, open the components of the last step touched, not always step 1 | EVENTS ○ → ✓, button 2 ◐ → ✓ | ✓ 2026-12-17 |
 | 6 | SELECT + a pad or a group chooses it without sounding it | SELECT ◐ → ✓ | ✓ 2026-12-17 |
 | 7 | The count-in of REC (SHIFT + REC), the way SAMPLING has one (F-K20) | REC ◐ → ✓ (the knobs came with AUTO, the chords in phase 11) | ✓ 2026-12-17 |
-| 8 | SHIFT + RESTART repeats the current section (Javi, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first: it is the song step; with no song there is nothing to repeat | RESTART ◐ → ✓ | ✓ 2026-12-17 |
+| 8 | SHIFT + RESTART repeats the current section (the owner, 2026-12-17): what plays now goes round until SHIFT + RESTART again. What a section is (the song step that plays, or the track's loop when no song is followed) is settled in the Twin first: it is the song step; with no song there is nothing to repeat | RESTART ◐ → ✓ | ✓ 2026-12-17 |
 
 ## Phase 11 — The big buttons ✓ 2026-12-18
 
 All the buttons of the unit work: nothing is left of this phase.
 
-## Phase 12 — Sound, instruments and engine ✓ 2026-12-18 (decided by Javi: instruments stay in code, no more send effects, the outside start stays immediate, recordings stay mono)
+## Phase 12 — Sound, instruments and engine ✓ 2026-12-18 (decided by the owner: instruments stay in code, no more send effects, the outside start stays immediate, recordings stay mono)
 
 - A snapshot of the cartridge UI so that `draw_ui` never shares the mutex with the audio: decided 2026-12-18 to wait for the Pi's measurement. Measured on the Mac: a drawing holds the lock 35 µs (resonator) to 350 µs (granular, drums) against a block of 2.7 ms, and the UI only `try_lock`s. Copying the instrument for the UI overflows the stack (the macro voice is several MB); the way is for each instrument to publish the little state its drawing reads into a triple buffer.
 - Pi 5: measure the latency and the glitches with the audio thread at real-time priority (done in code, 2026-12-18, but never run on a Pi: the first line of the log on the Pi says `audio: real-time priority` or why not).
 
-## Done — A bank of sixteen for installed instruments (asked by Javi, built on 2026-12-19)
+## Done — A bank of sixteen for installed instruments (asked by the owner, built on 2026-12-19)
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
 ## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 to 5 of 7 done 2026-12-23)
 
-Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
+Asked by the owner: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
 
 **What is known**
 
@@ -173,14 +173,14 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 | # | Step | Finished when | Status |
 | :-- | :-- | :-- | :-- |
 | 1 | Try Open MK3 on the Thor with the MK3 | Ten minutes with the screens off, ten with the lid closed, and the cable pulled and plugged again. Done 2026-12-23: the three went well (*Hardware status*) | ✓ |
-| 2 | Decide the licence | Decided by Javi on 2026-12-23: an Android layer of our own, with no GPL code ([architecture.md §10](architecture.md)) | ✓ |
+| 2 | Decide the licence | Decided by the owner on 2026-12-23: an Android layer of our own, with no GPL code ([architecture.md §10](architecture.md)) | ✓ |
 | 3 | The smallest app: both screens at brightness 50, the LEDs and the pads. No sound | On the Thor, both screens draw, the LEDs light and a pad answers. Done 2026-12-23 (`android/`, `crates/octachrome-android`, F-H09; *Hardware status*) | ✓ |
 | 4 | Sound: `Engine::render` at 48 kHz feeds the MK3 through a USB stream of our own that follows its clock ([architecture.md §13](architecture.md)) | A factory piece plays ten minutes on the Thor with no pops. Done 2026-12-23 (F-A51, F-A52; *Hardware status*) | ✓ |
 | 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome. Done on 2026-12-23 on the Thor, awake and asleep: the music goes on where it was, and Android does not ask again (F-H10) | ✓ |
 | 6 | The rest: the settings and projects folder (from `HOME` on the Mac, the app's private folder on Android) and MIDI (ALSA and CoreMIDI elsewhere, the MK3's own sockets on Android) | A project saved on the Thor opens after closing the app, and MIDI goes in and out. Both are built and neither is tried on the Thor (F-F05, F-M13) | ◐ |
 | 7 | Measure on the Thor: processor load, the current it gives the MK3, brightness and battery | The numbers are in *Hardware status*. Missing: a brighter screen than 50, and a whole battery | ◐ |
 
-Published in the meantime (asked by Javi, 2026-12-23): `v0.1.1-alpha` and `v0.1.2-alpha`, with the APK and a DMG for the Mac. Only Mac and Android for now (Javi, 2026-12-23): the packages for the Pi are not published from 0.1.2 on. Left for a stable version: a signing key of its own for the APK.
+Published in the meantime (asked by the owner, 2026-12-23): `v0.1.1-alpha` and `v0.1.2-alpha`, with the APK and a DMG for the Mac. Only Mac and Android for now (the owner, 2026-12-23): the packages for the Pi are not published from 0.1.2 on. Left for a stable version: a signing key of its own for the APK.
 
 In `main` and not published yet: MIDI on Android and the panel of the app with its two buttons (2026-12-23). They go in the next alpha.
 
@@ -190,7 +190,7 @@ What it is, what was measured and what it needs are in [instruments.md](instrume
 
 ## Phase 15 — Toward a Machinista-level catalogue on a Raspberry Pi 4 or 5 ○ (planned 2026-12-06, nothing built)
 
-Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a development like this one (a groovebox on a Pi 4 and 5 driven by a Maschine, MK3 included) and most of what we want is already done there, so the way is to **follow what it does and not reinvent it**. What it does is in [architecture.md §13](architecture.md); the instrument formats in [instruments.md §3](instruments.md). It is GPL-3.0-or-later, so what is followed is its design, its formats and its numbers, with the same open building blocks; its code is not copied unless Javi decides otherwise (D1 below). The central idea to follow: **a sound is the unit of everything.** A synth, a SoundFont, a recorded hardware synth and a kit all end as a sampler Sound that costs little to play, instead of hosting every instrument live.
+Asked by the owner: [Machinista](https://github.com/photogeen/machinista) is a development like this one (a groovebox on a Pi 4 and 5 driven by a Maschine, MK3 included) and most of what we want is already done there, so the way is to **follow what it does and not reinvent it**. What it does is in [architecture.md §13](architecture.md); the instrument formats in [instruments.md §3](instruments.md). It is GPL-3.0-or-later, so what is followed is its design, its formats and its numbers, with the same open building blocks; its code is not copied unless the owner decides otherwise (D1 below). The central idea to follow: **a sound is the unit of everything.** A synth, a SoundFont, a recorded hardware synth and a kit all end as a sampler Sound that costs little to play, instead of hosting every instrument live.
 
 **The order, each step a pull request, each tried first in the simulator**
 
@@ -200,17 +200,17 @@ Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a develo
 3. **The Sound, with zones.** The sampler gets multisample zones: key and velocity ranges, a root note, tuning, gain, pan, start and end, a loop with crossfade, one envelope and polyphony, and **its own copies of its samples**. The saved project gains a format version. Everything below needs this.
 4. **Autosampler.** Octachrome already has MIDI out, the audio input and SAMPLING, so this is the cheapest way to get new instruments: record an outside synth into a Sound (lowest and highest note, interval of 1 to 24 semitones, up to 8 velocity layers, note length, tail and gap, trim at −60 dB, no automatic looping or pitch detection, 128 zones at most; a cancelled run publishes nothing).
 5. **SoundFont import.** A converter, on the Mac first, then on the unit: an `.sf2` instrument becomes a Sound with one shared envelope and filter, a compatibility note for what is not reproduced (modulators, LFOs, delay and hold stages, resonance, scale tuning, exclusive classes), ROM and SF3 refused. Their limits as the starting point: 128 zones, 64 MiB per region, 256 MiB decoded. TinySoundFont (MIT) is one candidate to read the file; whether it is enough was not checked.
-6. **The data on the SD card, without commands.** A partition that the Mac sees as a drive (Machinista uses exFAT with `Samples/Library`, `Sample Kits`, `Projects`, `Exports`), where Javi drops files; the unit's FILE, BROWSER and PLUG-IN read from it.
+6. **The data on the SD card, without commands.** A partition that the Mac sees as a drive (Machinista uses exFAT with `Samples/Library`, `Sample Kits`, `Projects`, `Exports`), where the owner drops files; the unit's FILE, BROWSER and PLUG-IN read from it.
 7. **Kits and imports.** Banks of 16 pads (a 4 x 4 grid, which is the MK3's), imported from an audio folder or an MPC XPN/XPM, with a low-priority worker that converts WAV, AIFF, FLAC, MP3 and OGG to PCM WAV. Nothing here may run in the audio callback.
 8. **More effects.** From one effect per track, chosen out of seven, to a set of inserts: Machinista has twelve (EQ, compressor, limiter, transient, reverb, delay, chorus, flanger, phaser, tremolo, vibrato, auto pan). Their set of twelve is the reference.
-9. **LV2, only if Javi decides it (D2 and D3).** The host, a JSON profile per plug-in that lays its controls on pages of eight, and the ARM64 ports: RaffoSynth is MIT, Dexed and OB-Xd are GPL and would be installed by the player, never bundled. The licence of the host library (`lilv`) has to be checked first.
+9. **LV2, only if the owner decides it (D2 and D3).** The host, a JSON profile per plug-in that lays its controls on pages of eight, and the ARM64 ports: RaffoSynth is MIT, Dexed and OB-Xd are GPL and would be installed by the player, never bundled. The licence of the host library (`lilv`) has to be checked first.
 10. **The product around it, later.** A prepared SD image, first-boot setup, signed updates with a rollback of the code and a small web page for files. `release.yml` already publishes the binaries (`v0.1.0`). Machinista's gotchas apply: an update with playback stopped, and no atomic rollback of system packages.
 
 **Not taken:** stem separation (1.5 GiB of free RAM and several minutes on a Pi), MP3 export, and their clip arranger (Octachrome has PATTERN, SCENE and ARRANGER).
 
 **What to apply already, at no cost:** keep sending whole screens and never a partial rectangle (their tests showed stale contents, and ours sends full-width bands); keep any native helper off by default until it has run for hours (theirs rebooted a Pi once); long jobs on a low-priority worker; a cancelled job leaves nothing behind.
 
-**Decisions for Javi**
+**Decisions for the owner**
 
 - **D1, licence.** Follow the design and use open building blocks (the default of this plan), or reuse Machinista's code, which would make Octachrome GPL-3.0-or-later and needs your decision under `CLAUDE.md`.
 - **D2, the 8-knob rule.** [instruments.md §2](instruments.md) says at most 8 parameters; an LV2 plug-in has dozens. Machinista shows them as pages of eight encoders (Dexed: 168 controls on 25 pages). Allow pages for hosted plug-ins, or keep 8 and host none.
@@ -228,7 +228,7 @@ Asked by Javi: [Machinista](https://github.com/photogeen/machinista) is a develo
 
 - The CI of GitHub runs again (on 2026-11-16 it did not start because of the account's billing): pull requests #97 and #98 passed it on 2026-12-06, and the RustSec audit runs every week.
 - Publishing the site: done on 2026-11-18 (the repository is public and Pages serves the site). Left: the social preview image in the repository settings (not set, checked 2026-12-17).
-- Releases: `v0.1.0` (2026-11-19: macOS, Pi 5 and the eight songs), `v0.1.1-alpha` and `v0.1.2-alpha` (2026-12-23). The alpha 0.1.2 was built and published by hand from Javi's Mac, because GitHub's queue for macOS took too long.
+- Releases: `v0.1.0` (2026-11-19: macOS, Pi 5 and the eight songs), `v0.1.1-alpha` and `v0.1.2-alpha` (2026-12-23). The alpha 0.1.2 was built and published by hand from the owner's Mac, because GitHub's queue for macOS took too long.
 - Upkeep (checked 2026-12-24): no pull request of Dependabot is open. The new minor versions of `nusb`, `cpal`, `midir` and `jni` change their API, so Dependabot leaves them out and they are taken by hand. Issue #92 is open: `ttf-parser` is unmaintained (RUSTSEC-2026-0192).
 - A test that depends on how busy the machine is: `messages_leave_at_their_sample_time` (`crates/octachrome/src/midi.rs`) failed on GitHub's macOS on 2026-12-24 (four gaps of 10 ms measured 36.9 ms) and passed on the same code in the next run. Left: make it not depend on the load.
 - The README has a GIF of the twin (`assets/twin-demo.gif`). Left: a video of the real unit, a recorded song, and a picture of the unit in the README.

@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering::Relaxed;
 const NOTCH: i32 = 40;
 
 /// The theme is global, and a recipe changes it: the recipes run one at a time so that no picture comes out in the wrong theme. The
-/// manual is drawn in chrome, the theme the unit starts in (Javi, 2026-11-17; before that it was matte), so each recipe starts with chrome.
+/// manual is drawn in chrome, the theme the unit starts in (the owner, 2026-11-17; before that it was matte), so each recipe starts with chrome.
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn serial() -> std::sync::MutexGuard<'static, ()> {
     let guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
