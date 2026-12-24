@@ -6,6 +6,13 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+## [0.1.2-alpha] - 2026-12-23
+
+Android stops asking each time the MK3 is plugged in. The rest is as in 0.1.1-alpha: the app for the Mac is not registered with Apple, the one for Android is signed with a development key (it installs over 0.1.1-alpha), and the packages for the Raspberry Pi have not been tried on a Pi.
+
+### Fixed
+- On Android, plugging the MK3 in again brought up a warning and a question every time. The app now asks once for the permission to record audio (the MK3 has an audio input; nothing is recorded), and with it Android offers to open Octachrome always. Pulling the cable and plugging it in again, awake and asleep, is now tried on an AYN Thor: the music goes on where it was.
+
 ## [0.1.1-alpha] - 2026-12-23
 
 The first alpha to download and play, on Android, on the Mac and on the Raspberry Pi. The app for the Mac is not registered with Apple and the one for Android is signed with a development key: both systems ask before opening it, and a later version for Android may ask you to uninstall this one first.
@@ -97,6 +104,7 @@ First public version. What the project is today, as [docs/roadmap.md](docs/roadm
 ### Known limits
 - Not verified on hardware: the LED palette beyond red and orange, the CPU load on a Raspberry Pi 5, MIDI in on Linux.
 
-[Unreleased]: https://github.com/jsrxar77/octachrome/compare/v0.1.1-alpha...HEAD
+[Unreleased]: https://github.com/jsrxar77/octachrome/compare/v0.1.2-alpha...HEAD
+[0.1.2-alpha]: https://github.com/jsrxar77/octachrome/compare/v0.1.1-alpha...v0.1.2-alpha
 [0.1.1-alpha]: https://github.com/jsrxar77/octachrome/releases/tag/v0.1.1-alpha
 [0.1.0]: https://github.com/jsrxar77/octachrome/releases/tag/v0.1.0

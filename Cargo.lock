@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "octachrome"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "anyhow",
  "cpal",
@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "octachrome-android"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "jni",
  "libc",
@@ -805,14 +805,14 @@ dependencies = [
 
 [[package]]
 name = "octachrome-cartridge"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "octachrome-gfx",
 ]
 
 [[package]]
 name = "octachrome-cartridges"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "octachrome-cartridge",
  "octachrome-gfx",
@@ -822,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "octachrome-engine"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "octachrome-cartridge",
  "octachrome-cartridges",
@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "octachrome-gfx"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "embedded-graphics",
  "fontdue",
@@ -840,7 +840,7 @@ dependencies = [
 
 [[package]]
 name = "octachrome-hw"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "futures-lite",
  "hidapi",
@@ -851,21 +851,21 @@ dependencies = [
 
 [[package]]
 name = "octachrome-plaits"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "octachrome-seq"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "octachrome-cartridge",
 ]
 
 [[package]]
 name = "octachrome-ui"
-version = "0.1.1-alpha"
+version = "0.1.2-alpha"
 dependencies = [
  "octachrome-cartridge",
  "octachrome-cartridges",
