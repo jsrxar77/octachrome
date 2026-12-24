@@ -1,11 +1,13 @@
 package app.octachrome
 
+import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Bundle
@@ -72,6 +74,15 @@ class MainActivity : Activity() {
         })
         val filter = IntentFilter(PERMISSION).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        // Before the USB permission: only with this one does Android offer to open Octachrome always (see the manifest).
+        val recording = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!recording && saved == null) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        if (recording || usb.deviceList.values.any { it.isMk3() && usb.hasPermission(it) }) connect()
+    }
+
+    /** Whatever the answer: without it Octachrome plays the same, and Android asks each time the MK3 is plugged in. */
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
         connect()
     }
 
