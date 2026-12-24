@@ -1,12 +1,19 @@
 //! What is being played, from the first time the MK3 is plugged in until the app ends. The MK3 can come and go: while it
 //! is not there everything stays in memory and waits.
 
-use crate::{cpu, log, sound::Sound};
-use octachrome::{controller, demo, midi, projectfile, settings, App};
+use crate::{cpu, log, midi::Midi, sound::Sound};
+use octachrome::{
+    controller, demo,
+    midi::{spawn_linked, NullPort},
+    projectfile, settings, App,
+};
 use octachrome_engine::EngineCommand;
 use octachrome_hw::{
-    mk3::Mk3Surface, ControlEvent, ControlSurface, FrameBuffer480x272, HwError, HwResult, LedFrame,
-    Rect, Screen,
+    mk3::{
+        usb_midi::{MidiReader, MidiWriter},
+        Mk3Surface,
+    },
+    ControlEvent, ControlSurface, FrameBuffer480x272, HwError, HwResult, LedFrame, Rect, Screen,
 };
 use std::{
     io,
@@ -169,13 +176,24 @@ impl Drop for Session {
 
 /// The place of the MK3 in the app: empty while it is unplugged. The old one has to be gone before the new one is
 /// opened, because it holds the interfaces.
-struct Seat(Option<Mk3Surface>);
+pub struct Seat(Option<Mk3Surface>);
 
 impl Seat {
     fn mk3(&mut self) -> HwResult<&mut Mk3Surface> {
         self.0
             .as_mut()
             .ok_or_else(|| HwError("the MK3 is not there".into()))
+    }
+    fn here(&self) -> HwResult<&Mk3Surface> {
+        self.0
+            .as_ref()
+            .ok_or_else(|| HwError("the MK3 is not there".into()))
+    }
+    pub fn midi_out(&self) -> HwResult<MidiWriter> {
+        self.here()?.midi_out()
+    }
+    pub fn midi_in(&self) -> HwResult<MidiReader> {
+        self.here()?.midi_in()
     }
 }
 
@@ -209,8 +227,8 @@ fn play(shared: &Arc<Shared>) -> Result<(), String> {
 
     let (engine, mut handle, midi_rx) = demo::start_rig();
     let sync = handle.take_midi_sync();
-    let (_midi, _link) =
-        midi::spawn_linked(midi_rx, sync, Box::new(midi::NullPort), shared.stop.clone());
+    let (_thread, link) = spawn_linked(midi_rx, sync, Box::new(NullPort), shared.stop.clone());
+    let mut midi = Midi::new(link);
     let mut sound = Sound::start(engine, shared.stop.clone())?;
 
     let mut app = App::new(Seat(None), handle);
@@ -236,9 +254,11 @@ fn play(shared: &Arc<Shared>) -> Result<(), String> {
             app.surface = Seat(Some(surface));
             app.invalidate();
             sound.attach(mk3.audio);
+            midi.attach(&app);
             shared.set(State::Playing, "playing".into());
-            frames(&mut app, &mut sound, shared, start)
+            frames(&mut app, &mut sound, &mut midi, shared, start)
         });
+        midi.detach();
         sound.detach();
         if end.is_ok() {
             let _ = app.shutdown();
@@ -265,6 +285,7 @@ fn open(fd: io::Result<OwnedFd>) -> Result<Mk3Surface, String> {
 fn frames(
     app: &mut App<Seat>,
     sound: &mut Sound,
+    midi: &mut Midi,
     shared: &Shared,
     start: Instant,
 ) -> Result<(), String> {
@@ -287,8 +308,7 @@ fn frames(
                 .map_err(|e| e.to_string())?;
             lit = Some(want);
         }
-        // Nothing to choose yet in SETTINGS: the sound always goes to the MK3, and MIDI is step 6.
-        app.ctl.requests.clear();
+        midi.frame(app);
 
         let began = Instant::now();
         let stats = app

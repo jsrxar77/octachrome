@@ -150,6 +150,13 @@ pub struct MidiIn {
     _keep: Box<dyn std::any::Any + Send>,
 }
 
+impl MidiIn {
+    /// An input read by someone else (Android): `keep` is dropped with it, to close the port.
+    pub fn new(rx: std::sync::mpsc::Receiver<(Vec<u8>, u64)>, name: String, keep: Box<dyn std::any::Any + Send>) -> Self {
+        Self { rx, name, _keep: keep }
+    }
+}
+
 /// Puts a stream of bytes together into messages, with running status (a status byte is not repeated while it stays the same).
 #[derive(Default)]
 pub struct Parser {

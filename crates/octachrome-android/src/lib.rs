@@ -4,6 +4,7 @@
 
 mod cpu;
 mod log;
+mod midi;
 mod session;
 mod sound;
 

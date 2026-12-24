@@ -6,6 +6,12 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+### Added
+- MIDI on Android, through the sockets of the MK3: notes and clock out, and notes, controllers and clock in, chosen in SETTINGS as on the Mac. Built and not tried on a device yet.
+
+### Changed
+- Newer versions of five libraries (rtrb, anyhow, cc, futures-lite and libc).
+
 ## [0.1.2-alpha] - 2026-12-23
 
 Android stops asking each time the MK3 is plugged in. The rest is as in 0.1.1-alpha: the app for the Mac is not registered with Apple, the one for Android is signed with a development key (it installs over 0.1.1-alpha), and the packages for the Raspberry Pi have not been tried on a Pi.
