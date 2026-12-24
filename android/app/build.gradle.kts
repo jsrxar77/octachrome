@@ -1,6 +1,9 @@
 plugins { id("com.android.application") }
 
 val ndk = "29.0.14206865"
+/** The version of Octachrome, from the Cargo.toml of the repository; 0.1.1 is code 101. */
+val version = Regex("(?m)^version = \"(.+)\"").find(rootDir.resolve("../Cargo.toml").readText())!!.groupValues[1]
+val (major, minor, patch) = version.substringBefore("-").split(".").map(String::toInt)
 val rustOut = layout.buildDirectory.dir("rustJniLibs")
 
 android {
@@ -11,9 +14,16 @@ android {
         applicationId = "app.octachrome"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = version
         ndk { abiFilters += "arm64-v8a" }
+    }
+    buildTypes {
+        release {
+            // The alpha is signed with the development key of the Mac that builds it. A key of its own comes before a
+            // stable version, and changing it makes everyone uninstall the old one.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

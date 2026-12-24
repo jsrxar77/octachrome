@@ -160,9 +160,11 @@ Asked by Javi: an Android device is only the brain ([architecture.md §10](archi
 | 2 | Decide the licence | Decided by Javi on 2026-12-23: an Android layer of our own, with no GPL code ([architecture.md §10](architecture.md)) | ✓ |
 | 3 | The smallest app: both screens at brightness 50, the LEDs and the pads. No sound | On the Thor, both screens draw, the LEDs light and a pad answers. Done 2026-12-23 (`android/`, `crates/octachrome-android`, F-H09; *Hardware status*) | ✓ |
 | 4 | Sound: `Engine::render` at 48 kHz feeds the MK3 through a USB stream of our own that follows its clock ([architecture.md §13](architecture.md)) | A factory piece plays ten minutes on the Thor with no pops. Done 2026-12-23 (F-A51, F-A52; *Hardware status*) | ✓ |
-| 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome. The service is done (`PlayService.kt`) and plays with the Thor asleep; coming back after the cable is pulled is not tried | ◐ |
+| 5 | Background: a service that starts when the MK3 is plugged in, plays with the screen off and comes back after the cable is pulled | The three trials of step 1, with Octachrome. Playing with the Thor asleep is done; holding the music while the cable is out and going on afterwards is built and not tried (F-H10) | ◐ |
 | 6 | The rest: the settings and projects folder (today from `HOME`) and MIDI (today ALSA and CoreMIDI) | A project saved on the Thor opens after closing the app, and MIDI goes in and out | ○ |
 | 7 | Measure on the Thor: processor load, the current it gives the MK3, brightness and battery | The numbers are in *Hardware status*. Missing: a brighter screen than 50, and a whole battery | ◐ |
+
+Published in the meantime (asked by Javi, 2026-12-23): `v0.1.1-alpha`, with the APK, a DMG for the Mac and a package for the Pi 4 besides the one for the Pi 5. Left for a stable version: a signing key of its own for the APK, and the packages for the Pi tried on a Pi.
 
 If the sound of step 4 does not work well on the Thor, Javi can go back to the other option of step 2 (a separate GPL-3.0 repository with the audio driver of Open MK3); step 3 is of use either way.
 

@@ -6,8 +6,13 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 
 ## [Unreleased]
 
+## [0.1.1-alpha] - 2026-12-23
+
+The first alpha to download and play, on Android, on the Mac and on the Raspberry Pi. The app for the Mac is not registered with Apple and the one for Android is signed with a development key: both systems ask before opening it, and a later version for Android may ask you to uninstall this one first.
+
 ### Added
-- A first Android app (`android/`): the device is the brain and everything is played on the MK3, with its screens, LEDs, pads and sound, also with the device asleep. Tried on an AYN Thor.
+- **Octachrome on Android** (13 or newer, 64-bit ARM): the device is only the brain, asleep if you want, and everything is played, seen and heard on the MK3, which it powers. If the cable comes out the music waits, and goes on when it is back (new, not tried on a device yet). The rest is tried on an AYN Thor. MIDI, recording from the input and copying files in are not there yet.
+- Packages to download: an `.apk` for Android, a `.dmg` for Macs with Apple Silicon, and one more for the Raspberry Pi 4. The ones for the Pi have not been tried on a Pi.
 
 ### Changed
 - The eight styles have colour and not only space: their tracks had almost nothing but reverb and delay. Now a slow phaser turns the electric piano of house, the arpeggio of trance and the cloud of ambient; drive dirties the acid of techno, the reese of dnb and the log drum of amapiano; crush ages the cut voice of garage and the kit of lo-fi. Each track keeps its level, and the melodic ones keep their echo or their room from the shared sends.
@@ -92,5 +97,6 @@ First public version. What the project is today, as [docs/roadmap.md](docs/roadm
 ### Known limits
 - Not verified on hardware: the LED palette beyond red and orange, the CPU load on a Raspberry Pi 5, MIDI in on Linux.
 
-[Unreleased]: https://github.com/jsrxar77/octachrome/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jsrxar77/octachrome/compare/v0.1.1-alpha...HEAD
+[0.1.1-alpha]: https://github.com/jsrxar77/octachrome/releases/tag/v0.1.1-alpha
 [0.1.0]: https://github.com/jsrxar77/octachrome/releases/tag/v0.1.0

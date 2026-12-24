@@ -137,6 +137,7 @@ a.btn:hover{border-color:var(--acc);color:var(--acc)}a.btn.main{border-color:var
   <div class="facts">
     <div class="fact"><h3>A Maschine MK3</h3><p>The only control surface: its pads, knobs, Smart Strip, lights and <b>both screens</b> are used. Octachrome talks to it directly; no other software is needed.</p></div>
     <div class="fact"><h3>A small computer</h3><p>A <b>Raspberry Pi 5</b> (4 GB, with its official power supply) is the target, and a Pi 4 should do. On a <b>Mac</b> you can run it today, and without any hardware a simulator plays the whole thing.</p></div>
+    <div class="fact"><h3>Or an Android device</h3><p>Android 13 or newer. It is <b>only the brain</b>: it stays asleep in your pocket and powers the MK3, where everything is played, seen and heard. Tried on an AYN Thor.</p></div>
     <div class="fact"><h3>Speakers or headphones</h3><p>On the MK3's own outputs. Samples you record come in through its input, or from Octachrome itself.</p></div>
   </div>
 </section>
@@ -204,6 +205,12 @@ a.btn:hover{border-color:var(--acc);color:var(--acc)}a.btn.main{border-color:var
 <span>$</span> octachrome</pre>
   <div class="row"><button id="copy">Copy</button></div>
   <p class="lead">The first line installs everything once, Rust included, on a Mac or on Linux, and updates it when you run it again. The second frees the MK3 from NI's services and plays.</p>
+  <div class="facts" id="download">
+    <div class="fact"><h3>Android</h3><p>The <b>.apk</b>, for Android 13 or newer on 64-bit ARM. Install it, plug the MK3 in and play.</p></div>
+    <div class="fact"><h3>Mac</h3><p>The <b>.dmg</b>, for Apple Silicon. The first time, macOS asks you to allow it in Privacy &amp; Security.</p></div>
+    <div class="fact"><h3>Raspberry Pi</h3><p>A package for the <b>Pi 4</b> and one for the <b>Pi 5</b>. Built, and not tried on a Pi yet.</p></div>
+  </div>
+  <div class="row"><a class="btn main" href="{{REPO}}/releases">Download the alpha</a><a class="btn" href="manual.html#android">How it works on Android</a></div>
   <div class="row"><a class="btn" href="manual.html#first">Your first ten minutes</a><a class="btn" href="twin/octachrome-twin.html">No MK3? Try the twin</a></div>
   <div class="pw">
     <div><big>&lt; 500 mA</big><span class="dim">screens 50, LEDs capped</span></div>

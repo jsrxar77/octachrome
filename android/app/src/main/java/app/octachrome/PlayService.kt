@@ -13,20 +13,59 @@ import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 
 /**
- * Holds the MK3 from the moment it is opened until it is unplugged. A foreground service because the music has to
- * go on with the screen off: without one, Android moves a sleeping app to the slow cores, where the engine does not fit.
+ * Holds the MK3 while it is plugged in, and what is being played also while it is not. A foreground service because the
+ * music has to go on with the screen off: without one, Android moves a sleeping app to the slow cores, where the engine
+ * does not fit.
  */
 class PlayService : Service() {
+    private val usb by lazy { getSystemService(UsbManager::class.java) }
+    private val handler = Handler(Looper.getMainLooper())
     private var connections = emptyList<UsbDeviceConnection>()
     private var awake: PowerManager.WakeLock? = null
 
-    private val unplugged = object : BroadcastReceiver() {
+    /** What is left of the tries to open an MK3 that was just plugged in (the system takes a moment to allow it). */
+    private var tries = 0
+
+    private val plugs = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java) == playing) stopSelf()
+            val device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
+            when (intent.action) {
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> if (device == playing) release()
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> if (device.isMk3()) {
+                    tries = 10
+                    handler.post(open)
+                }
+            }
+        }
+    }
+
+    /** Opens the MK3 that is plugged in, if the app may. With the screen off nobody else would: the activity sleeps. */
+    private val open = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            val device = usb.deviceList.values.firstOrNull { it.isMk3() } ?: return
+            if (device == playing) return
+            if (usb.hasPermission(device) && play(device)) return
+            if (--tries > 0) handler.postDelayed(this, 500)
+        }
+    }
+
+    /** The MK3 can stop answering and still be there (it resets itself if it lacks current): open it again. */
+    private val watch = object : Runnable {
+        override fun run() {
+            val device = playing
+            if (device != null && Native.state() == Native.FAILED) {
+                release()
+                tries = 10
+                handler.postDelayed(open, 2000)
+            }
+            handler.postDelayed(this, 1000)
         }
     }
 
@@ -36,56 +75,68 @@ class PlayService : Service() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
-        registerReceiver(unplugged, IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED), RECEIVER_NOT_EXPORTED)
+        val filter = IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED).apply { addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED) }
+        registerReceiver(plugs, filter, RECEIVER_NOT_EXPORTED)
+        handler.postDelayed(watch, 1000)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.mark)
-            .setContentTitle(getString(R.string.playing))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
-        startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        val device = intent?.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-        if (device == null) {
-            stopSelf()
-        } else if (device != playing) {
-            play(device)
-        }
-        // Without the MK3 there is nothing to go on with: plugging it in starts it again.
+        startForeground(1, notification(R.string.playing), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        tries = 10
+        open.run()
+        // Killed by the system, what was being played is gone: plugging the MK3 in starts it again.
         return START_NOT_STICKY
     }
 
-    private fun play(device: UsbDevice) {
+    private fun notification(text: Int): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.mark)
+            .setContentTitle(getString(text))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun play(device: UsbDevice): Boolean {
         release()
         // Two: one for the screens and the controls, one for the sound.
-        val usb = getSystemService(UsbManager::class.java)
-        connections = List(2) { usb.openDevice(device) }.filterNotNull()
-        if (connections.size < 2) {
-            stopSelf()
-            return
+        val opened = List(2) { usb.openDevice(device) }.filterNotNull()
+        if (opened.size < 2) {
+            opened.forEach { it.close() }
+            return false
         }
+        connections = opened
         playing = device
         awake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "octachrome:playing").apply { acquire() }
-        Native.start(connections[0].fileDescriptor, connections[1].fileDescriptor, filesDir.path)
+        Native.start(opened[0].fileDescriptor, opened[1].fileDescriptor, filesDir.path)
+        getSystemService(NotificationManager::class.java).notify(1, notification(R.string.playing))
+        return true
     }
 
-    /** First Octachrome lets go of the MK3, then the connections are closed. */
+    /** First Octachrome lets go of the MK3, then the connections are closed. The device may sleep until it is back. */
     private fun release() {
-        Native.stop()
+        if (playing == null) return
+        Native.release()
         connections.forEach { it.close() }
         connections = emptyList()
+        playing = null
         awake?.release()
         awake = null
-        playing = null
+        getSystemService(NotificationManager::class.java).notify(1, notification(R.string.waiting))
+    }
+
+    /** Closed from the list of recent apps: with the MK3 in use the music goes on; without it, that is the end. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (playing == null) stopSelf()
     }
 
     override fun onDestroy() {
-        unregisterReceiver(unplugged)
+        handler.removeCallbacksAndMessages(null)
+        unregisterReceiver(plugs)
         release()
+        Native.stop()
         super.onDestroy()
     }
 
@@ -96,8 +147,10 @@ class PlayService : Service() {
         var playing: UsbDevice? = null
             private set
 
-        fun start(context: Context, device: UsbDevice) {
-            context.startForegroundService(Intent(context, PlayService::class.java).putExtra(UsbManager.EXTRA_DEVICE, device))
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, PlayService::class.java))
         }
     }
 }
+
+fun UsbDevice.isMk3() = vendorId == 0x17cc && productId == 0x1600
