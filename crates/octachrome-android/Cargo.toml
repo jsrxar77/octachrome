@@ -18,7 +18,7 @@ octachrome-engine.workspace = true
 octachrome-gfx.workspace = true
 octachrome-hw.workspace = true
 rtrb.workspace = true
-jni = "0.21"
+jni = "0.22"
 libc = "0.2"
 
 [lints]
