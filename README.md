@@ -199,7 +199,7 @@ To add an instrument: a new crate or module that implements `InstrumentCartridge
 
 ### Android
 
-An Android device (13 or newer, 64-bit ARM) can be the brain: it powers the MK3 and stays asleep, and everything is played, seen and heard on the MK3. The app is in `android/` and `crates/octachrome-android`, with a USB driver of its own that follows the MK3's clock and no GPL code. Tried on an AYN Thor: ten minutes of music with the device asleep and not one gap. MIDI, recording from the input and copying files in are not there yet. How to use it: [the manual](https://jsrxar77.github.io/octachrome/manual.html#android). How to build it: [docs/architecture.md §11](docs/architecture.md).
+An Android device (13 or newer, 64-bit ARM) can be the brain: it powers the MK3 and stays asleep, and everything is played, seen and heard on the MK3. The app is in `android/` and `crates/octachrome-android`, with a USB driver of its own that follows the MK3's clock and no GPL code. Tried on an AYN Thor: ten minutes of music with the device asleep and not one gap. MIDI goes through the MK3's own sockets (after v0.1.2-alpha, not tried on a device yet). Recording from the input and copying files in are not there yet. How to use it: [the manual](https://jsrxar77.github.io/octachrome/manual.html#android). How to build it: [docs/architecture.md §11](docs/architecture.md).
 
 ### Raspberry Pi
 

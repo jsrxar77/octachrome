@@ -143,6 +143,8 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-M09 | The song position pointer goes out (`0xF2`, in sixteenths from the top) just before a continue (`0xFB`), with where the sequencer was paused; a start and a pause send none | `SyncKind::Position`, `Bench::spp_log` | ✓ |
 | F-M10 | The pressure of a finger on a held pad of the MIDI out's track goes out as channel aftertouch (`0xD0`), only when the value changes; on another instrument it is ignored | `Cartridge::set_pressure`, `EngineCommand::Pressure`, `Controller::pressure_sent` | ✓ |
 | F-M11 | MIDI out and MIDI clock leave at their sample time (a fixed 4 ms after their block was rendered), so the messages that the audio thread made in one block are not written all at once but at the gaps the sequencer made | `midi::Dejitter` | ✓ |
+| F-M12 | USB MIDI: every message Octachrome sends becomes its packet of four bytes and comes back the same; system exclusive, a message cut short, empty packets and an incomplete tail are left out | unit tests in `octachrome-hw` (`usb_midi.rs`) | ✓ |
+| F-M13 | On Android, the sockets of the MK3 are the MIDI ports: SETTINGS lists them, `test` is heard on what is plugged in, notes and clock go out, and notes come in; they come back after the cable is pulled | **manual review** on the AYN Thor | R |
 
 ## A · Audio (`tests/audio.rs`)
 

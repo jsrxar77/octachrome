@@ -33,6 +33,9 @@ pub struct Mk3Surface {
     /// What the supply allows before the theme asks for less.
     base_power: power::Plan,
     power_note: String,
+    /// The MIDI sockets, or why they could not be taken.
+    #[cfg(target_os = "android")]
+    midi: HwResult<nusb::Interface>,
 }
 
 impl Mk3Surface {
@@ -51,7 +54,21 @@ impl Mk3Surface {
         let display = dev
             .detach_and_claim_interface(DISPLAY_INTERFACE)
             .map_err(|e| err("claiming display interface 5", e));
-        Ok(Self::new(hid, display))
+        let (mut surface, e) = Self::new(hid, display);
+        surface.midi = super::usb_midi::claim(&dev);
+        Ok((surface, e))
+    }
+
+    /// The MIDI out socket. Drop it before opening the MK3 again: it holds its interface.
+    #[cfg(target_os = "android")]
+    pub fn midi_out(&self) -> HwResult<super::usb_midi::MidiWriter> {
+        self.midi.as_ref().map(super::usb_midi::MidiWriter::new).map_err(|e| HwError(e.0.clone()))
+    }
+
+    /// The MIDI in socket, to be dropped like [`Mk3Surface::midi_out`].
+    #[cfg(target_os = "android")]
+    pub fn midi_in(&self) -> HwResult<super::usb_midi::MidiReader> {
+        self.midi.as_ref().map(super::usb_midi::MidiReader::new).map_err(|e| HwError(e.0.clone()))
     }
 
     fn new(hid: hid::HidPort, display: HwResult<nusb::Interface>) -> (Self, Option<HwError>) {
@@ -72,6 +89,8 @@ impl Mk3Surface {
             power,
             base_power: power,
             power_note,
+            #[cfg(target_os = "android")]
+            midi: Err(HwError("not opened".into())),
         };
         (s, display_err)
     }

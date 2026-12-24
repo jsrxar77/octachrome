@@ -7,6 +7,17 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    # These change how they are used from one 0.x to the next, and they are what touches the hardware: they are updated
+    # by hand, with the MK3 plugged in.
+    ignore:
+      - dependency-name: nusb
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: cpal
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: midir
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: jni
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

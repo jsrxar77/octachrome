@@ -14,6 +14,7 @@ mod display;
 mod usb;
 #[cfg(all(feature = "mk3", target_os = "android"))]
 pub mod usb_audio;
+pub mod usb_midi;
 #[cfg(feature = "mk3")]
 pub use usb::{reset_usb, Mk3Surface};
 
