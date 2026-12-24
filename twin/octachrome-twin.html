@@ -1348,7 +1348,7 @@ function setMode(m) {
 }
 // Main modes: CHANNEL composes (sequencer left, instrument right); SETTINGS
 // takes both screens for the machine's settings (theme for now).
-const THEME_IDS = ["chrome", "matte", "glossy"]; // chrome is the default (Javi, 2026-11-16), then matte and glossy
+const THEME_IDS = ["chrome", "matte", "glossy"]; // chrome is the default (the owner, 2026-11-16), then matte and glossy
 function setMain(m) { UI.grabbed = false; UI.focus = m === "file" ? { k: "cell", i: UI.fileLast ?? 0 } : m === "plugin" ? (UI.plugBank = INSTALLED.includes(SLOTS[UI.track]) ? 1 : 0, UI.confirm = null, 0) || { k: "cell", i: Math.max(0, plugCells().cur) } : m === "pattern" ? { k: "cell", i: P.tracks[UI.track].cur } : m === "scene" ? { k: "cell", i: UI.sceneLast ?? 0 } : m === "arranger" ? { k: "cell", i: 0 } : m === "instrument" ? { k: "track", i: UI.track } : m === "mixer" ? { k: "value", i: 0 } : { k: "cell", i: 0 }; if (m === "browser") { UI.brNote = ""; UI.brLast = null; } if (UI.main === "sampling" && m !== "sampling") { SMP.rec = false; SMP.armed = false; smpCountStop(); } if (m === "sampling") SMP.note = ""; UI.main = m; UI.inspect = null; inspectorPad = null; if (m === "file") { UI.fileNote = ""; } if (m === "plugin") UI.plugNote = ""; if (m === "scene") UI.sceneNote = ""; if (m === "arranger") UI.arrNote = ""; }
 function themeStep(d) { LOOK.theme = THEME_IDS[((THEME_IDS.indexOf(LOOK.theme) + d) % 3 + 3) % 3]; applyLook(); }
 // DUPLICATE (Controller::dup_src): the first step, group or pattern touched is the source, the next one the destination

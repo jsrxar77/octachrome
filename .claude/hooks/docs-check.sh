@@ -4,7 +4,7 @@
 #   Claude is stopped once and asked to update them with the octachrome-docs skill (or to say why nothing changes).
 # - If docs/buttons.md, guide/ or twin/ changed, the site is built and checked (scripts/check-site.py: links, and the
 #   status of every button in guide/mk3.js against docs/buttons.md, which is where the manual takes its list from).
-# - "Up to date" means published (Javi, 2026-12-17): work that is not in origin/main yet (commits ahead of it, or uncommitted
+# - "Up to date" means published (the owner, 2026-12-17): work that is not in origin/main yet (commits ahead of it, or uncommitted
 #   changes to code, docs, guide or twin), or a live site (GitHub Pages) whose guide/mk3.js is not the one on main, stops Claude
 #   until it is merged and the live page is checked.
 # It never loops: when Claude has already been stopped once in this turn (stop_hook_active), it lets it end.
@@ -20,7 +20,7 @@ changed=$( { git diff --name-only "$base"; git ls-files --others --exclude-stand
 reasons=()
 if printf '%s\n' "$changed" | grep -qE '^(crates/|twin/)' && ! printf '%s\n' "$changed" | grep -qE '^docs/(architecture|design|buttons|instruments|features|roadmap)\.md$'; then
   files=$(printf '%s\n' "$changed" | grep -E '^(crates/|twin/)' | head -8 | tr '\n' ' ')
-  reasons+=("Code changed ($files) but none of the six documents in docs/ did. Use the octachrome-docs skill: update buttons.md (status ✓/◐/○ as the code does it), features.md, roadmap.md and whatever else the change touches, and guide/manual.tpl.html and guide/mk3.js if what a button does or its status changed. If the change truly alters nothing that is documented (a refactor, a comment), say so to Javi in one line.")
+  reasons+=("Code changed ($files) but none of the six documents in docs/ did. Use the octachrome-docs skill: update buttons.md (status ✓/◐/○ as the code does it), features.md, roadmap.md and whatever else the change touches, and guide/manual.tpl.html and guide/mk3.js if what a button does or its status changed. If the change truly alters nothing that is documented (a refactor, a comment), say so to the owner in one line.")
 fi
 if printf '%s\n' "$changed" | grep -qE '^(docs/buttons\.md|guide/|twin/|scripts/(build|check)-site\.py)'; then
   if ! out=$(python3 scripts/build-site.py 2>&1 >/dev/null && python3 scripts/check-site.py 2>&1); then
@@ -31,7 +31,7 @@ fi
 ahead=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
 dirty=$( { git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | grep -E '^(crates/|docs/|guide/|twin/|scripts/|CHANGELOG\.md|README\.md)' | head -5 | tr '\n' ' ')
 if [ "$ahead" -gt 0 ] || [ -n "$dirty" ]; then
-  reasons+=("Not published: $ahead commit(s) of $(git branch --show-current) are not in origin/main${dirty:+, and these are not committed: $dirty}. Up to date means merged to main and the live site checked: commit, open the PR, merge it (gh pr merge), then check https://jsrxar77.github.io/octachrome/ once the Pages workflow has run. If this work belongs to another session, say so to Javi in one line.")
+  reasons+=("Not published: $ahead commit(s) of $(git branch --show-current) are not in origin/main${dirty:+, and these are not committed: $dirty}. Up to date means merged to main and the live site checked: commit, open the PR, merge it (gh pr merge), then check https://jsrxar77.github.io/octachrome/ once the Pages workflow has run. If this work belongs to another session, say so to the owner in one line.")
 fi
 # published: the live site is what main has
 if live=$(curl -fsS --max-time 8 https://jsrxar77.github.io/octachrome/mk3.js 2>/dev/null) && want=$(git show origin/main:guide/mk3.js 2>/dev/null); then

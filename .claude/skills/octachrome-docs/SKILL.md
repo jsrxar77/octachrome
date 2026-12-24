@@ -7,7 +7,7 @@ description: Maintains the six Octachrome project documents in docs/ (architectu
 
 `docs/` holds **exactly six documents**, all in English. This skill keeps them true and in step with the code. It does not manage anything else: README, `CLAUDE.md`, code comments and the twin are outside its scope (it may *read* them, and it tells the user when one of them needs a change).
 
-Chat with Javi, the product owner, is in Rioplatense Spanish. Everything written to the repository is English.
+Chat with the product owner is in Rioplatense Spanish. Everything written to the repository is English.
 
 ## The six documents, and what each one decides
 
@@ -28,16 +28,16 @@ Each fact lives in exactly one of them. If a fact is needed elsewhere, link to i
 | :-- | :-- |
 | A button gains, loses or changes behaviour | `buttons.md` (status), `features.md` (case), `roadmap.md` (move the item) |
 | A new instrument or a change to the contract | `instruments.md`, `architecture.md` §6 if the contract changed, `features.md` |
-| A visual or UX change | `design.md` (same PR; Javi approves changes to the treatise) |
+| A visual or UX change | `design.md` (same PR; the owner approves changes to the treatise) |
 | A new crate, thread, protocol or env variable | `architecture.md` |
 | A new or changed test, or a behaviour a test now covers | `features.md` (row, ID, status) |
 | Something verified or broken on the real MK3 | `roadmap.md` → Hardware status, and the `features.md` row if there is one |
-| A decision from Javi | `architecture.md` §10 |
+| A decision from the owner | `architecture.md` §10 |
 | Work finished or reordered | `roadmap.md` |
 
 ## Conventions
 
-- **English, plain and short.** No Spanish in any document, including names of people's wording ("Javi" is fine).
+- **English, plain and short.** No Spanish in any document. Nobody is named: "the owner".
 - **Stable anchors.** Other files cite section numbers: `architecture.md` §7 (screens) and §9 (test bench), `design.md` rules 1–13 and §3–§6. Do not renumber. Add new sections at the end of a file or as a subsection.
 - **Feature IDs** are `F-<area letter><two digits>` (`F-S01`). Areas: T transport, S sequencer, B Brain, P Punch-in, K knobs, D screens, L LEDs, M MIDI, A audio, G scripts, C settings, F files, I instruments, R recording, H hardware link. Never reuse or renumber an ID; a retired feature is marked, not deleted. Each ID in `features.md` that is not manual review must appear as a comment in a test (`// F-S01`), and every ID in a test must be in `features.md`.
 - **Status marks.** `buttons.md` and `roadmap.md`: ✓ done, ◐ partial, ○ to do. `features.md`: `✓` passes, `✗` fails (reason in the notes), `R` manual review. A status is only changed after it has been observed (a test run, or a stated observation on the real MK3), never because it "should" hold.

@@ -16,7 +16,7 @@ pub enum ThemeId {
 }
 
 impl ThemeId {
-    /// In the order the player sees them (the settings view, the encoder): chrome, the default, comes first (Javi, 2026-11-16; before
+    /// In the order the player sees them (the settings view, the encoder): chrome, the default, comes first (the owner, 2026-11-16; before
     /// that matte was the default), then matte and glossy.
     pub const ALL: [ThemeId; 3] = [ThemeId::Chrome, ThemeId::Matte, ThemeId::Glossy];
     fn from_index(i: usize) -> Self {
