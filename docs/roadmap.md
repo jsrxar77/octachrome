@@ -142,7 +142,7 @@ All the buttons of the unit work: nothing is left of this phase.
 
 PAGE ▶ in PLUG-IN opens a second bank of sixteen. An installed instrument is a text file copied into `~/.config/octachrome/instruments/` ([instruments.md §3](instruments.md)); three examples come in it. To hear on the unit: comet, glass and reese.
 
-## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 to 4 of 7 done 2026-12-23)
+## Phase 13 — Octachrome on Android, played on the MK3 ◐ (steps 1 to 5 of 7 done 2026-12-23)
 
 Asked by Javi: an Android device is only the brain ([architecture.md §10](architecture.md)). First target: an AYN Thor (Android 13).
 
