@@ -54,6 +54,11 @@ impl Midi {
         self.link.switch(Box::new(NullPort));
     }
 
+    /// Whether the output and the input are open.
+    pub fn ports(&self) -> (bool, bool) {
+        (self.link.name() == NAME, self.input.is_some())
+    }
+
     fn open_out(&self, app: &App<Seat>) -> String {
         match app.surface.midi_out() {
             Ok(out) => {

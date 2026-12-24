@@ -17,6 +17,7 @@ octachrome-cartridges.workspace = true
 octachrome-engine.workspace = true
 octachrome-gfx.workspace = true
 octachrome-hw.workspace = true
+octachrome-ui.workspace = true
 rtrb.workspace = true
 anyhow.workspace = true
 jni = "0.21"

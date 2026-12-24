@@ -29,6 +29,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets["main"].assets.directories += rootDir.parentFile.resolve("assets/fonts").path
     sourceSets["main"].jniLibs.directories += rustOut.get().asFile.path
 }
 

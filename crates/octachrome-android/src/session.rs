@@ -1,7 +1,7 @@
 //! What is being played, from the first time the MK3 is plugged in until the app ends. The MK3 can come and go: while it
 //! is not there everything stays in memory and waits.
 
-use crate::{cpu, log, midi::Midi, sound::Sound};
+use crate::{cpu, log, midi::Midi, panel, sound::Sound};
 use octachrome::{
     controller, demo,
     midi::{spawn_linked, NullPort},
@@ -47,6 +47,9 @@ struct Shared {
     let_go: AtomicBool,
     state: AtomicU8,
     detail: Mutex<String>,
+    /// What the app's screen shows, and whether it asked for it since the last time.
+    status: Mutex<String>,
+    wanted: AtomicBool,
     /// The MK3 to take next. The condition says that it, or the state, changed.
     next: Mutex<Option<Connections>>,
     changed: Condvar,
@@ -88,6 +91,8 @@ impl Session {
             let_go: AtomicBool::new(false),
             state: AtomicU8::new(State::Opening as u8),
             detail: Mutex::new(String::new()),
+            status: Mutex::new(String::new()),
+            wanted: AtomicBool::new(true),
             next: Mutex::new(Some(first)),
             changed: Condvar::new(),
         });
@@ -150,6 +155,16 @@ impl Session {
 
     pub fn state(&self) -> u8 {
         self.shared.state.load(Relaxed)
+    }
+
+    /// What is being played as of the last time this was asked: each call asks for the next one.
+    pub fn status(&self) -> String {
+        self.shared.wanted.store(true, Relaxed);
+        self.shared
+            .status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn detail(&self) -> String {
@@ -314,6 +329,10 @@ fn frames(
         let stats = app
             .frame(start.elapsed().as_millis() as u64)
             .map_err(|e| e.to_string())?;
+        if shared.wanted.swap(false, Relaxed) {
+            let text = panel::describe(app, sound, midi);
+            *shared.status.lock().unwrap_or_else(|e| e.into_inner()) = text;
+        }
         let took = began.elapsed();
         count += 1;
         busy += took;

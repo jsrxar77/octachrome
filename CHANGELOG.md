@@ -7,6 +7,7 @@ To publish a version: move what is under *Unreleased* to a new `## [x.y.z] - dat
 ## [Unreleased]
 
 ### Added
+- The app for Android shows what is going on: the connection, the tempo and the beat, the eight tracks lighting up with their sound, the sound, the processor, the MIDI and the battery, with a button to reconnect the MK3 and one to quit.
 - MIDI on Android, through the sockets of the MK3: notes and clock out, and notes, controllers and clock in, chosen in SETTINGS as on the Mac. Built and not tried on a device yet.
 
 ### Changed

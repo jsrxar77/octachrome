@@ -801,6 +801,7 @@ dependencies = [
  "octachrome-engine",
  "octachrome-gfx",
  "octachrome-hw",
+ "octachrome-ui",
  "rtrb",
 ]
 

@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 
 /**
  * Holds the MK3 while it is plugged in, and what is being played also while it is not. A foreground service because the
@@ -83,7 +84,12 @@ class PlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(1, notification(R.string.playing), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         tries = 10
-        open.run()
+        if (intent?.action == RECONNECT) {
+            release()
+            handler.postDelayed(open, 500)
+        } else {
+            open.run()
+        }
         // Killed by the system, what was being played is gone: plugging the MK3 in starts it again.
         return START_NOT_STICKY
     }
@@ -108,6 +114,7 @@ class PlayService : Service() {
         }
         connections = opened
         playing = device
+        since = SystemClock.elapsedRealtime()
         awake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "octachrome:playing").apply { acquire() }
         Native.start(opened[0].fileDescriptor, opened[1].fileDescriptor, filesDir.path)
@@ -142,13 +149,28 @@ class PlayService : Service() {
 
     companion object {
         private const val CHANNEL = "playing"
+        private const val RECONNECT = "reconnect"
 
         /** The MK3 in use. Only touched from the main thread. */
         var playing: UsbDevice? = null
             private set
 
+        /** When the MK3 in use was opened, on the clock of `SystemClock.elapsedRealtime`. */
+        var since = 0L
+            private set
+
         fun start(context: Context) {
             context.startForegroundService(Intent(context, PlayService::class.java))
+        }
+
+        /** Let go of the MK3 and open it again. The music goes on where it was. */
+        fun reconnect(context: Context) {
+            context.startForegroundService(Intent(context, PlayService::class.java).setAction(RECONNECT))
+        }
+
+        /** The end: what was being played and not saved is lost. */
+        fun quit(context: Context) {
+            context.stopService(Intent(context, PlayService::class.java))
         }
     }
 }

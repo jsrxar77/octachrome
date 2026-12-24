@@ -356,6 +356,7 @@ The buttons and their implementation status are in [buttons.md](buttons.md). Thi
 | F-H03 | On the real MK3, five minutes of playing, turning knobs and changing modes and themes with no reset and no reconnect | **manual review**: `OCTACHROME_LOG_EVENTS=1` and `OCTACHROME_DISPLAY_STATS=1`; the log has no `reconnecting` line | R |
 | F-H09 | On Android, plugging in the MK3 opens the app; once the permission is given both screens draw, the LEDs light and the pads, buttons and knobs answer, with the screens at 50 or less because the supply is unknown. Unplugging it leaves the app waiting for the MK3 | **manual review** on the AYN Thor, `adb logcat -s octachrome`. Done 2026-12-23: all of it works, at 36 to 60 frames a second ([roadmap.md](roadmap.md), *Hardware status*) | R |
 | F-H10 | On Android, pulling the cable holds the music; plugging it in again goes on from there, with the project, the screens, the lights and the sound, also with the device asleep | **manual review** on the AYN Thor | R |
+| F-H11 | The Android app shows the connection, the tempo and beat, the eight tracks with their level, the sound, the processor, the MIDI and the battery; *reconnect* opens the MK3 again and the music goes on; *quit* asks and ends | **manual review** on the AYN Thor (the layout seen on its two screens on 2026-12-23 with sample data; with the MK3 not yet) | R |
 
 ## Manual review (cannot be automated)
 

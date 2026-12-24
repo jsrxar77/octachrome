@@ -124,6 +124,12 @@ impl Sound {
         self.failed.as_deref()
     }
 
+    /// How busy the engine is, in percent, and how many times the sound was cut since the MK3 was plugged in.
+    pub fn health(&self) -> (u32, u32) {
+        let gaps = self.usb.as_ref().map_or(0, |u| u.stats.gaps.load(Relaxed));
+        (self.meter.load.load(Relaxed) / 10, gaps)
+    }
+
     /// The measurements, for the log.
     pub fn report(&self) -> String {
         let percent = |v: &AtomicU32| v.load(Relaxed) as f32 / 10.0;
